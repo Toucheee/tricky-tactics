@@ -101,11 +101,11 @@
     "id": "ciblage-egalite",
     "categorie": "Infos absentes des vidéos",
     "titre": "Deux ennemis à la même distance",
-    "constat": "Dans tes trois essais, un des ennemis était toujours plus proche ou déjà à portée.",
-    "supposition": "",
-    "verifier": "Pose une unité avec un ennemi à gauche et un à droite, à la même distance. Refais l'essai en échangeant les deux ennemis : est-ce toujours le même côté ?",
+    "constat": "Exemple : ton Archer a un ennemi 2 cases à gauche et un autre 2 cases à droite. Je sais qu'une unité attaque l'ennemi le plus proche, mais ici les deux sont aussi proches. Lequel choisit-elle ? Toujours celui de gauche ? Le premier posé ? Aucune de tes vidéos ne montre ce cas.",
+    "supposition": "Celui de gauche. Le simulateur essaie aussi la droite et te prévient si le gagnant change (« Fragile »). Sur 3 368 combats tirés au hasard, ça arrive dans 12 % des cas.",
+    "verifier": "Dans le Hub, 3 petits essais filmés. Mets ton Archer au milieu (colonne 3) et deux Bucketeers adverses en colonnes 1 et 5, sur la même ligne que lui.\n1) Pose d'abord celui de gauche.\n2) Recommence en posant d'abord celui de droite.\n3) Refais l'essai 1 à l'identique.\nJe regarde qui reçoit la première flèche : toujours le même côté, le premier posé, ou au hasard.",
     "unites": [],
-    "prioritaire": false,
+    "prioritaire": true,
     "reponse": "",
     "resolu": false
   },
@@ -345,13 +345,12 @@
   {
     "id": "zones-ameliorees",
     "categorie": "Portées et zones",
-    "titre": "Zones de Juggernut et de Seedling",
-    "constat": "Tu as répondu que les zones sont des croix. C'est réglé pour Herbalist T2 : la cible et les 4 cases qui la touchent. Mais à 2 cases ou plus, une croix peut avoir deux formes.",
-    "supposition": "Un losange (13 cases à 2 de distance), comme la zone du Seedling vue en vidéo, et non une croix fine (9 cases). Avec T1, Juggernut passe à 3 de distance.",
-    "verifier": "Juggernut : un ennemi placé 1 case en diagonale est-il touché ? Si oui, c'est un losange. Pour Seedling T2, jusqu'à combien de cases va l'explosion ?",
+    "titre": "Explosion du Seedling T2",
+    "constat": "La zone de base est lue (losange, 2 cases). T2 dit seulement « on a bigger area ».",
+    "supposition": "Un losange de 3 cases.",
+    "verifier": "Dans le Hub, ouvre la fiche du Seedling avec T2 et filme la zone dessinée, ou fais-le tomber au milieu d'ennemis.",
     "unites": [
-      "Seedling",
-      "Juggernut"
+      "Seedling"
     ],
     "prioritaire": false,
     "reponse": "",
@@ -407,6 +406,92 @@
     ],
     "prioritaire": false,
     "reponse": "Ta réponse : ok. Ses stats seront relues à la prochaine version du jeu.",
+    "resolu": true
+  },
+  {
+    "id": "delai-coup",
+    "categorie": "Simulateur",
+    "titre": "Moment exact du coup",
+    "constat": "Entre le début du geste et les dégâts, il y a un délai. Je l'ai mesuré pour 6 unités : Farmer 0,3 s, Bucketeer 0,35 s, Woodcarver 0,5 s, Batter 0,55 s, Lobber 0,65 s, Hunter 0,85 s.",
+    "supposition": "35 % du temps entre deux attaques pour les 18 autres. Leurs projectiles volent à 12 cases par seconde.",
+    "verifier": "Filme chaque unité de la liste qui attaque 3 ou 4 fois un Bucketeer adverse, sans autre unité à côté. Plusieurs unités par vidéo, c'est bien.",
+    "unites": [
+      "Archer",
+      "Garden Gnome",
+      "Haymaker",
+      "Dart Thrower",
+      "Slinger",
+      "Scarecrow",
+      "Herbalist",
+      "Leafblower",
+      "Mossy Elk",
+      "Forest Spirit",
+      "Seedling",
+      "Juggernut",
+      "Assassin",
+      "Vagabond",
+      "Frog Witch",
+      "Beekeeper",
+      "Hexcaster",
+      "Root Wizard"
+    ],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "ordre-action",
+    "categorie": "Simulateur",
+    "titre": "Qui joue en premier au même instant",
+    "constat": "Quand deux unités frappent ou veulent la même case exactement au même moment, une des deux passe avant l'autre. Je ne sais pas laquelle.",
+    "supposition": "Ton équipe d'abord, puis l'ordre de pose. Le simulateur essaie aussi l'inverse. Sur 3 368 combats tirés au hasard, le gagnant change dans 9 % des cas.",
+    "verifier": "Dans le Hub, mets ton Farmer et un Farmer adverse dans la même colonne, avec 2 cases vides entre eux. Filme : qui avance le premier ? Recommence en posant l'adverse en premier.",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "trajets-foule",
+    "categorie": "Simulateur",
+    "titre": "Chemin des unités quand il y a du monde",
+    "constat": "Seule, une unité suit exactement le chemin du simulateur (vérifié avec Batter, Lobber, Hexcaster et Root Wizard). Avec 10 ou 11 unités serrées, 12 trajets sur 21 diffèrent un peu : certaines font un pas de côté là où le simulateur attend, ou l'inverse.",
+    "supposition": "Le chemin le plus court en contournant les autres unités.",
+    "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "details-capacites",
+    "categorie": "Simulateur",
+    "titre": "Petits détails de capacités",
+    "constat": "Les textes du jeu ne disent pas tout.",
+    "supposition": "Assassin : arrive dans le dos de l'ennemi le plus éloigné. Juggernut : garde son SPECIAL! tant que personne n'est à portée. Mossy Elk : pousse droit devant lui. Spicy Pepper : +50 % de dégâts à la moitié des PV. Squelettes et Strawman : 0,7 s par case. Un SPECIAL! prend le temps d'une attaque.",
+    "verifier": "Corrige ce qui te semble faux. Sinon, filme un combat avec chacun.",
+    "unites": [
+      "Assassin",
+      "Juggernut",
+      "Mossy Elk",
+      "Frog Witch"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "zone-juggernut",
+    "categorie": "Portées et zones",
+    "titre": "Zone du Juggernut",
+    "constat": "",
+    "supposition": "",
+    "verifier": "",
+    "unites": [
+      "Juggernut"
+    ],
+    "prioritaire": false,
+    "reponse": "Vu dans ta vidéo : un losange de 2 cases, diagonales comprises (3 cases avec T1).",
     "resolu": true
   }
 ]

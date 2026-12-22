@@ -1,0 +1,1183 @@
+"""Le moteur de combat : il rejoue une manche de Tricky Tactics.
+
+Ce fichier sert à deux endroits :
+- dans le navigateur, pour la page du simulateur (grâce à MicroPython) ;
+- sur le PC, pour les tests et plus tard pour entraîner l'IA.
+C'est pourquoi il n'utilise presque aucun module et ne lit aucun fichier.
+
+Repères :
+- le temps est en millisecondes, 0 = le chrono affiche 30 s ;
+- x = colonne (0 à gauche), y = ligne (0 en haut) ;
+- camp 0 = toi, en bas ; camp 1 = l'adversaire, en haut.
+
+Les nombres marqués « estimé » ne sont pas encore mesurés en vidéo.
+"""
+
+import heapq
+import json
+
+COLONNES, LIGNES = 5, 8
+
+# --- Temps mesurés en vidéo -------------------------------------------------
+DEBUT = 1500          # les unités commencent à bouger 1,5 s après le début du chrono
+CHRONO = 30000        # à 0 s, plus personne n'attaque
+RETARD_GO = 1000      # un bonus GO! de 4 s dure 5 s à l'écran : il démarre pendant l'annonce
+PERTE_FIN = 50        # après le chrono : 1 PV perdu toutes les 50 ms (20 par seconde)
+ATTENTE = 100         # estimé : une unité bloquée réessaie toutes les 0,1 s
+
+# Temps entre le début du geste et le coup (ms), mesuré.
+ELAN = {"Farmer": 300, "Batter": 550, "Bucketeer": 350, "Hunter": 850,
+        "Lobber": 650, "Woodcarver": 500}
+ELAN_ESTIME = 0.35    # estimé pour les autres : 35 % du temps entre deux attaques
+
+# Vitesse des projectiles, en cases par seconde.
+VOL = {"Hunter": 14}  # mesuré
+VOL_ESTIME = 12
+VOL_LOBBER = 1000     # mesuré : le tir en cloche dure 1 s, quelle que soit la distance
+
+JAMAIS = 10 ** 9      # « jusqu'à la fin de la manche »
+
+# --- Effets -----------------------------------------------------------------
+POSITIFS = ("vitesse", "vitesse_attaque", "defense", "degats", "invisible", "inarretable")
+NEGATIFS = ("etourdi", "enracine", "provoque", "desarme", "sans_soin", "lent", "maudit", "brulure")
+
+BLOQUE_PASSAGE = "HREJX"   # haie, rocher, eau, barils
+BLOQUE_VUE = "HR"
+PV_TERRAIN = {"H": 10, "R": 25, "J": 8, "X": 8}
+
+# Les unités invoquées pendant le combat (la marche est estimée).
+INVOCATIONS = {
+    "Skeleton": {"vie": 10, "amelioration_vie": 0, "degats": 2, "intervalle_attaque": 1,
+                 "portee": 1, "mana_depart": 0, "mana_max": 0, "intervalle_deplacement": 0.7},
+    "Strawman": {"vie": 16, "amelioration_vie": 0, "degats": 2, "intervalle_attaque": 1,
+                 "portee": 1, "mana_depart": 0, "mana_max": 0, "intervalle_deplacement": 0.7},
+}
+
+
+def arrondi(valeur):
+    """Au nombre entier le plus proche, comme dans le jeu (0,75 donne 1)."""
+    return int(valeur + 0.5)
+
+
+def signe(valeur):
+    return (valeur > 0) - (valeur < 0)
+
+
+def ecart(a, b):
+    """Écart en colonnes + écart en lignes."""
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+
+def a_portee(a, b, portee):
+    """Portée 1 : les 8 cases autour. Au-delà : écart en colonnes + écart en lignes."""
+    if portee == 1:
+        return max(abs(a[0] - b[0]), abs(a[1] - b[1])) == 1
+    return 0 < ecart(a, b) <= portee
+
+
+def losange(x, y, rayon):
+    """Les cases à « rayon » pas ou moins de la case (x, y)."""
+    return [(cx, cy) for cx in range(COLONNES) for cy in range(LIGNES)
+            if abs(cx - x) + abs(cy - y) <= rayon]
+
+
+def carre(x, y):
+    """Le carré de 3 x 3 autour de la case (x, y)."""
+    return [(cx, cy) for cx in range(COLONNES) for cy in range(LIGNES)
+            if abs(cx - x) <= 1 and abs(cy - y) <= 1]
+
+
+class Unite:
+    """Une unité sur le plateau, avec tout ce qui change pendant le combat."""
+
+    def __init__(self, numero, nom, camp, x, y, stats, ameliorations=(), gear=None):
+        self.id = numero
+        self.nom = nom
+        self.camp = camp
+        self.x, self.y = x, y
+        self.tiers = tuple(ameliorations)
+        self.gear = gear
+        self.pv_max = stats["vie"] + stats["amelioration_vie"] * len(self.tiers)
+        self.degats = stats["degats"]
+        self.attaque = stats["intervalle_attaque"] * 1000
+        self.marche = stats["intervalle_deplacement"] * 1000
+        self.portee = stats["portee"]
+        self.mana = stats["mana_depart"]
+        self.mana_max = stats["mana_max"]
+
+        # Améliorations qui changent une stat de base.
+        if nom == "Batter" and 1 in self.tiers:
+            self.degats += 1
+        if nom in ("Archer", "Slinger") and 2 in self.tiers:
+            self.portee += 3
+        if nom == "Lobber" and 1 in self.tiers:
+            self.portee = 99
+        if nom == "Herbalist" and 1 in self.tiers:
+            self.mana_max = 4
+
+        self.pv = self.pv_max
+        self.bouclier = 0
+        self.effets = []          # liste de [nom, valeur, fin, source]
+        self.cible = None
+        self.jeton = 0            # change quand un geste est interrompu
+        self.vivant = True
+        self.blesse = False       # WOUNDED! ne se déclenche qu'une fois
+        self.attaques = 0
+        self.patience = 0         # essais passés à attendre qu'une case se libère
+        self.cumul = 0            # attaques cumulées (Batter, Slinger, Dart Thrower...)
+        self.piranha = True       # la prochaine attaque a le bonus du Piranha
+        self.coup_double = False  # Assassin T1
+        self.epouvantails = 0
+        self.zone = None          # le miel du Beekeeper
+        self.inflige = self.recu = self.soigne = self.eliminations = 0
+
+    def a(self, tier):
+        return tier in self.tiers
+
+    @property
+    def pos(self):
+        return (self.x, self.y)
+
+    @property
+    def devant(self):
+        """Le sens « devant » : vers le haut pour toi, vers le bas pour l'adversaire."""
+        return -1 if self.camp == 0 else 1
+
+    @property
+    def en_forme(self):
+        return self.pv * 2 >= self.pv_max
+
+
+class Combat:
+    def __init__(self, stats, equipes, carte=None, cote=-1, premier=0, journal=True):
+        """
+        stats    : {nom: fiche} (les « tricksters » de donnees/jeu.json)
+        equipes  : [{"nom", "camp", "x", "y", "tiers": [1, 3], "gear": "piranha"}, ...]
+        carte    : 8 textes de 5 lettres
+        cote     : -1 = à égalité, préférer la gauche ; 1 = la droite (règle inconnue)
+        premier  : le camp qui joue en premier au même instant (règle inconnue)
+        """
+        self.stats = stats
+        self.cote = cote
+        self.premier = premier
+        self.t = 0
+        self.agenda = []
+        self.ordre = 0
+        self.journal = [] if journal else None
+        self.temps_ecoule = False
+        self.unites = []
+        self.cases = {}       # (x, y) -> unité
+        self.quittees = {}    # (x, y) -> moment où le saut de départ sera fini
+        self.zones = []
+        self.postes = {}      # résultats gardés de cases_de_tir()
+        carte = carte or ["." * COLONNES] * LIGNES
+        self.terrain = {(x, y): carte[y][x] for y in range(LIGNES) for x in range(COLONNES)
+                        if carte[y][x] != "."}
+        self.pv_terrain = {c: PV_TERRAIN[l] for c, l in self.terrain.items() if l in PV_TERRAIN}
+        self.vue_libre = not any(l in BLOQUE_VUE for l in self.terrain.values())
+        for e in equipes:
+            fiche = stats.get(e["nom"]) or INVOCATIONS[e["nom"]]
+            self.poser(Unite(len(self.unites), e["nom"], e["camp"], e["x"], e["y"], fiche,
+                             e.get("tiers") or (), e.get("gear")))
+        self.depart = [self.fiche(u) for u in self.unites]
+
+    # --- Outils ---------------------------------------------------------------
+
+    def poser(self, u):
+        self.unites.append(u)
+        self.cases[u.pos] = u
+
+    def fiche(self, u):
+        return {"id": u.id, "nom": u.nom, "camp": u.camp, "x": u.x, "y": u.y, "pv": u.pv,
+                "pv_max": u.pv_max, "mana": u.mana, "mana_max": u.mana_max,
+                "tiers": list(u.tiers), "gear": u.gear, "degats": u.degats, "portee": u.portee}
+
+    def noter(self, genre, *details):
+        """Ajoute une ligne au journal : c'est lui que la page rejoue en images."""
+        if self.journal is not None:
+            self.journal.append([self.t, genre] + list(details))
+
+    def prevoir(self, delai, fonction, *arguments):
+        """Demande d'appeler « fonction » dans « delai » millisecondes."""
+        self.ordre += 1
+        heapq.heappush(self.agenda, (self.t + int(delai + 0.5), self.ordre, fonction, arguments))
+
+    def allies(self, u):
+        return [a for a in self.unites if a.vivant and a.camp == u.camp]
+
+    def ennemis(self, u, invisibles=False):
+        return [e for e in self.unites if e.vivant and e.camp != u.camp
+                and (invisibles or not self.a_effet(e, "invisible"))]
+
+    def par_distance(self, u, liste):
+        """Du plus proche au plus loin. À égalité : le côté choisi, puis le plus haut."""
+        return sorted(liste, key=lambda e: (ecart(u.pos, e.pos), -self.cote * e.x, e.y))
+
+    # --- Effets ---------------------------------------------------------------
+
+    def a_effet(self, u, nom):
+        for e in u.effets:
+            if e[0] == nom and e[2] > self.t:
+                return True
+        return nom == "inarretable" and u.nom == "Haymaker" and u.a(3) and u.en_forme
+
+    def somme(self, u, nom):
+        # Pas de sum() : il n'arrondit pas pareil sur le PC et dans le navigateur.
+        total = 0
+        for e in u.effets:
+            if e[0] == nom and e[2] > self.t:
+                total += e[1]
+        return total
+
+    def fin_effet(self, u, nom):
+        return max([e[2] for e in u.effets if e[0] == nom] + [0])
+
+    def ajouter_effet(self, u, nom, valeur, duree, source=None, maximum=None):
+        """Donne un bonus ou un malus. duree en ms, ou None jusqu'à la fin de la manche."""
+        if not u.vivant or self.temps_ecoule:
+            return False
+        if nom in ("etourdi", "enracine", "provoque") and self.a_effet(u, "inarretable"):
+            return False
+        if nom in POSITIFS:
+            # Hexcaster T3 : la malédiction bloque les nouveaux bonus.
+            if any([e[0] == "maudit" and e[1] == 3 and e[2] > self.t for e in u.effets]):
+                return False
+            if duree and self.gear(u) == "magical_hourglass":
+                duree *= 1.75
+        u.effets = [e for e in u.effets if e[2] > self.t]
+        if maximum and len([e for e in u.effets if e[0] == nom and e[3] == source]) >= maximum:
+            return False
+        if duree and self.t < DEBUT:
+            duree += RETARD_GO
+        fin = self.t + int(duree) if duree else JAMAIS
+        u.effets.append([nom, valeur, fin, source])
+        self.noter("effet", u.id, nom, fin, valeur)
+        if nom in NEGATIFS and u.nom == "Woodcarver" and u.a(3):
+            self.ajouter_effet(u, "vitesse", 0.22, None, "colere", 3)
+        if nom == "inarretable":
+            self.retirer(u, ("etourdi", "enracine", "provoque"))
+        if nom == "etourdi":
+            u.jeton += 1      # le geste en cours est annulé
+            self.prevoir(fin - self.t, self.agir, u, u.jeton)
+        return True
+
+    def retirer(self, u, noms):
+        etourdi = self.a_effet(u, "etourdi")
+        for nom in noms:
+            if any([e[0] == nom for e in u.effets]):
+                self.noter("fin_effet", u.id, nom)
+        u.effets = [e for e in u.effets if e[0] not in noms]
+        if etourdi and "etourdi" in noms:
+            u.jeton += 1
+            self.prevoir(0, self.agir, u, u.jeton)
+
+    def gear(self, u):
+        """Le Gear de l'unité, ou None s'il est désarmé."""
+        return None if u.gear is None or self.a_effet(u, "desarme") else u.gear
+
+    def isole(self, u):
+        return not any([a is not u and max(abs(a.x - u.x), abs(a.y - u.y)) <= 1
+                        for a in self.allies(u)])
+
+    def bonus_vitesse(self, u):
+        """Ce qui accélère à la fois l'attaque et la marche."""
+        bonus = self.somme(u, "vitesse") - self.somme(u, "lent")
+        if u.nom == "Haymaker" and u.a(3) and u.en_forme:
+            bonus += 0.33
+        if u.nom == "Vagabond" and u.a(1) and self.isole(u):
+            bonus += 0.25
+        if self.gear(u) == "sun_dagger":
+            bonus += 1.2
+        for zone in self.zones:
+            if zone["lenteur"] and zone["camp"] != u.camp and u.pos in zone["cases"]:
+                bonus -= zone["lenteur"]
+        return bonus
+
+    def temps_attaque(self, u):
+        """Temps de base ÷ (1 + bonus)."""
+        bonus = self.bonus_vitesse(u) + self.somme(u, "vitesse_attaque")
+        if u.nom == "Lobber" and u.a(2):
+            bonus -= 0.2
+        return u.attaque / max(0.1, 1 + bonus)
+
+    # --- PV, soins, mana --------------------------------------------------------
+
+    def noter_pv(self, u, difference, source=None):
+        self.noter("pv", u.id, u.pv, u.pv_max, u.bouclier, difference,
+                   source.id if source else -1)
+
+    def blesser(self, u, montant, source=None, direct=False):
+        """Retire des PV. direct = la défense ne compte pas (brûlure)."""
+        if not u.vivant or self.temps_ecoule:
+            return False
+        if not direct:
+            defense = self.somme(u, "defense")
+            montant = arrondi(montant * max(0, 1 - defense))
+            # Mossy Elk et Juggernut gagnent 1 mana par coup reçu.
+            if u.nom in ("Mossy Elk", "Juggernut"):
+                self.gagner_mana(u, 1)
+        absorbe = min(u.bouclier, montant)
+        u.bouclier -= absorbe
+        perte = min(u.pv, montant - absorbe)
+        u.pv -= perte
+        u.recu += perte + absorbe
+        if source:
+            source.inflige += perte + absorbe
+        self.noter_pv(u, -montant, source)
+        if u.pv <= 0:
+            self.mourir(u, source)
+            return True
+        if not u.en_forme and not u.blesse:
+            u.blesse = True
+            self.wounded(u)
+        return False
+
+    def soigner(self, u, montant, source=None):
+        if not u.vivant or self.temps_ecoule or self.a_effet(u, "sans_soin"):
+            return
+        if self.gear(u) == "sun_dagger":
+            montant *= 0.4
+        montant = arrondi(montant)
+        gagne = min(montant, u.pv_max - u.pv)
+        if montant <= 0:
+            return
+        u.pv += gagne
+        if source:
+            source.soigne += gagne
+        self.noter_pv(u, montant, source)
+
+    def plus_de_pv_max(self, u, montant):
+        u.pv_max += montant
+        u.pv += montant
+        self.noter_pv(u, montant, u)
+
+    def proteger(self, u, montant):
+        if u.vivant:
+            u.bouclier += montant
+            self.noter_pv(u, 0)
+
+    def gagner_mana(self, u, montant):
+        if u.vivant and u.mana_max:
+            u.mana = max(0, min(u.mana_max, u.mana + montant))
+            self.noter("mana", u.id, u.mana, u.mana_max)
+
+    def mana_progressif(self, u, total, duree):
+        """Gagner « total » mana, point par point, en « duree » ms."""
+        for i in range(total):
+            self.prevoir(duree * (i + 1) / total, self.gagner_mana, u, 1)
+
+    # --- Moments : GO!, WOUNDED!, CRUSH!, REVENGE! -----------------------------------
+
+    def mot(self, u, mot):
+        self.noter("mot", u.id, mot)
+
+    def go(self, u):
+        """Les capacités du début de combat."""
+        if not u.vivant:
+            return
+        agit = True
+        if u.nom == "Bucketeer":
+            self.ajouter_effet(u, "defense", 0.75 if u.a(1) else 0.5, 6000 if u.a(2) else 4000)
+        elif u.nom == "Archer" and u.a(3):
+            self.ajouter_effet(u, "vitesse_attaque", 1.5, 4000)
+        elif u.nom == "Garden Gnome":
+            if u.a(3):
+                self.ajouter_effet(u, "vitesse_attaque", 0.5, 4000)
+                self.ajouter_effet(u, "degats", 1, 4000)
+            self.chapeau(u)
+        elif u.nom == "Haymaker":
+            self.rouler(u)
+        elif u.nom == "Scarecrow":
+            profondeur = 5 if u.a(2) else 3
+            cases = [(u.x + dx, u.y + u.devant * n) for dx in (-1, 0, 1)
+                     for n in range(1, profondeur + 1)]
+            self.noter("zone", "taunt", self.sur_plateau(cases), 1200)
+            for e in self.ennemis(u, True):
+                if e.pos in cases:
+                    self.ajouter_effet(e, "provoque", 1, 5000 if u.a(1) else 2000, u)
+        elif u.nom == "Mossy Elk" and u.a(2):
+            self.mana_progressif(u, 16, 6000)
+        elif u.nom == "Frog Witch" and u.a(3):
+            self.mana_progressif(u, 14, 4000)
+        elif u.nom == "Hexcaster" and u.a(2):
+            self.mana_progressif(u, u.mana_max - u.mana, 2000)
+        elif u.nom == "Beekeeper":
+            u.zone = self.creer_miel(u.camp, carre(u.x, u.y), 3 if u.a(1) else 2,
+                                     0.35 if u.a(2) else 0, u)
+        elif u.nom == "Root Wizard":
+            self.racines(u)
+        else:
+            agit = False
+
+        gear = self.gear(u)
+        if gear == "acorn_bomb":
+            x, y = u.x, u.y + 3 * u.devant
+            cases = self.sur_plateau([(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)])
+            self.noter("zone", "bombe", cases, 700)
+            self.prevoir(500, self.bombe, u, cases)
+        elif gear == "frog_charm":
+            self.avancer_de_3(u)
+        elif gear == "shell_sprout":
+            self.proteger(u, 2)
+            self.prevoir(1000, self.pousser_bouclier, u, 2)
+        elif gear == "turtle_charm":
+            self.ajouter_effet(u, "defense", 1, None, "tortue")
+        elif not agit:
+            return
+        self.mot(u, "GO!")
+
+    def wounded(self, u):
+        """La première fois que l'unité passe sous la moitié de ses PV."""
+        agit = True
+        if u.nom == "Bucketeer" and u.a(3):
+            proches = self.par_distance(u, [a for a in self.allies(u) if a is not u])
+            if proches:
+                self.ajouter_effet(proches[0], "defense", 0.75 if u.a(1) else 0.5,
+                                   6000 if u.a(2) else 4000)
+        elif u.nom == "Farmer" and u.a(2):
+            self.ajouter_effet(u, "vitesse", 0.8, 5000)
+        elif u.nom == "Woodcarver" and u.a(1):
+            self.ajouter_effet(u, "degats", 2, None)
+        elif u.nom == "Hunter" and u.a(3):
+            self.ajouter_effet(u, "invisible", 1, 2000)
+            self.ajouter_effet(u, "degats", 2, 2000)
+        elif u.nom == "Vagabond" and u.a(2):
+            self.proteger(u, 8)
+            self.ajouter_effet(u, "inarretable", 1, 8000)
+        else:
+            agit = False
+        if self.gear(u) == "shadow_veil":
+            self.ajouter_effet(u, "invisible", 1, 2000)
+            agit = True
+        if agit:
+            self.mot(u, "WOUNDED!")
+
+    def crush(self, u, case):
+        """L'unité vient d'éliminer un ennemi qui était sur « case »."""
+        u.eliminations += 1
+        agit = True
+        if u.nom == "Batter" and u.a(3):
+            self.ajouter_effet(u, "degats", 2, 5000)
+        elif u.nom == "Dart Thrower" and u.a(2):
+            self.ajouter_effet(u, "degats", 1, 8000)
+        elif u.nom == "Woodcarver" and u.a(2):
+            self.soigner(u, u.pv_max * 0.15, u)
+        elif u.nom == "Hunter" and u.a(2):
+            self.ajouter_effet(u, "vitesse_attaque", 0.5, 4000, "chasse", 3)
+        elif u.nom == "Assassin" and u.a(2):
+            self.ajouter_effet(u, "invisible", 1, 2000)
+        else:
+            agit = False
+        gear = self.gear(u)
+        if gear == "piranha":
+            u.piranha = agit = True
+        elif gear == "strawman" and u.epouvantails < 4 and case not in self.cases:
+            u.epouvantails += 1
+            self.invoquer("Strawman", u.camp, case)
+            agit = True
+        if agit:
+            self.mot(u, "CRUSH!")
+
+    def mourir(self, u, tueur=None):
+        u.vivant = False
+        u.jeton += 1
+        if self.cases.get(u.pos) is u:
+            del self.cases[u.pos]
+        self.noter("mort", u.id, tueur.id if tueur else -1)
+        for a in self.allies(u):
+            if a.nom == "Dart Thrower" and a.a(3):
+                self.ajouter_effet(a, "vitesse", 0.14, None, "allie", 6)
+        if tueur and tueur.vivant and tueur.camp != u.camp:
+            self.crush(tueur, u.pos)
+        if u.nom == "Seedling":
+            self.mot(u, "REVENGE!")
+            cases = losange(u.x, u.y, 3 if u.a(2) else 2)   # 3 avec T2 : estimé
+            self.noter("zone", "explosion", cases, 700)
+            for e in self.ennemis(u, True):
+                if e.pos in cases:
+                    self.ajouter_effet(e, "etourdi", 1, 1500)
+                    if u.a(3):
+                        self.ajouter_effet(e, "enracine", 1, 6000)
+                    self.blesser(e, 15 if u.a(1) else 10, u)
+        elif u.nom == "Scarecrow" and u.a(3) and tueur and tueur.vivant:
+            self.mot(u, "REVENGE!")
+            self.ajouter_effet(tueur, "etourdi", 1, 1000)
+            self.blesser(tueur, 13, u)
+
+    # --- Détail des capacités GO! ------------------------------------------------
+
+    def sur_plateau(self, cases):
+        return [c for c in cases if 0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES]
+
+    def chapeau(self, u):
+        """Garden Gnome : le chapeau file tout droit jusqu'au premier ennemi."""
+        y = u.y + u.devant
+        while 0 <= y < LIGNES:
+            if self.terrain.get((u.x, y), ".") in BLOQUE_VUE:
+                break
+            e = self.cases.get((u.x, y))
+            if e and e.camp != u.camp:
+                duree = abs(y - u.y) * 1000 / 8
+                self.noter("tir", u.id, u.x, u.y, e.x, e.y, int(duree), "chapeau")
+                self.prevoir(duree, self.chapeau_touche, u, e)
+                return
+            y += u.devant
+        self.noter("tir", u.id, u.x, u.y, u.x, y, int(abs(y - u.y) * 125), "chapeau")
+
+    def chapeau_touche(self, u, e):
+        if u.a(2):
+            self.ajouter_effet(e, "etourdi", 1, 2500)
+        self.blesser(e, 20 if u.a(1) else 12, u)
+
+    def cases_devant(self, u, nombre):
+        """Les cases devant l'unité, jusqu'au bord ou au premier obstacle."""
+        cases = []
+        for n in range(1, nombre + 1):
+            c = (u.x, u.y + n * u.devant)
+            if not 0 <= c[1] < LIGNES or self.terrain.get(c, ".") in BLOQUE_PASSAGE:
+                break
+            cases.append(c)
+        return cases
+
+    def deplacer_vers(self, u, case, genre, duree):
+        del self.cases[u.pos]
+        self.quittees[u.pos] = self.t + int(duree)
+        u.x, u.y = case
+        self.cases[case] = u
+        self.noter(genre, u.id, u.x, u.y, int(duree))
+
+    def rouler(self, u):
+        """Haymaker : 3 cases devant, 5 dégâts aux ennemis traversés."""
+        chemin = self.cases_devant(u, 3)
+        touches = [self.cases[c] for c in chemin if c in self.cases and self.cases[c].camp != u.camp]
+        libres = [c for c in chemin if c not in self.cases]
+        if libres:
+            self.deplacer_vers(u, libres[-1], "roule", 900)
+        for e in touches:
+            self.blesser(e, 5, u)
+            if u.a(1):
+                self.ajouter_effet(u, "degats", 1, None)
+            if u.a(2):
+                self.plus_de_pv_max(u, 8)
+
+    def avancer_de_3(self, u):
+        """Frog Charm : saute 3 cases devant (ou moins si la case est prise)."""
+        for n in (3, 2, 1):
+            c = (u.x, u.y + n * u.devant)
+            if (0 <= c[1] < LIGNES and c not in self.cases
+                    and self.terrain.get(c, ".") not in BLOQUE_PASSAGE):
+                self.deplacer_vers(u, c, "saut", 500)
+                return
+
+    def bombe(self, u, cases):
+        touches = [e for e in self.ennemis(u, True) if e.pos in cases]
+        for e in touches:
+            self.blesser(e, 6, u)
+        self.abimer_zone(cases, 6, u)
+        if touches:
+            self.mana_progressif(u, 2 * len(touches), 3000)
+
+    def pousser_bouclier(self, u, donnes):
+        """Shell Sprout : +1 par seconde tant qu'il reste du bouclier (28 au maximum)."""
+        if u.vivant and u.bouclier > 0 and donnes < 28 and self.gear(u) == "shell_sprout":
+            self.proteger(u, 1)
+            self.prevoir(1000, self.pousser_bouclier, u, donnes + 1)
+
+    def racines(self, u):
+        duree = 5000 if u.a(1) else 3000
+        case = (u.x, u.y + 4 * u.devant)
+        self.noter("zone", "racines", self.sur_plateau([case]), 1200)
+        e = self.cases.get(case)
+        if e and e.camp != u.camp:
+            self.ajouter_effet(e, "enracine", 1, duree)
+            if u.a(2):
+                self.ajouter_effet(e, "desarme", 1, 10000)
+            self.blesser(e, 6, u)
+        if u.a(3):
+            for x in (u.x - 1, u.x + 1):
+                voisin = self.cases.get((x, u.y))
+                if voisin and voisin.camp == u.camp:
+                    self.ajouter_effet(voisin, "enracine", 1, 5000)
+                    self.proteger(voisin, 10)
+
+    # --- Miel ------------------------------------------------------------------
+
+    def creer_miel(self, camp, cases, soin, lenteur, source=None):
+        zone = {"camp": camp, "cases": cases, "soin": soin, "lenteur": lenteur,
+                "fin": self.t + 6000 + (RETARD_GO if self.t < DEBUT else 0), "source": source}
+        self.zones.append(zone)
+        self.noter("miel", len(self.zones) - 1, [list(c) for c in cases], zone["fin"])
+        self.prevoir(1000 + (RETARD_GO if self.t < DEBUT else 0), self.soin_miel, zone)
+        return zone
+
+    def soin_miel(self, zone):
+        if self.t > zone["fin"]:
+            return
+        for u in list(self.unites):
+            if u.vivant and u.pos in zone["cases"] and zone["camp"] in (None, u.camp):
+                self.soigner(u, zone["soin"], zone["source"])
+        self.prevoir(1000, self.soin_miel, zone)
+
+    # --- Terrain ----------------------------------------------------------------
+
+    def abimer(self, case, montant, source=None):
+        """Attaque une haie, un rocher ou un baril."""
+        if case not in self.pv_terrain:
+            return
+        self.pv_terrain[case] -= montant
+        self.noter("terrain", case[0], case[1], max(0, self.pv_terrain[case]), montant)
+        if self.pv_terrain[case] > 0:
+            return
+        del self.pv_terrain[case]
+        lettre = self.terrain.pop(case)
+        self.postes = {}      # le terrain a changé : tout est à recalculer
+        self.vue_libre = not any([l in BLOQUE_VUE for l in self.terrain.values()])
+        if lettre in "JX":
+            self.prevoir(1000, self.baril, case, lettre)
+
+    def abimer_zone(self, cases, montant, source=None):
+        for case in cases:
+            self.abimer(case, montant, source)
+
+    def baril(self, case, lettre):
+        cases = carre(*case)
+        if lettre == "J":
+            self.creer_miel(None, cases, 2, 0)
+            return
+        self.noter("zone", "explosion", cases, 700)
+        for u in list(self.unites):
+            if u.vivant and u.pos in cases:
+                self.ajouter_effet(u, "etourdi", 1, 2000)
+                self.blesser(u, 10)
+        self.abimer_zone(cases, 10)
+
+    def voit(self, a, b):
+        """Vrai si aucune haie ni aucun rocher n'est entre les cases a et b."""
+        if self.vue_libre:
+            return True
+        n = 8 * max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+        for i in range(1, n):
+            x = a[0] + (b[0] - a[0]) * i / n
+            y = a[1] + (b[1] - a[1]) * i / n
+            cx, cy = arrondi(x), arrondi(y)
+            if (cx, cy) != a and (cx, cy) != b and abs(x - cx) < 0.45 and abs(y - cy) < 0.45:
+                if self.terrain.get((cx, cy), ".") in BLOQUE_VUE:
+                    return False
+        return True
+
+    # --- Cible et déplacement ---------------------------------------------------------
+
+    def peut_toucher(self, u, depuis, e):
+        if not a_portee(depuis, e.pos, u.portee):
+            return False
+        # Les flèches du Hunter traversent tout, le Lobber tire par-dessus.
+        return u.portee == 1 or u.nom in ("Hunter", "Lobber") or self.voit(depuis, e.pos)
+
+    def cases_de_tir(self, u, e):
+        """Toutes les cases d'où u peut toucher e, sans regarder si elles sont occupées.
+
+        Le calcul est long et revient souvent : on garde le résultat.
+        """
+        cle = (e.x, e.y, u.portee, u.nom in ("Hunter", "Lobber"))
+        if cle not in self.postes:
+            self.postes[cle] = [(x, y) for x in range(COLONNES) for y in range(LIGNES)
+                                if self.terrain.get((x, y), ".") not in BLOQUE_PASSAGE
+                                and self.peut_toucher(u, (x, y), e)]
+        return self.postes[cle]
+
+    def choisir_cible(self, u):
+        """L'ennemi à attaquer maintenant, ou None s'il faut avancer."""
+        for e in u.effets:
+            if e[0] == "provoque" and e[2] > self.t and e[3].vivant:
+                return e[3] if self.peut_toucher(u, u.pos, e[3]) else None
+        a_portee_maintenant = [e for e in self.ennemis(u) if self.peut_toucher(u, u.pos, e)]
+        if not a_portee_maintenant:
+            return None
+        if u.nom == "Lobber":     # toujours le plus éloigné
+            loin = max([ecart(u.pos, e.pos) for e in a_portee_maintenant])
+            return self.par_distance(u, [e for e in a_portee_maintenant
+                                         if ecart(u.pos, e.pos) == loin])[0]
+        if u.cible in a_portee_maintenant:
+            return u.cible        # une unité garde sa cible
+        return self.par_distance(u, a_portee_maintenant)[0]
+
+    def distances(self, arrivees, depart, mode):
+        """Nombre de pas jusqu'à l'arrivée la plus proche, pour chaque case.
+
+        mode 0 : les unités et le terrain bloquent ; mode 1 : seulement le terrain ;
+        mode 2 : seulement l'eau (on cassera les haies et les rochers).
+        """
+        pas = {c: 0 for c in arrivees}
+        file = list(arrivees)
+        i = 0
+        while i < len(file):
+            x, y = file[i]
+            i += 1
+            for c in ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)):
+                if c in pas or not (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES):
+                    continue
+                lettre = self.terrain.get(c, ".")
+                if lettre == "E" or (mode < 2 and lettre in BLOQUE_PASSAGE):
+                    continue
+                if mode == 0 and c in self.cases and c != depart:
+                    continue
+                pas[c] = pas[file[i - 1]] + 1
+                file.append(c)
+        return pas
+
+    def prochain_pas(self, u):
+        """La case voisine à rejoindre pour s'approcher, ou None."""
+        ennemis = self.par_distance(u, self.ennemis(u))
+        provocateurs = [e[3] for e in u.effets if e[0] == "provoque" and e[2] > self.t and e[3].vivant]
+        ennemis = provocateurs + ennemis
+        if not ennemis:
+            return None
+        for mode in (0, 1, 2):
+            for but in (ennemis if mode == 0 else ennemis[:1]):
+                arrivees = [c for c in self.cases_de_tir(u, but)
+                            if mode or c == u.pos or c not in self.cases]
+                pas = self.distances(arrivees, u.pos, mode)
+                if u.pos not in pas:
+                    continue
+                dx, dy = but.x - u.x, but.y - u.y
+                # Règle vue en vidéo : on avance d'abord en ligne droite, puis en escalier.
+                cote_dabord = abs(dx) >= abs(dy) - 1
+                choix = []
+                for sx, sy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
+                    c = (u.x + sx, u.y + sy)
+                    if pas.get(c, 99) == pas[u.pos] - 1 and self.quittees.get(c, 0) <= self.t:
+                        bon_axe = (sx != 0) == cote_dabord
+                        bon_sens = sx == signe(dx) if sx else sy == signe(dy)
+                        choix.append((not bon_axe, not bon_sens, sx != self.cote, c))
+                # Personne ne peut entrer dans une case tant que le saut d'avant n'est pas fini.
+                return min(choix)[3] if choix else None
+        return None
+
+    def recule(self, u, case):
+        """Vrai si ce pas éloigne de l'ennemi le plus proche."""
+        but = self.par_distance(u, self.ennemis(u))[0]
+        return ecart(case, but.pos) > ecart(u.pos, but.pos)
+
+    # --- Le tour d'une unité ------------------------------------------------------------
+
+    def agir(self, u, jeton):
+        """Appelé chaque fois que l'unité a fini son geste précédent."""
+        if not u.vivant or jeton != u.jeton or self.temps_ecoule:
+            return
+        if self.a_effet(u, "etourdi"):
+            self.prevoir(self.fin_effet(u, "etourdi") - self.t, self.agir, u, jeton)
+            return
+        if u.mana_max and u.mana >= u.mana_max:
+            duree = self.special(u)
+            if duree:
+                self.prevoir(duree, self.agir, u, jeton)
+                return
+        cible = self.choisir_cible(u)
+        if cible:
+            u.cible = cible
+            self.commencer_attaque(u, cible)
+            return
+        u.cible = None
+        case = None if self.a_effet(u, "enracine") else self.prochain_pas(u)
+        # Plutôt que de reculer tout de suite, on attend un peu que la voie se libère.
+        if case and u.patience < 4 and (case[1] - u.y) * u.devant < 0 and self.recule(u, case):
+            u.patience += 1
+            case = None
+        elif case:
+            u.patience = 0
+        if case in self.pv_terrain and case in self.terrain:
+            self.commencer_attaque(u, None, case)     # un obstacle barre la route
+        elif case is None or case in self.cases:
+            self.prevoir(ATTENTE, self.agir, u, jeton)
+        else:
+            duree = u.marche / max(0.1, 1 + self.bonus_vitesse(u))
+            self.deplacer_vers(u, case, "saut", min(350, duree * 0.6))
+            self.prevoir(duree, self.agir, u, jeton)
+
+    def commencer_attaque(self, u, cible, case=None):
+        duree = self.temps_attaque(u)
+        elan = ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque
+        x, y = case or cible.pos
+        self.noter("attaque", u.id, x, y, int(elan), int(duree))
+        self.prevoir(elan, self.frapper, u, cible, case, u.jeton)
+        self.prevoir(duree, self.agir, u, u.jeton)
+
+    def puissance(self, u):
+        """Les dégâts d'une attaque normale, avant les bonus liés à la cible."""
+        degats = u.degats + self.somme(u, "degats")
+        if u.nom == "Vagabond" and self.isole(u):
+            degats *= 2
+        if self.gear(u) == "spicy_pepper":
+            degats *= 1 + (u.pv_max - u.pv) / u.pv_max      # estimé
+        return degats
+
+    def bonus_contre(self, u, e, degats):
+        """Les bonus qui dépendent de l'ennemi visé."""
+        if u.nom == "Archer" and max(abs(u.x - e.x), abs(u.y - e.y)) > 1:
+            degats += 3 if u.a(1) else 2
+        if u.nom == "Slinger" and u.a(3) and (e.bouclier or self.somme(e, "defense") > 0):
+            degats *= 3
+        if u.nom == "Lobber" and u.a(3) and self.a_effet(e, "etourdi"):
+            degats *= 3
+        if u.nom == "Vagabond" and u.a(3) and e.gear:
+            degats += 2
+        return degats
+
+    def frapper(self, u, cible, case, jeton):
+        """Le coup part. Pour un tir, il touche un peu plus tard."""
+        if not u.vivant or jeton != u.jeton or self.temps_ecoule:
+            return
+        if cible and not cible.vivant:
+            return
+        u.attaques += 1
+        degats = self.puissance(u)
+        if self.gear(u) == "piranha" and u.piranha:
+            degats += 5
+            u.piranha = False
+        if u.nom == "Dart Thrower" and u.attaques % (2 if u.a(1) else 3) == 0:
+            degats *= 3
+        if u.coup_double:
+            degats *= 3
+            u.coup_double = False
+
+        if case:
+            self.abimer(case, arrondi(degats), u)
+        elif u.nom == "Hunter":
+            self.fleche(u, cible, degats)
+        elif u.nom == "Woodcarver":
+            for e in self.ennemis(u, True):
+                if max(abs(e.x - u.x), abs(e.y - u.y)) == 1:
+                    self.blesser(e, degats, u)
+        elif u.nom == "Lobber":
+            for n in range(2 if u.a(2) else 1):
+                self.noter("tir", u.id, u.x, u.y, cible.x, cible.y, VOL_LOBBER + n * 120, "cloche")
+                self.prevoir(VOL_LOBBER + n * 120, self.toucher, u, cible, degats)
+        elif u.portee > 1:
+            distance = ((u.x - cible.x) ** 2 + (u.y - cible.y) ** 2) ** 0.5
+            duree = distance * 1000 / VOL_ESTIME
+            self.noter("tir", u.id, u.x, u.y, cible.x, cible.y, int(duree), "tir")
+            self.prevoir(duree, self.toucher, u, cible, degats)
+        else:
+            self.toucher(u, cible, degats)
+        self.apres_attaque(u, cible)
+
+    def toucher(self, u, e, degats):
+        if e.vivant:
+            if u.nom == "Assassin" and u.a(3) and e.mana_max:
+                vole = min(2, e.mana)
+                self.gagner_mana(e, -vole)
+                self.gagner_mana(u, vole)
+            self.blesser(e, self.bonus_contre(u, e, degats), u)
+
+    def fleche(self, u, cible, degats):
+        """Hunter : la flèche continue jusqu'au bord et touche tout sur sa ligne."""
+        dx, dy = cible.x - u.x, cible.y - u.y
+        longueur = (dx * dx + dy * dy) ** 0.5
+        dx, dy = dx / longueur, dy / longueur
+        touches = []
+        for e in self.ennemis(u, True):
+            avance = (e.x - u.x) * dx + (e.y - u.y) * dy
+            de_cote = abs((e.x - u.x) * dy - (e.y - u.y) * dx)
+            if avance > 0 and de_cote <= 0.5:
+                touches.append((avance, e.id))
+        touches.sort()
+        for rang, (avance, numero) in enumerate(touches):
+            bonus = 2 * rang if u.a(1) else 0
+            self.prevoir(avance * 1000 / VOL["Hunter"], self.toucher, u, self.unites[numero],
+                         degats + bonus)
+        self.noter("tir", u.id, u.x, u.y, u.x + dx * 9, u.y + dy * 9, int(9000 / VOL["Hunter"]), "fleche")
+
+    def apres_attaque(self, u, cible):
+        """Ce que rapporte chaque attaque : mana, bonus cumulés, soins."""
+        self.gagner_mana(u, 1)
+        if u.nom == "Batter":
+            self.ajouter_effet(u, "vitesse", 0.14, None, "cumul", None if u.a(2) else 12)
+        elif u.nom == "Slinger":
+            self.ajouter_effet(u, "vitesse", 0.10 if u.a(1) else 0.07, None, "cumul")
+        elif u.nom == "Farmer" and u.attaques % 4 == 0:
+            if u.a(3):
+                self.plus_de_pv_max(u, 2)
+            self.soigner(u, u.pv_max * (0.16 if u.a(1) else 0.10), u)
+        elif u.nom == "Beekeeper" and u.a(3) and u.zone and u.zone["fin"] > self.t:
+            u.zone["fin"] += 1000
+            self.noter("miel", self.zones.index(u.zone), [list(c) for c in u.zone["cases"]],
+                       u.zone["fin"])
+        gear = self.gear(u)
+        if gear == "honey_band_aid":
+            self.soigner(u, u.pv_max * 0.03, u)
+        elif gear == "turtle_charm":
+            for e in u.effets:
+                if e[3] == "tortue":
+                    e[1] = max(0, e[1] - 0.35)
+                    self.noter("effet", u.id, "defense", e[2] if e[1] else self.t, e[1])
+
+    # --- SPECIAL! ---------------------------------------------------------------------
+
+    def special(self, u):
+        """Lance le SPECIAL!. Renvoie sa durée, ou None s'il ne peut pas partir."""
+        duree = self.temps_attaque(u)       # vu avec l'Herbalist : il prend le temps d'une attaque
+        ennemis = self.par_distance(u, self.ennemis(u))
+        if u.nom == "Herbalist":
+            blesse = min(self.allies(u), key=lambda a: (a.pv / a.pv_max, ecart(u.pos, a.pos)))
+            self.noter("tir", u.id, u.x, u.y, blesse.x, blesse.y, 400, "soin")
+            self.prevoir(400, self.potion, u, blesse)
+        elif u.nom == "Leafblower":
+            visees = [e for e in ennemis if a_portee(u.pos, e.pos, u.portee)][:4 if u.a(2) else 2]
+            if not visees:
+                return None
+            for e in visees:
+                self.noter("tir", u.id, u.x, u.y, e.x, e.y, 400, "feuille")
+                self.prevoir(400, self.feuille, u, e)
+        elif u.nom == "Mossy Elk":
+            cible = self.choisir_cible(u)
+            if not cible:
+                return None
+            self.prevoir(u.attaque * ELAN_ESTIME, self.coup_de_bois, u, cible, u.jeton)
+        elif u.nom == "Forest Spirit":
+            autres = self.par_distance(u, [a for a in self.allies(u) if a is not u])
+            for a in [u] + autres[:2 if u.a(1) else 1]:
+                self.ajouter_effet(a, "vitesse", 0.5 if u.a(2) else 0.35, 4000)
+                if u.a(3) and a is not u:
+                    self.gagner_mana(a, 1)
+        elif u.nom == "Juggernut":
+            if not ennemis or ecart(u.pos, ennemis[0].pos) > (3 if u.a(1) else 2):
+                return None                  # estimé : il garde son SPECIAL! si personne n'est à côté
+            self.noter("charge", u.id, 1000)
+            self.prevoir(1000, self.secousse, u, u.jeton)
+            duree = 1300
+        elif u.nom == "Assassin":
+            if not self.teleporter(u, ennemis):
+                return None
+            duree = 300
+        elif u.nom == "Frog Witch":
+            if not self.squelettes(u):
+                return None
+        elif u.nom == "Hexcaster":
+            visees = [e for e in ennemis if not self.a_effet(e, "maudit")]
+            if not visees:
+                return None
+            self.noter("tir", u.id, u.x, u.y, visees[0].x, visees[0].y, 400, "malediction")
+            self.prevoir(400, self.maudire, u, visees[0])
+        else:
+            return None
+        self.mot(u, "SPECIAL!")
+        u.mana = 0
+        self.noter("mana", u.id, 0, u.mana_max)
+        if u.nom == "Forest Spirit" and u.a(3):
+            self.gagner_mana(u, 1)
+        return duree
+
+    def potion(self, u, blesse):
+        cibles = [blesse]
+        if u.a(2):
+            cibles = [a for a in self.allies(u) if ecart(a.pos, blesse.pos) <= 1]
+        for a in cibles:
+            if u.a(3):
+                self.retirer(a, NEGATIFS)
+            self.soigner(a, a.pv_max * 0.10, u)
+            for n in (1, 2):
+                self.prevoir(1000 * n, self.soigner, a, a.pv_max * 0.10, u)
+
+    def feuille(self, u, e):
+        if u.a(3):
+            self.ajouter_effet(e, "sans_soin", 1, 5000)
+        self.blesser(e, 10 if u.a(1) else 7, u)
+
+    def coup_de_bois(self, u, e, jeton):
+        if not u.vivant or jeton != u.jeton or not e.vivant:
+            return
+        if u.a(3):
+            self.soigner(u, u.pv_max * 0.10, u)
+        self.pousser(u, e, 4 if u.a(1) else 2)
+        self.blesser(e, self.puissance(u) * (3 if u.a(1) else 2), u)
+
+    def pousser(self, u, e, cases):
+        """Recule l'ennemi, jusqu'au bord ou au premier obstacle."""
+        if self.a_effet(e, "inarretable"):
+            return
+        dx, dy = e.x - u.x, e.y - u.y
+        sx, sy = (0, signe(dy)) if abs(dy) >= abs(dx) else (signe(dx), 0)
+        arrivee = e.pos
+        for _ in range(cases):
+            c = (arrivee[0] + sx, arrivee[1] + sy)
+            if (not (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES) or c in self.cases
+                    or self.terrain.get(c, ".") in BLOQUE_PASSAGE):
+                break
+            arrivee = c
+        if arrivee != e.pos:
+            self.deplacer_vers(e, arrivee, "recule", 300)
+
+    def secousse(self, u, jeton):
+        if not u.vivant or jeton != u.jeton:
+            return
+        cases = losange(u.x, u.y, 3 if u.a(1) else 2)     # vu en vidéo : un losange
+        self.noter("zone", "secousse", cases, 900)
+        for e in self.ennemis(u, True):
+            if e.pos in cases:
+                if u.a(3):
+                    self.proteger(u, 4)
+                self.ajouter_effet(e, "etourdi", 1, 2000)
+                self.blesser(e, 10 if u.a(2) else 4, u)
+        self.abimer_zone(cases, 10 if u.a(2) else 4, u)
+
+    def cases_libres_autour(self, x, y):
+        return [c for c in carre(x, y) if c not in self.cases
+                and self.terrain.get(c, ".") not in BLOQUE_PASSAGE]
+
+    def teleporter(self, u, ennemis):
+        for e in reversed(ennemis):
+            libres = self.cases_libres_autour(e.x, e.y)
+            if libres:
+                # Estimé : la case la plus éloignée de son point de départ (dans le dos).
+                case = max(libres, key=lambda c: (ecart(c, u.pos), self.cote * c[0]))
+                self.deplacer_vers(u, case, "teleporte", 200)
+                u.cible = e
+                self.ajouter_effet(u, "invisible", 1, 500)
+                u.coup_double = u.a(1)
+                return True
+        return False
+
+    def squelettes(self, u):
+        en_jeu = len([a for a in self.allies(u) if a.nom == "Skeleton"])
+        libres = self.cases_libres_autour(u.x, u.y)
+        libres.sort(key=lambda c: (-u.devant * (c[1] - u.y), -self.cote * c[0]))
+        nombre = min(4 if u.a(1) else 2, 12 - en_jeu, len(libres))
+        for case in libres[:max(0, nombre)]:
+            self.invoquer("Skeleton", u.camp, case, 14 if u.a(2) else 10)
+        return nombre > 0
+
+    def invoquer(self, nom, camp, case, pv=None):
+        u = Unite(len(self.unites), nom, camp, case[0], case[1], INVOCATIONS[nom])
+        if pv:
+            u.pv = u.pv_max = pv
+        self.poser(u)
+        self.noter("invoque", self.fiche(u))
+        self.prevoir(500, self.agir, u, 0)
+
+    def maudire(self, u, e):
+        if u.a(3):
+            self.retirer(e, POSITIFS)
+        duree = 6000 if u.a(1) else 10000
+        if self.ajouter_effet(e, "maudit", 3 if u.a(3) else 1, duree):
+            self.prevoir(duree, self.fin_malediction, e, u, self.t + duree)
+
+    def fin_malediction(self, e, u, fin):
+        # L'Herbalist T3 a pu retirer la malédiction entre-temps.
+        if e.vivant and not self.temps_ecoule and any([f[0] == "maudit" and f[2] == fin for f in e.effets]):
+            u.inflige += e.pv
+            e.recu += e.pv
+            e.pv = 0
+            self.noter_pv(e, 0, u)
+            self.mourir(e)
+
+    # --- Le déroulement -----------------------------------------------------------------
+
+    def brulures(self):
+        """Sun Dagger : 2 dégâts par seconde pendant tout le combat."""
+        for u in list(self.unites):
+            if self.gear(u) == "sun_dagger":
+                self.blesser(u, 2, None, True)
+        self.prevoir(1000, self.brulures)
+
+    def annonce(self):
+        """Pendant « GO! » : les ronces, puis les capacités GO!."""
+        for case in [c for c, lettre in self.terrain.items() if lettre == "P"]:
+            u = self.cases.get(case)
+            if u:
+                self.ajouter_effet(u, "enracine", 1, 5000)
+            del self.terrain[case]
+            self.noter("terrain", case[0], case[1], 0, 0)
+        for u in self.dans_l_ordre():
+            self.go(u)
+
+    def dans_l_ordre(self):
+        """Au même instant : le camp « premier », puis l'ordre de pose (estimé)."""
+        return sorted([u for u in self.unites if u.vivant],
+                      key=lambda u: (u.camp != self.premier, u.id))
+
+    def commencer(self):
+        for u in self.dans_l_ordre():
+            self.agir(u, u.jeton)
+
+    def fin_du_temps(self):
+        """Le chrono est à 0 : tout le monde perd ses PV à la même vitesse."""
+        self.temps_ecoule = True
+        self.noter("fin_du_temps")
+        self.prevoir(PERTE_FIN, self.perdre_un_pv)
+
+    def perdre_un_pv(self):
+        for u in list(self.unites):
+            if u.vivant:
+                u.pv -= 1
+                if u.pv % 5 == 0:
+                    self.noter_pv(u, 0)
+                if u.pv <= 0:
+                    self.mourir(u)
+        self.prevoir(PERTE_FIN, self.perdre_un_pv)
+
+    def camps_vivants(self):
+        return sorted(set([u.camp for u in self.unites if u.vivant]))
+
+    def jouer(self):
+        """Joue tout le combat et renvoie le camp gagnant (None = égalité)."""
+        self.prevoir(100, self.annonce)
+        self.prevoir(1000, self.brulures)
+        self.prevoir(DEBUT, self.commencer)
+        self.prevoir(CHRONO, self.fin_du_temps)
+        while self.agenda:
+            self.t, _, fonction, arguments = heapq.heappop(self.agenda)
+            fonction(*arguments)
+            # On finit l'instant en cours : deux unités peuvent tomber en même temps.
+            if len(self.camps_vivants()) < 2 and self.agenda[0][0] > self.t:
+                break
+        vivants = self.camps_vivants()
+        return vivants[0] if len(vivants) == 1 else None
+
+    def bilan(self):
+        return [{"id": u.id, "nom": u.nom, "camp": u.camp, "pv": max(0, u.pv), "pv_max": u.pv_max,
+                 "inflige": u.inflige, "recu": u.recu, "soigne": u.soigne,
+                 "eliminations": u.eliminations} for u in self.unites]
+
+
+# --- Fonctions appelées par la page (tout passe en texte JSON) --------------------------
+
+STATS = {}
+
+# Deux règles du jeu sont inconnues : quel côté est préféré quand deux ennemis sont
+# à la même distance, et qui joue en premier au même instant. On essaie les 4 cas.
+VARIANTES = ((-1, 0), (-1, 1), (1, 0), (1, 1))
+
+
+def charger_stats(texte):
+    STATS.update(json.loads(texte))
+
+
+def simuler(texte):
+    """Un combat complet, avec son journal et le gagnant dans les 4 cas possibles."""
+    demande = json.loads(texte)
+    combat = Combat(STATS, demande["equipes"], demande.get("carte"))
+    gagnants = [combat.jouer()]
+    for cote, premier in VARIANTES[1:]:
+        gagnants.append(Combat(STATS, demande["equipes"], demande.get("carte"),
+                               cote, premier, False).jouer())
+    return json.dumps({"gagnant": gagnants[0], "gagnants": gagnants, "duree": combat.t,
+                       "unites": combat.depart, "journal": combat.journal,
+                       "bilan": combat.bilan()})
+
+
+def noter_equipe(texte):
+    """Une note rapide pour comparer des placements : + = bon pour toi.
+
+    Une victoire vaut 1, plus la part de PV restants (de 0 à 1). Une défaite, l'inverse.
+    """
+    demande = json.loads(texte)
+    total = 0
+    for cote, premier in ((-1, 0), (1, 1)):
+        combat = Combat(STATS, demande["equipes"], demande.get("carte"), cote, premier, False)
+        gagnant = combat.jouer()
+        if gagnant is not None:
+            sens = 1 if gagnant == 0 else -1
+            restes = [u for u in combat.unites if u.camp == gagnant]
+            total += sens * (1 + sum([max(0, u.pv) for u in restes])
+                             / max(1, sum([u.pv_max for u in restes])))
+    return total / 2

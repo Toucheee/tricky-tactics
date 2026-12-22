@@ -38,7 +38,7 @@
     <td class="n" data-v="{{ u.mana_max }}">{% if u.mana_max == 0 %}-{% elif u.mana_max is none %}?{% else %}{{ u.mana_depart|fr }}/{{ u.mana_max|fr }}{% endif %}</td>
     {% for cle, suffixe in [("passif", "-base"), ("t1", "-t1"), ("t2", "-t2"), ("t3", "-t3")] %}
     {% set icone = image("effets", u.nom, suffixe) %}
-    <td class="effet {{ cle }}" title="{{ u[cle ~ '_nom'] or '' }} : {{ u[cle]|fr }}"><div>{% if icone %}<img src="{{ icone }}" alt="" loading="lazy">{% endif %}<span>{{ u[cle]|effet }}{% if cle == "passif" and u.passif2 %} {{ u.passif2|effet }}{% endif %}</span></div></td>
+    <td class="effet {{ cle }}"><div>{% if icone %}<img src="{{ icone }}" alt="" title="{{ u[cle ~ '_nom'] or '' }} : {{ u[cle]|fr }}" loading="lazy">{% endif %}<span>{{ u[cle]|effet }}{% if cle == "passif" and u.passif2 %} {{ u.passif2|effet }}{% endif %}</span></div></td>
     {% endfor %}
   </tr>
   {% endfor %}

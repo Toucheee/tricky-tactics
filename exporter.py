@@ -19,13 +19,13 @@ SERVEUR, PREFIXE = "https://toucheee.github.io", "/tricky-tactics"
 def fichier_pour(adresse, sortie):
     """/tricky-tactics/trickster/Garden%20Gnome -> site/trickster/Garden Gnome.html"""
     chemin = unquote(adresse).removeprefix(PREFIXE).strip("/")
-    if chemin.startswith("static/"):
+    if chemin.startswith("static/") or chemin.endswith(".py"):
         return sortie / chemin
     return sortie / f"{chemin or 'index'}.html"
 
 
 def exporter(sortie):
-    pages = ["/", "/regles-du-jeu", "/cartes", "/doutes"]
+    pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes"]
     pages += [f"/regles/{cle}" for cle in SECTIONS]
     pages += [f"/trickster/{quote(nom)}" for nom in stockage.charger()["tricksters"]]
 

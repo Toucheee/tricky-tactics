@@ -1,0 +1,722 @@
+// La page du simulateur : poser les unités, lancer le combat, le revoir en images.
+// Les règles du combat ne sont pas ici : elles sont dans combat.py.
+(function () {
+  const PAGE = JSON.parse(document.getElementById("donnees").textContent);
+  const el = (id) => document.getElementById(id);
+  const PLEINES = "HREJX";               // cases où on ne peut rien poser
+  const CHRONO = 30000;
+  const POLICE = '"Lilita One", Verdana, sans-serif';
+
+  // Combats proposés à la première visite. Les trois « filmés » viennent des vidéos.
+  const u = (nom, camp, x, y, tiers = [], gear = null) => ({ nom, camp, x, y, tiers, gear });
+  const EXEMPLES = {
+    "Exemple : 5 contre 5": { carte: "Classic", equipes: [
+      u("Bucketeer", 0, 2, 4, [1]), u("Farmer", 0, 1, 4, [2], "honey_band_aid"), u("Archer", 0, 1, 7, [1, 3]),
+      u("Herbalist", 0, 2, 6), u("Garden Gnome", 0, 3, 5, [2]),
+      u("Juggernut", 1, 2, 3), u("Batter", 1, 3, 3, [2]), u("Lobber", 1, 0, 0, [2]),
+      u("Frog Witch", 1, 2, 1, [1]), u("Slinger", 1, 4, 1, [1], "acorn_bomb")] },
+    "Filmé : Farmer contre 3": { carte: "Training Field", equipes: [
+      u("Farmer", 0, 2, 5), u("Batter", 1, 1, 2), u("Farmer", 1, 2, 1), u("Batter", 1, 3, 0)] },
+    "Filmé : Hunter contre Bucketeer": { carte: "Training Field", equipes: [
+      u("Hunter", 0, 2, 7), u("Bucketeer", 1, 2, 1)] },
+    "Filmé : Batter contre Lobber": { carte: "Training Field", equipes: [
+      u("Batter", 0, 4, 7), u("Lobber", 1, 0, 0, [1])] },
+  };
+
+  // ---------------------------------------------------------------- État
+  let equipes = [], carte = Object.keys(PAGE.cartes)[0];
+  let armee = null;        // nom de l'unité prise dans la réserve
+  let choisie = null;      // unité sélectionnée sur le plateau
+  let historique = [];     // pour le bouton Annuler
+  let combat = null;       // le combat calculé, ou null quand on place les unités
+  let t = 0, joue = false, avant = 0;
+
+  const lignes = () => PAGE.cartes[carte] || Array(8).fill(".....");
+  const uniteEn = (x, y) => equipes.find((e) => e.x === x && e.y === y);
+  const campDe = (y) => (y < 4 ? 1 : 0);
+  const libre = (x, y) => !PLEINES.includes(lignes()[y][x]) && !uniteEn(x, y);
+  const cout = (e) => PAGE.unites[e.nom].cout * (1 + e.tiers.length);
+  const total = (camp) => equipes.filter((e) => e.camp === camp).reduce((s, e) => s + cout(e), 0);
+  const copie = () => ({ carte, equipes: equipes.map((e) => ({ ...e, tiers: [...e.tiers] })) });
+  const nombre = (n, chiffres = 1) => n.toFixed(chiffres).replace(".", ",");
+  const melange = (liste) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+
+  // N'accepte que des combats corrects (ils peuvent venir d'un lien).
+  function verifier(c) {
+    if (!c || !PAGE.cartes[c.carte] || !Array.isArray(c.equipes)) return null;
+    const prises = new Set(), bonnes = [];
+    for (const e of c.equipes) {
+      const x = Number(e.x), y = Number(e.y);
+      if (!PAGE.unites[e.nom] || !(Number.isInteger(x) && x >= 0 && x < 5 && Number.isInteger(y) && y >= 0 && y < 8)) continue;
+      if (prises.has(x + "," + y) || PLEINES.includes(PAGE.cartes[c.carte][y][x])) continue;
+      prises.add(x + "," + y);
+      const tiers = [1, 2, 3].filter((n) => (e.tiers || []).includes(n)).slice(0, 2);
+      bonnes.push({ nom: e.nom, camp: campDe(y), x, y, tiers, gear: PAGE.gears[e.gear] ? e.gear : null });
+    }
+    return { carte: c.carte, equipes: bonnes };
+  }
+
+  // Le combat dans l'adresse de la page : #Classic~Archer.0.7.13.piranha~...
+  const versLien = () => "#" + [carte, ...equipes.map((e) => [e.nom, e.x, e.y, e.tiers.join(""), e.gear || ""].join("."))]
+    .map(encodeURIComponent).join("~");
+  function depuisLien(texte) {
+    try {
+      const [nomCarte, ...reste] = texte.slice(1).split("~").map(decodeURIComponent);
+      return verifier({ carte: nomCarte, equipes: reste.map((r) => {
+        const [nom, x, y, tiers, gear] = r.split(".");
+        return { nom, x, y, tiers: [...(tiers || "")].map(Number), gear };
+      }) });
+    } catch { return null; }
+  }
+
+  // Ce que le navigateur retient d'une visite à l'autre.
+  function lireMemoire(cle, defaut) {
+    try { return JSON.parse(localStorage.getItem("tt-" + cle)) ?? defaut; } catch { return defaut; }
+  }
+  function ecrireMemoire(cle, valeur) {
+    try { localStorage.setItem("tt-" + cle, JSON.stringify(valeur)); } catch { /* navigation privée */ }
+  }
+
+  // Toute modification du placement passe par ici.
+  function changer(action) {
+    const ancien = copie();
+    action();
+    historique.push(ancien);
+    if (historique.length > 50) historique.shift();
+    actualiser();
+  }
+  function charger(c) {
+    const bon = verifier(c);
+    if (!bon) return;
+    changer(() => { carte = bon.carte; equipes = bon.equipes; choisie = null; });
+  }
+
+  // ---------------------------------------------------------------- Moteur
+  let moteurPret = false, numero = 0;
+  const attentes = {};
+  const ouvrier = new Worker(PAGE.static + "moteur.js", { type: "module" });
+  function demander(genre, contenu) {
+    return new Promise((ok, non) => {
+      attentes[++numero] = { ok, non };
+      ouvrier.postMessage({ genre, numero, ...contenu });
+    });
+  }
+  ouvrier.onmessage = ({ data }) => {
+    if (data.genre === "avance") {
+      message(`${data.essais} placements essayés, encore ${Math.max(0, Math.ceil(data.reste / 1000))} s`);
+      return;
+    }
+    const { ok, non } = attentes[data.numero];
+    delete attentes[data.numero];
+    data.erreur ? non(new Error(data.erreur)) : ok(data.resultat);
+  };
+  ouvrier.onerror = () => {
+    for (const cle of Object.keys(attentes)) { attentes[cle].non(new Error("moteur arrêté")); delete attentes[cle]; }
+  };
+  demander("charger", { moteur: new URL(PAGE.moteur, location.href).href, stats: PAGE.stats })
+    .then(() => { moteurPret = true; boutons(); })
+    .catch((e) => {
+      el("lancer").textContent = "Moteur indisponible";
+      message("Le moteur de combat n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true);
+      console.error(e);
+    });
+
+  function message(texte, erreur) {
+    el("message").textContent = texte;
+    el("message").className = erreur ? "erreur" : "aide";
+  }
+
+  // ---------------------------------------------------------------- Placement
+  const boutonsCases = [...document.querySelectorAll("#plateau button")];
+  const caseEn = (x, y) => boutonsCases[y * 5 + x];
+
+  function actualiser() {
+    arreter();
+    el("carte").value = carte;
+    lignes().forEach((ligne, y) => [...ligne].forEach((lettre, x) => {
+      const b = caseEn(x, y), e = uniteEn(x, y);
+      b.innerHTML = lettre === "." ? "" : `<svg class="terrain" aria-hidden="true"><use href="#t-${lettre}"/></svg>`;
+      b.className = e ? "prise" : "";
+      b.setAttribute("aria-label", `Colonne ${x + 1}, ligne ${y + 1} : ` +
+        (e ? `${e.nom} ${e.camp ? "adverse" : "à toi"}` : lettre === "." ? "vide" : PAGE.terrains[lettre]));
+      b.setAttribute("aria-selected", String(Boolean(e && e === choisie)));
+    }));
+    for (const camp of [0, 1]) {
+      const n = equipes.filter((e) => e.camp === camp).length;
+      el("total-" + camp).textContent = `${n} unité${n > 1 ? "s" : ""}, coût ${total(camp)}`;
+    }
+    document.querySelectorAll("#palette button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nom === armee)));
+    fiche();
+    montrerPortee();
+    boutons();
+    history.replaceState(null, "", versLien());
+    ecrireMemoire("dernier", copie());
+    dessiner();
+  }
+
+  function boutons() {
+    const pret = moteurPret && equipes.some((e) => e.camp === 0) && equipes.some((e) => e.camp === 1);
+    if (moteurPret) el("lancer").textContent = !combat ? "▶\uFE0E Lancer" : joue ? "❚❚ Pause" : t >= combat.duree ? "▶\uFE0E Revoir" : "▶\uFE0E Reprendre";
+    el("lancer").disabled = !pret;
+    el("chercher").disabled = !pret;
+    el("retour").disabled = !combat;
+    el("temps").disabled = !combat;
+    el("annuler").disabled = !historique.length;
+  }
+
+  function montrerPortee() {
+    boutonsCases.forEach((b) => b.classList.remove("portee"));
+    if (!choisie || combat) return;
+    // Même règle que a_portee dans combat.py.
+    let portee = PAGE.stats[choisie.nom].portee;
+    if (["Archer", "Slinger"].includes(choisie.nom) && choisie.tiers.includes(2)) portee += 3;
+    if (choisie.nom === "Lobber" && choisie.tiers.includes(1)) portee = 99;
+    for (const b of boutonsCases) {
+      const dx = Math.abs(b.dataset.x - choisie.x), dy = Math.abs(b.dataset.y - choisie.y);
+      if (dx + dy && (portee === 1 ? Math.max(dx, dy) === 1 : dx + dy <= portee)) b.classList.add("portee");
+    }
+  }
+
+  // La fiche de l'unité choisie : améliorations et Gear.
+  function fiche() {
+    const boite = el("choisie");
+    const nom = choisie ? choisie.nom : armee;
+    if (!nom) {
+      boite.innerHTML = '<p class="aide">Choisis une unité, puis une case. En bas : ton équipe. En haut : l\'adversaire.</p>';
+      return;
+    }
+    const f = PAGE.unites[nom], s = PAGE.stats[nom];
+    const image = (src) => (src ? `<img src="${src}" alt="">` : '<span class="sans-image"></span>');
+    const plein = choisie && choisie.tiers.length >= 2;
+    boite.innerHTML = `<h3><a href="${f.lien}">${nom}</a> ${choisie ? `<span class="aide">coût ${cout(choisie)}</span> <button type="button" id="retirer">Retirer</button>` : ""}</h3>
+      <p class="aide">${s.vie} PV (+${s.amelioration_vie} par amélioration), ${s.degats} dégâts, ${nombre(s.intervalle_attaque)} s, portée ${s.portee}</p>` +
+      f.capacites.map((c) => {
+        const tier = Number(c.nom[1]);
+        const mis = choisie && choisie.tiers.includes(tier);
+        const bouton = c.nom[0] !== "T" ? `<span class="etiquette">${c.nom}</span>`
+          : `<button type="button" class="tier" data-tier="${tier}" aria-pressed="${Boolean(mis)}" ${!choisie || (plein && !mis) ? "disabled" : ""}>${c.nom}</button>`;
+        return `<div class="ligne-capacite">${bouton}${image(c.image)}<span>${c.texte}</span></div>`;
+      }).join("") +
+      (choisie ? `<div id="choix-gear">${Object.entries(PAGE.gears).map(([cle, g]) =>
+        `<button type="button" data-gear="${cle}" aria-pressed="${choisie.gear === cle}" aria-label="${g.nom}" title="${g.nom}">${image(g.image)}</button>`).join("")}</div>
+        <p class="aide">${choisie.gear ? `<b>${PAGE.gears[choisie.gear].nom}</b> : ${PAGE.gears[choisie.gear].texte}` : "Un Gear au maximum."}</p>`
+        : '<p class="aide">Clique sur une case pour la poser.</p>');
+  }
+
+  el("choisie").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || !choisie) return;
+    const unite = choisie, repere = b.dataset.tier ? `[data-tier="${b.dataset.tier}"]` : `[data-gear="${b.dataset.gear}"]`;
+    changer(() => {
+      if (b.id === "retirer") return retirer(unite);
+      if (b.dataset.tier) {
+        const n = Number(b.dataset.tier);
+        unite.tiers = unite.tiers.includes(n) ? unite.tiers.filter((m) => m !== n) : [...unite.tiers, n].sort();
+      }
+      if (b.dataset.gear) unite.gear = unite.gear === b.dataset.gear ? null : b.dataset.gear;
+    });
+    const memeBouton = el("choisie").querySelector(repere);
+    if (memeBouton) memeBouton.focus();
+  });
+
+  function retirer(unite) {
+    equipes = equipes.filter((e) => e !== unite);
+    if (choisie === unite) choisie = null;
+  }
+
+  function poser(nom, x, y) {
+    if (!libre(x, y)) return;
+    changer(() => {
+      choisie = u(nom, campDe(y), x, y);
+      equipes.push(choisie);
+    });
+  }
+
+  function deplacer(unite, x, y) {
+    if (PLEINES.includes(lignes()[y][x]) || (unite.x === x && unite.y === y)) return;
+    changer(() => {
+      const autre = uniteEn(x, y);
+      if (autre) { autre.x = unite.x; autre.y = unite.y; autre.camp = campDe(autre.y); }
+      unite.x = x; unite.y = y; unite.camp = campDe(y);
+      choisie = unite;
+    });
+  }
+
+  function cliquerCase(x, y) {
+    if (combat) { revenir(); return; }
+    const e = uniteEn(x, y);
+    if (e) { choisie = e === choisie ? null : e; armee = null; actualiser(); }
+    else if (armee) poser(armee, x, y);
+    else if (choisie) deplacer(choisie, x, y);
+  }
+
+  el("palette").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    armee = armee === b.dataset.nom ? null : b.dataset.nom;
+    choisie = null;
+    actualiser();
+  });
+
+  // Glisser une unité, depuis le plateau ou la réserve (à la souris).
+  let prise = null, glisse = null, ignorerClic = false;
+  document.addEventListener("pointerdown", (e) => {
+    ignorerClic = false;
+    if (e.button || combat) return;
+    const c = e.target.closest("#plateau button"), r = e.target.closest("#palette button");
+    if (c && uniteEn(+c.dataset.x, +c.dataset.y)) prise = { unite: uniteEn(+c.dataset.x, +c.dataset.y), x: e.clientX, y: e.clientY };
+    else if (r && e.pointerType === "mouse") { prise = { nom: r.dataset.nom, x: e.clientX, y: e.clientY }; }
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!prise) return;
+    if (!glisse && Math.hypot(e.clientX - prise.x, e.clientY - prise.y) < 7) return;
+    if (!glisse) {
+      glisse = document.createElement("div");
+      glisse.id = "glisse";
+      const nom = prise.nom || prise.unite.nom, src = PAGE.unites[nom].image;
+      glisse.innerHTML = src ? `<img src="${src}" alt="">` : initiales(nom);
+      document.body.append(glisse);
+    }
+    glisse.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  });
+  function lacher(e) {
+    if (glisse) {
+      ignorerClic = true;
+      glisse.remove();
+      const dessous = document.elementFromPoint(e.clientX, e.clientY);
+      const c = dessous && dessous.closest("#plateau button");
+      if (c && e.type === "pointerup") {
+        const x = +c.dataset.x, y = +c.dataset.y;
+        prise.nom ? poser(prise.nom, x, y) : deplacer(prise.unite, x, y);
+      }
+    }
+    prise = glisse = null;
+  }
+  document.addEventListener("pointerup", lacher);
+  document.addEventListener("pointercancel", lacher);
+  document.addEventListener("dragstart", (e) => { if (e.target.closest("#simu img")) e.preventDefault(); });
+  document.addEventListener("click", (e) => { if (ignorerClic) { ignorerClic = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
+  el("plateau").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) cliquerCase(+b.dataset.x, +b.dataset.y);
+  });
+  el("plateau").addEventListener("contextmenu", (e) => {
+    const b = e.target.closest("button"), unite = b && uniteEn(+b.dataset.x, +b.dataset.y);
+    if (!unite || combat) return;
+    e.preventDefault();
+    if (e.pointerType !== "touch") changer(() => retirer(unite));
+  });
+  el("plateau").addEventListener("keydown", (e) => {
+    const b = e.target.closest("button"), pas = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    const x = +b.dataset.x, y = +b.dataset.y;
+    if (pas) {
+      const suivante = x + pas[0] >= 0 && x + pas[0] < 5 && y + pas[1] >= 0 && y + pas[1] < 8 && caseEn(x + pas[0], y + pas[1]);
+      e.preventDefault();
+      if (suivante) { b.tabIndex = -1; suivante.tabIndex = 0; suivante.focus(); }
+    } else if ((e.key === "Delete" || e.key === "Backspace") && uniteEn(x, y) && !combat) changer(() => retirer(uniteEn(x, y)));
+  });
+
+  el("carte").addEventListener("change", (e) => changer(() => {
+    carte = e.target.value;
+    equipes = equipes.filter((a) => !PLEINES.includes(lignes()[a.y][a.x]));
+    if (!equipes.includes(choisie)) choisie = null;
+  }));
+  el("vider").addEventListener("click", () => changer(() => { equipes = []; choisie = null; }));
+  el("echanger").addEventListener("click", () => {
+    // Demi-tour du plateau. Sur une carte non symétrique, une unité peut tomber sur un obstacle.
+    const perdues = equipes.filter((e) => PLEINES.includes(lignes()[7 - e.y][4 - e.x])).length;
+    changer(() => {
+      equipes.forEach((e) => { e.x = 4 - e.x; e.y = 7 - e.y; e.camp = campDe(e.y); });
+      equipes = equipes.filter((e) => !PLEINES.includes(lignes()[e.y][e.x]));
+      if (!equipes.includes(choisie)) choisie = null;
+    });
+    if (perdues) message(`${perdues} unité(s) retirée(s) : un obstacle occupe leur nouvelle case.`);
+  });
+  el("annuler").addEventListener("click", () => {
+    const ancien = historique.pop();
+    if (!ancien) return;
+    ({ carte, equipes } = ancien);
+    choisie = null;
+    actualiser();
+  });
+
+  // ---------------------------------------------------------------- S'entraîner
+  el("hasard").addEventListener("click", () => {
+    const budget = total(0) || 14;
+    changer(() => {
+      equipes = equipes.filter((e) => e.camp === 0);
+      const cases = melange(boutonsCases.filter((b) => b.dataset.y < 4 && libre(+b.dataset.x, +b.dataset.y)));
+      let reste = budget;
+      const adverses = [];
+      for (let essai = 0; essai < 200 && reste > 0; essai++) {
+        const vieille = adverses.length && Math.random() < 0.35 && melange(adverses)[0];
+        if (vieille && vieille.tiers.length < 2 && PAGE.unites[vieille.nom].cout <= reste) {
+          vieille.tiers = [...vieille.tiers, melange([1, 2, 3].filter((n) => !vieille.tiers.includes(n)))[0]].sort();
+          reste -= PAGE.unites[vieille.nom].cout;
+        } else {
+          const nom = melange(Object.keys(PAGE.unites).filter((n) => PAGE.unites[n].cout <= reste && !adverses.some((a) => a.nom === n)))[0];
+          const b = nom && cases.pop();
+          if (!b) continue;
+          adverses.push(u(nom, 1, +b.dataset.x, +b.dataset.y));
+          reste -= PAGE.unites[nom].cout;
+        }
+      }
+      // Les courtes portées devant, les longues derrière.
+      const places = adverses.map((a) => [a.x, a.y]).sort((a, b) => b[1] - a[1]);
+      adverses.sort((a, b) => PAGE.stats[a.nom].portee - PAGE.stats[b.nom].portee).forEach((a, i) => { [a.x, a.y] = places[i]; });
+      equipes.push(...adverses);
+      choisie = null;
+    });
+  });
+
+  el("chercher").addEventListener("click", async () => {
+    arreter();
+    const lien = versLien();
+    el("chercher").disabled = el("lancer").disabled = true;
+    try {
+      const r = await demander("chercher", { demande: copieMoteur(), duree: 10000 });
+      if (versLien() !== lien) return message("Recherche abandonnée : le placement a changé entre-temps.");
+      if (r.note <= r.depart) message(`${r.essais} placements essayés : aucun n'est meilleur que le tien.`);
+      else {
+        changer(() => { equipes = r.equipes; choisie = null; });
+        message(`Meilleur placement trouvé sur ${r.essais} essais : ${noteEnMots(r.depart)} → ${noteEnMots(r.note)}. « Annuler » remet le tien.`);
+      }
+    } catch (e) { message("La recherche a échoué : " + e.message, true); }
+    finally { boutons(); }
+  });
+  // La note va de -2 (défaite nette) à +2 (victoire avec tous ses PV) : voir noter_equipe.
+  const noteEnMots = (n) => n >= 1 ? `victoire, ${Math.round((n - 1) * 100)} % des PV restants`
+    : n <= -1 ? `défaite, ${Math.round((-n - 1) * 100)} % des PV restants à l'adversaire` : "combat serré";
+
+  // ---------------------------------------------------------------- Mes combats
+  function listeGardes() {
+    const gardes = lireMemoire("combats", {});
+    const boite = el("gardes");
+    boite.textContent = "";
+    for (const [nom, c] of [...Object.entries(gardes), ...Object.entries(EXEMPLES)]) {
+      const li = document.createElement("li"), ouvrir = document.createElement("button");
+      ouvrir.type = "button"; ouvrir.textContent = nom;
+      ouvrir.onclick = () => charger(c);
+      li.append(ouvrir);
+      if (gardes[nom] === c) {
+        const enlever = document.createElement("button");
+        enlever.type = "button"; enlever.textContent = "×"; enlever.setAttribute("aria-label", "Supprimer " + nom);
+        enlever.onclick = () => { delete gardes[nom]; ecrireMemoire("combats", gardes); listeGardes(); };
+        li.append(enlever);
+      }
+      boite.append(li);
+    }
+  }
+  el("garder").addEventListener("click", () => {
+    const gardes = lireMemoire("combats", {});
+    const nom = el("nom-combat").value.trim() || `Combat ${Object.keys(gardes).length + 1}`;
+    gardes[nom] = copie();
+    ecrireMemoire("combats", gardes);
+    el("nom-combat").value = "";
+    listeGardes();
+    message(`« ${nom} » est gardé dans ce navigateur.`);
+  });
+  el("lien").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.href); message("Lien copié : il contient tout le placement."); }
+    catch { message("Copie impossible : prends l'adresse de la page, elle contient tout le placement."); }
+  });
+
+  // ---------------------------------------------------------------- Lecture du combat
+  const copieMoteur = () => ({ carte: lignes(), equipes: copie().equipes });
+
+  el("lancer").addEventListener("click", async () => {
+    if (combat) {
+      if (!joue && t >= combat.duree) t = 0;
+      joue = !joue;
+      avant = performance.now();
+      boutons();
+      if (joue) requestAnimationFrame(image);
+      return;
+    }
+    el("lancer").disabled = true;
+    const lien = versLien();
+    try {
+      const resultat = await demander("simuler", { demande: copieMoteur() });
+      if (versLien() !== lien) return;
+      combat = resultat;
+      combat.fin = combat.duree + 1200;     // on laisse finir la dernière animation
+      message("");
+      t = 0; joue = true; avant = performance.now();
+      armee = null; choisie = null;
+      montrerPortee(); fiche(); remplirJournal();
+      el("temps").max = combat.duree;
+      requestAnimationFrame(image);
+    } catch (e) { message("Le calcul a échoué : " + e.message, true); console.error(e); }
+    finally { boutons(); }
+  });
+
+  function arreter() {
+    combat = null; joue = false; t = 0;
+    el("temps").value = 0;
+    el("chrono").textContent = "";
+    el("bilan-combat").hidden = true;
+    el("verdict").innerHTML = '<p class="aide">Lance le combat pour voir qui gagne.</p>';
+    el("journal").querySelector("ol").textContent = "";
+  }
+  function revenir() { actualiser(); }
+  el("retour").addEventListener("click", revenir);
+  el("temps").addEventListener("input", (e) => {
+    if (!combat) return;
+    t = +e.target.value; joue = false;
+    if (t >= combat.duree) t = combat.fin;
+    boutons(); dessiner();
+  });
+
+  function image(maintenant) {
+    if (!combat || !joue) return;
+    t += Math.min(100, maintenant - avant) * Number(el("vitesse").value);
+    avant = maintenant;
+    if (t >= combat.fin) { t = combat.fin; joue = false; boutons(); }
+    el("temps").value = Math.min(t, combat.duree);
+    dessiner();
+    if (joue) requestAnimationFrame(image);
+  }
+
+  // Rejoue le journal depuis le début jusqu'à l'instant « quand ».
+  // C'est rapide, et ça permet d'avancer ou de reculer sans rien casser.
+  function etatA(quand) {
+    const e = { unites: new Map(), tirs: [], zones: [], miels: new Map(), textes: [], terrain: lignes().map((l) => [...l]), touche: {} };
+    const ajouter = (f, ne) => e.unites.set(f.id, { ...f, bouclier: 0, x0: f.x, y0: f.y, t0: -1, d0: 1, ne, mort: null, effets: {}, attaque: null,
+      inflige: 0, recu: 0, soigne: 0, elim: 0, frappe: -9999 });
+    combat.unites.forEach((f) => ajouter(f, -9999));
+    for (const l of combat.journal) {
+      if (l[0] > quand) break;
+      const [q, genre, id] = l, a = e.unites.get(id);
+      switch (genre) {
+        case "invoque": ajouter(id, q); break;
+        case "saut": case "roule": case "recule": case "teleporte":
+          Object.assign(a, { x0: a.x, y0: a.y, x: l[3], y: l[4], t0: q, d0: l[5], saut: genre }); break;
+        case "attaque": a.attaque = { t: q, x: l[3], y: l[4], elan: l[5] }; break;
+        case "charge": a.charge = { t: q, d: l[3] }; break;
+        case "pv": {
+          const change = l[3] + l[5] - a.pv - a.bouclier, source = e.unites.get(l[7]);
+          if (l[6] < 0) { a.recu -= Math.min(0, change); a.frappe = q; if (source) source.inflige -= Math.min(0, change); }
+          else if (l[6] > 0 && source && l[4] === a.pv_max) source.soigne += Math.max(0, change);
+          a.pv = l[3]; a.pv_max = l[4]; a.bouclier = l[5];
+          if (l[6]) e.textes.push({ q, x: a.x, y: a.y, texte: String(Math.abs(l[6])), couleur: l[6] < 0 ? "#ffd94a" : "#7dff7a", taille: 0.24, decalage: (id * 7 % 5 - 2) * 0.09 });
+          break;
+        }
+        case "mana": a.mana = l[3]; break;
+        case "effet": a.effets[l[3]] = l[4]; break;
+        case "fin_effet": delete a.effets[l[3]]; break;
+        case "mot": e.textes.push({ q, x: a.x, y: a.y, texte: l[3], couleur: "#5fe0ff", taille: 0.27, decalage: 0, mot: true }); break;
+        case "mort": a.mort = q; if (e.unites.get(l[3]) && e.unites.get(l[3]).camp !== a.camp) e.unites.get(l[3]).elim++; break;
+        case "tir": e.tirs.push({ q, x0: l[3], y0: l[4], x1: l[5], y1: l[6], d: Math.max(1, l[7]), genre: l[8] }); break;
+        case "zone": e.zones.push({ q, genre: l[2], cases: l[3], d: l[4] }); break;
+        case "miel": e.miels.set(l[2], { cases: l[3], fin: l[4] }); break;
+        case "terrain": if (l[4] <= 0) e.terrain[l[3]][l[2]] = "."; else e.touche[l[2] + "," + l[3]] = q; break;
+        case "fin_du_temps": e.finTemps = q; break;
+      }
+    }
+    // Après le chrono, tout le monde perd 1 PV toutes les 50 ms.
+    if (e.finTemps) for (const a of e.unites.values()) if (!a.mort) a.pv = Math.max(1, a.pv);
+    return e;
+  }
+
+  // ---------------------------------------------------------------- Dessin
+  const toile = el("dessin"), ctx = toile.getContext("2d");
+  const images = {};
+  function photo(src) {
+    if (!src) return null;
+    if (!images[src]) { images[src] = new Image(); images[src].onload = () => { if (!joue) dessiner(); }; images[src].src = src; }
+    return images[src].complete && images[src].naturalWidth ? images[src] : null;
+  }
+  const ICONES = { vitesse: "speed", vitesse_attaque: "speed", defense: "defense", degats: "degats", invisible: "invisible", inarretable: "unstoppable",
+    etourdi: "stun", enracine: "root", provoque: "taunt", desarme: "disarm", sans_soin: "anti_heal", lent: "slow", maudit: "hex", brulure: "burn" };
+  const ZONES = { taunt: "220,50,60", bombe: "255,140,40", racines: "90,190,70", explosion: "255,110,30", secousse: "255,208,60" };
+  const initiales = (nom) => nom.split(" ").map((m) => m[0]).join("");
+  const doux = (p) => 1 - (1 - p) * (1 - p);
+  let C = 60;                                  // taille d'une case en pixels
+
+  function taille() {
+    C = el("plateau").clientWidth / 5;
+    const r = Math.min(2, window.devicePixelRatio || 1);
+    toile.width = Math.round(C * 5 * r); toile.height = Math.round(C * 8 * r);
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    dessiner();
+  }
+
+  function ecrire(texte, x, y, px, couleur) {
+    ctx.font = `${px}px ${POLICE}`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    ctx.lineWidth = px / 4.5; ctx.strokeStyle = "#0a0c10"; ctx.strokeText(texte, x, y);
+    ctx.fillStyle = couleur; ctx.fillText(texte, x, y);
+  }
+
+  function dessinerUnite(a) {
+    let x = a.x, y = a.y, haut = 0, alpha = 1, grand = 1;
+    if (combat) {
+      const p = Math.min(1, (t - a.t0) / a.d0);
+      if (a.t0 >= 0 && p < 1) {
+        const q = a.saut === "teleporte" ? 1 : doux(p);
+        x = a.x0 + (a.x - a.x0) * q; y = a.y0 + (a.y - a.y0) * q;
+        if (a.saut === "saut") haut = Math.sin(p * Math.PI) * 0.22;
+        if (a.saut === "teleporte") alpha = p;
+      }
+      if (a.attaque) {             // petit recul, puis élan vers la cible
+        const q = (t - a.attaque.t) / a.attaque.elan, dx = a.attaque.x - a.x, dy = a.attaque.y - a.y, n = Math.hypot(dx, dy) || 1;
+        const force = q < 0.75 ? -0.08 * q : q < 1 ? -0.06 + (q - 0.75) * 4 * 0.3 : q < 1.5 ? 0.24 * (1.5 - q) * 2 : 0;
+        x += dx / n * force; y += dy / n * force;
+      }
+      if (a.charge && t < a.charge.t + a.charge.d) x += Math.sin(t / 18) * 0.03;
+      if (a.mort !== null) alpha *= Math.max(0, 1 - (t - a.mort) / 350);
+      if (a.effets.invisible > t) alpha *= 0.4;
+      grand = Math.min(1, 0.3 + (t - a.ne) / 300);
+    }
+    if (alpha <= 0) return;
+    const cx = (x + 0.5) * C, cy = (y + 0.5) * C;
+    ctx.globalAlpha = alpha;
+    // Le socle : bleu pour toi, rouge pour l'adversaire.
+    ctx.beginPath(); ctx.ellipse(cx, cy + C * 0.33, C * 0.36, C * 0.13, 0, 0, 7);
+    ctx.fillStyle = a.camp ? "#c22747" : "#2f7ee0"; ctx.fill();
+    ctx.lineWidth = C * 0.03; ctx.strokeStyle = "#0a0c10"; ctx.stroke();
+    const cote = C * 0.8 * grand, haute = cy - haut * C - cote / 2 + C * 0.04, src = PAGE.unites[a.nom] && PAGE.unites[a.nom].image, im = photo(src);
+    if (im) ctx.drawImage(im, cx - cote / 2, haute, cote, cote);
+    else {
+      ctx.fillStyle = a.nom === "Skeleton" ? "#d8dbe0" : a.nom === "Strawman" ? "#d9a940" : "#2f8a45";
+      ctx.fillRect(cx - cote * 0.3, haute + cote * 0.22, cote * 0.6, cote * 0.62);
+      ecrire(initiales(a.nom), cx, haute + cote * 0.55, C * 0.24, "#fff");
+    }
+    if (combat && t - a.frappe < 110 && a.frappe > 0) {   // éclair blanc quand elle est touchée
+      ctx.globalAlpha = alpha * 0.55; ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(cx, haute + cote / 2, cote * 0.36, 0, 7); ctx.fill(); ctx.globalAlpha = alpha;
+    }
+    // Barre de vie, bouclier et mana.
+    const l = C * 0.72, h = Math.max(5, C * 0.09), bx = cx - l / 2, by = (y + 0.03) * C - haut * C;
+    const plein = Math.max(a.pv_max, a.pv + a.bouclier);
+    ctx.fillStyle = "#0a0c10"; ctx.fillRect(bx - 1.5, by - 1.5, l + 3, h + 3 + (a.mana_max ? h * 0.7 : 0));
+    ctx.fillStyle = a.camp ? "#ff4a5e" : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
+    ctx.fillStyle = "#fff"; ctx.fillRect(bx + l * a.pv / plein, by, l * a.bouclier / plein, h);
+    if (a.mana_max) { ctx.fillStyle = "#26c9dc"; ctx.fillRect(bx, by + h + 1, l * a.mana / a.mana_max, h * 0.6); }
+    // Améliorations à gauche, Gear à droite.
+    if (a.tiers.length) ecrire(a.tiers.map((n) => "T" + n).join(" "), cx - C * 0.2, cy + C * 0.4, C * 0.17, "#ffd04a");
+    if (a.gear) {
+      const g = photo(PAGE.gears[a.gear].image);
+      if (g) { const cg = C * 0.3; ctx.drawImage(g, cx + C * 0.16, cy + C * 0.18, cg, cg * g.naturalHeight / g.naturalWidth); }
+    }
+    if (combat && a.mort === null) {
+      const actifs = [...new Set(Object.keys(a.effets).filter((n) => a.effets[n] > t).map((n) => ICONES[n]))];
+      const ci = C * 0.22;
+      actifs.forEach((n, i) => {
+        const ic = photo(PAGE.static + "img/effets-combat/" + n + ".svg");
+        if (ic) ctx.drawImage(ic, cx + C * 0.26, cy - C * 0.28 + i * ci * 0.95, ci, ci);
+      });
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function dessinerTir(s) {
+    const p = (t - s.q) / s.d;
+    if (p > 1) return;
+    const x = (s.x0 + (s.x1 - s.x0) * p + 0.5) * C, y0 = (s.y0 + (s.y1 - s.y0) * p + 0.5) * C;
+    const y = s.genre === "cloche" ? y0 - Math.sin(p * Math.PI) * C * 1.6 : y0;
+    const angle = Math.atan2(s.y1 - s.y0, s.x1 - s.x0);
+    const couleur = { cloche: "#ffffff", tir: "#fff3c4", chapeau: "#e23b3b", soin: "#7dff7a", feuille: "#64c93c", malediction: "#a35cff", fleche: "#fff" }[s.genre] || "#fff";
+    ctx.fillStyle = couleur; ctx.strokeStyle = "#0a0c10"; ctx.lineWidth = 2;
+    if (s.genre === "fleche") {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+      ctx.strokeStyle = "#0a0c10"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-C * 0.5, 0); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.strokeStyle = couleur; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+      return;
+    }
+    if (s.genre === "cloche") { ctx.globalAlpha = 0.3; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(x, y0, C * 0.1, C * 0.05, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.fillStyle = couleur; }
+    ctx.beginPath(); ctx.arc(x, y, C * (s.genre === "tir" ? 0.07 : 0.12), 0, 7); ctx.fill(); ctx.stroke();
+  }
+
+  function dessiner() {
+    ctx.clearRect(0, 0, C * 5, C * 8);
+    const e = combat ? etatA(t) : null;
+    if (!e) {
+      const debut = (a) => {
+        const s = PAGE.stats[a.nom], vie = s.vie + s.amelioration_vie * a.tiers.length;
+        return { ...a, pv: vie, pv_max: vie, bouclier: 0, mana: s.mana_depart, mana_max: a.nom === "Herbalist" && a.tiers.includes(1) ? 4 : s.mana_max, effets: {} };
+      };
+      [...equipes].sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
+      if (choisie) { ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 3; ctx.strokeRect(choisie.x * C + 2, choisie.y * C + 2, C - 4, C - 4); }
+      return;
+    }
+    // Obstacles détruits ou touchés.
+    e.terrain.forEach((ligne, y) => ligne.forEach((lettre, x) => {
+      caseEn(x, y).classList.toggle("detruit", lettre === "." && lignes()[y][x] !== ".");
+      caseEn(x, y).classList.toggle("touchee", t - (e.touche[x + "," + y] ?? -999) < 120);
+    }));
+    for (const m of e.miels.values()) if (m.fin > t) {
+      ctx.fillStyle = "rgba(255,190,40,.38)";
+      m.cases.forEach(([x, y]) => ctx.fillRect(x * C, y * C, C, C));
+    }
+    for (const z of e.zones) {
+      const p = (t - z.q) / z.d;
+      if (p > 1) continue;
+      ctx.fillStyle = `rgba(${ZONES[z.genre]},${0.5 * (1 - p)})`; ctx.strokeStyle = `rgba(${ZONES[z.genre]},${1 - p})`; ctx.lineWidth = 3;
+      z.cases.forEach(([x, y]) => { ctx.fillRect(x * C, y * C, C, C); ctx.strokeRect(x * C + 2, y * C + 2, C - 4, C - 4); });
+    }
+    const unites = [...e.unites.values()];
+    [...unites].sort((a, b) => a.y - b.y).forEach(dessinerUnite);
+    e.tirs.forEach(dessinerTir);
+    for (const n of e.textes) {
+      const p = (t - n.q) / (n.mot ? 1100 : 750);
+      if (p > 1) continue;
+      ctx.globalAlpha = p < 0.7 ? 1 : (1 - p) / 0.3;
+      const gonfle = n.mot ? Math.min(1, 0.5 + p * 5) * (p < 0.2 ? 1.15 : 1) : 1;
+      ecrire(n.texte, Math.max(0.45, Math.min(4.55, n.x + 0.5 + n.decalage)) * C, Math.max(0.15, n.y + (n.mot ? 0.05 : 0.35) - p * 0.35) * C, n.taille * C * gonfle, n.couleur);
+      ctx.globalAlpha = 1;
+    }
+    el("chrono").textContent = t < 1000 ? "GO!" : nombre(Math.max(0, (CHRONO - Math.min(t, combat.duree)) / 1000)) + " s";
+    bilan(unites);
+  }
+
+  // ---------------------------------------------------------------- Résultat
+  function bilan(unites) {
+    const mini = (a) => { const src = PAGE.unites[a.nom] && PAGE.unites[a.nom].image; return src ? `<img class="mini" src="${src}" alt="">` : `<span class="mini sans-image">${initiales(a.nom)}</span>`; };
+    const tableau = el("bilan-combat");
+    tableau.hidden = false;
+    tableau.querySelector("tbody").innerHTML = [...unites].filter((a) => a.ne < 0 || a.inflige || a.elim).sort((a, b) => a.camp - b.camp || b.inflige - a.inflige).map((a) =>
+      `<tr class="${a.camp ? "adverse" : "toi"}${a.mort !== null ? " tombee" : ""}"><td><div>${mini(a)}${a.nom}</div></td><td class="n">${a.mort !== null ? 0 : a.pv}/${a.pv_max}</td><td class="n">${a.inflige}</td><td class="n">${a.recu}</td><td class="n">${a.soigne}</td><td class="n">${a.elim}</td></tr>`).join("");
+    const boite = el("verdict"), cle = t >= combat.duree ? "fini" : "encours";
+    if (boite.dataset.etat === cle && boite.firstChild && boite.dataset.pour === String(combat.duree)) return;
+    boite.dataset.etat = cle; boite.dataset.pour = combat.duree;
+    if (cle === "encours") { boite.innerHTML = '<p class="aide">Combat en cours...</p>'; return; }
+    const pareil = combat.gagnants.filter((g) => g === combat.gagnant).length;
+    const titre = combat.gagnant === 0 ? "Tu gagnes" : combat.gagnant === 1 ? "L'adversaire gagne" : "Égalité";
+    boite.innerHTML = `<p class="titre ${combat.gagnant === 0 ? "toi" : combat.gagnant === 1 ? "adverse" : ""}">${titre} en ${nombre(combat.duree / 1000)} s</p>` +
+      (pareil === 4 ? '<p><b class="bonus">Solide</b> : même gagnant quelle que soit la règle choisie quand deux ennemis sont à égale distance.</p>'
+        : `<p><b class="fragile">Fragile</b> : ce résultat sort dans ${pareil} cas sur 4. Il dépend d'une règle du jeu encore inconnue (page Doutes).</p>`);
+  }
+
+  function remplirJournal() {
+    const noms = {}, liste = el("journal").querySelector("ol");
+    const nom = (f) => `<b class="${f.camp ? "adverse" : "toi"}">${f.nom}</b>`;
+    combat.unites.forEach((f) => { noms[f.id] = nom(f); });
+    liste.innerHTML = combat.journal.map((l) => {
+      const [q, genre, id] = l;
+      let texte = null;
+      if (genre === "invoque") { noms[id.id] = nom(id); texte = `${noms[id.id]} apparaît`; }
+      if (genre === "mot") texte = `${noms[id]} <span class="motcle" data-mot="${l[3].toLowerCase().replace("!", "")}">${l[3]}</span>`;
+      if (genre === "mort") texte = `${noms[id]} tombe${noms[l[3]] ? ` (${noms[l[3]]})` : ""}`;
+      if (genre === "fin_du_temps") texte = "Fin du temps : tout le monde perd ses PV";
+      return texte && `<li><button type="button" data-t="${q}">${nombre(Math.max(0, (CHRONO - q) / 1000))}</button> ${texte}</li>`;
+    }).filter(Boolean).join("");
+  }
+  el("journal").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-t]");
+    if (!b || !combat) return;
+    t = +b.dataset.t; joue = false;
+    el("temps").value = t;
+    boutons(); dessiner();
+  });
+
+  // ---------------------------------------------------------------- Départ
+  const premier = depuisLien(location.hash) || verifier(lireMemoire("dernier", null)) || verifier(EXEMPLES["Exemple : 5 contre 5"]);
+  if (premier) ({ carte, equipes } = premier);
+  listeGardes();
+  actualiser();
+  new ResizeObserver(taille).observe(el("plateau"));
+  if (document.fonts) document.fonts.load(`20px ${POLICE}`).then(() => dessiner());
+  window.addEventListener("hashchange", () => { const c = depuisLien(location.hash); if (c) charger(c); });
+})();

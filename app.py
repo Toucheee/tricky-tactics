@@ -3,9 +3,10 @@
 import re
 from pathlib import Path
 
-from flask import Flask, abort, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
+import combat
 import stockage
 from champs import (CHAMPS_TRICKSTER, GROUPES_TRICKSTER, SECTIONS, TERRAINS,
                     TRICKSTERS_MINIMUM)
@@ -18,7 +19,7 @@ app = Flask(__name__)
 app.config["VERSION_WEB"] = False
 DEPOT = "https://github.com/Toucheee/tricky-tactics"
 
-# Les colonnes du tableau d'accueil : clé dans les données -> titre affiché.
+# Les colonnes du tableau des unités : clé dans les données -> titre affiché.
 COLONNES = {
     "nom": "Nom", "cout": "Coût", "vie": "PV", "degats": "Dégâts",
     "intervalle_attaque": "Attaque (s)", "dps": "Dégâts/s", "portee": "Portée",
@@ -31,7 +32,8 @@ COLONNES = {
 def variables_communes():
     """Disponible dans toutes les pages."""
     return {"doutes_ouverts": stockage.nombre_doutes_ouverts(),
-            "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image}
+            "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image,
+            "bulles": bulles()}
 
 
 def image(dossier, nom, suffixe=""):
@@ -45,8 +47,23 @@ def image(dossier, nom, suffixe=""):
     return url_for("static", filename=fichier)
 
 
-# Les morceaux de texte à colorer comme dans le jeu : [bonus], MOT-CLÉ!, nombres.
-MOTIF = re.compile(r"(?P<bonus>\[[^\]]*\])|(?P<motcle>\b[A-Z]{2,}!)"
+# Les mots-clés du jeu : clé dans jeu.json -> (façon de l'écrire, titre de la bulle).
+MOTS_CLES = {
+    "go": ("GO!", "GO!"), "special": ("SPECIAL!", "SPECIAL!"), "crush": ("CRUSH!", "CRUSH!"),
+    "wounded": ("WOUNDED!", "WOUNDED!"), "revenge": ("REVENGE!", "REVENGE!"),
+    "healthy": (r"Healthy\b", "Healthy"), "isolated": (r"Isolated\b", "Isolated"),
+    "speed": (r"Speed\b", "Speed"), "slow": (r"Slow\b", "Slow"),
+    "defense": (r"Defense\b", "Defense"), "shield": (r"Shield\b", "Shield"),
+    "unstoppable": (r"Unstoppable\b", "Unstoppable"), "taunt": (r"Taunt\b", "Taunt"),
+    "root": (r"Root(?:s|ing)?\b", "Root"), "stun": (r"Stun(?:s|ning)?\b", "Stun"),
+    "disarm": (r"Disarms?\b", "Disarm"), "hex": (r"Hex\b", "Hex"), "burn": (r"Burn\b", "Burn"),
+    "invisible": (r"Invisib(?:le|ility)\b", "Invisible"), "anti_heal": (r"Anti-Heal\b", "Anti-Heal"),
+    "skeleton": (r"Skeletons?\b", "Skeleton"), "strawman": (r"Strawman\b", "Strawman"),
+}
+
+# Les morceaux de texte à colorer comme dans le jeu : [bonus], mots-clés, nombres.
+MOTIF = re.compile(r"(?P<bonus>\[[^\]]*\])"
+                   r"|(?P<motcle>\b(?:" + "|".join(ecriture for ecriture, _ in MOTS_CLES.values()) + "))"
                    r"|(?P<nombre>[+-]?\b(?:X\d+|\d+(?:[.,]\d+)?X?)(?:%|s\b)?(?: (?:DMG|HP)\b)?)")
 
 
@@ -58,9 +75,33 @@ def colorer_effet(texte):
     html, fin = Markup(), 0
     for morceau in MOTIF.finditer(texte):
         html += escape(texte[fin:morceau.start()])
-        html += Markup('<span class="{}">{}</span>').format(morceau.lastgroup, morceau.group())
+        if morceau.lastgroup == "motcle":
+            html += Markup('<span class="motcle" tabindex="0" data-mot="{}">{}</span>').format(
+                cle_du_mot(morceau.group()), morceau.group())
+        else:
+            html += Markup('<span class="{}">{}</span>').format(morceau.lastgroup, morceau.group())
         fin = morceau.end()
     return html + escape(texte[fin:])
+
+
+def cle_du_mot(mot):
+    """Rooting -> root"""
+    return next(cle for cle, (ecriture, _) in MOTS_CLES.items() if re.match(ecriture, mot))
+
+
+def bulles():
+    """Le contenu des bulles affichées au survol des mots-clés (voir static/bulles.js)."""
+    textes = dict(stockage.charger()["mots_cles"])
+    for nom, stats in combat.INVOCATIONS.items():
+        textes[nom.lower()] = (f"{stats['vie']} HP, {stats['degats']} DMG, "
+                               f"attacks every {stats['intervalle_attaque']}s.")
+    resultat = {}
+    for cle, (_, titre) in MOTS_CLES.items():
+        icone = f"img/effets-combat/{cle}.svg"
+        existe = (Path(app.static_folder) / icone).is_file()
+        resultat[cle] = {"titre": titre, "texte": textes.get(cle) or "Pas encore relevé.",
+                         "icone": url_for("static", filename=icone) if existe else None}
+    return resultat
 
 
 @app.template_filter("fr")
@@ -81,12 +122,47 @@ def dps(fiche):
 
 
 @app.get("/")
-def accueil():
+def simulateur():
+    """La page d'accueil. Le combat est calculé dans le navigateur (static/simulateur.js)."""
     donnees = stockage.charger()
-    unites = [{"nom": nom, "dps": dps(fiche), **fiche}
-              for nom, fiche in donnees["tricksters"].items()]
+    unites, stats = {}, {}
+    for nom, fiche in donnees["tricksters"].items():
+        utiles = {cle: fiche[cle] for cle in combat.INVOCATIONS["Skeleton"]}
+        if None in utiles.values() or fiche["cout"] is None:
+            continue   # stats incomplètes : l'unité n'est pas proposée
+        stats[nom] = utiles
+        capacites = [("Passif", "passif", "-base"), ("Passif 2", "passif2", "-passif2"),
+                     ("T1", "t1", "-t1"), ("T2", "t2", "-t2"), ("T3", "t3", "-t3")]
+        unites[nom] = {
+            "cout": fiche["cout"], "image": image("unites", nom),
+            "lien": url_for("trickster", nom=nom),
+            "capacites": [{"nom": titre, "titre": fiche.get(cle + "_nom"), "texte": colorer_effet(fiche[cle]),
+                           "image": image("effets", nom, suffixe)}
+                          for titre, cle, suffixe in capacites if fiche.get(cle)],
+        }
+    gears = {champ["cle"]: {"nom": champ["nom"], "image": image("gears", champ["nom"]),
+                            "texte": colorer_effet(donnees["gears"][champ["cle"]])}
+             for champ in SECTIONS["gears"]["champs"]}
+    page = {"unites": unites, "stats": stats, "gears": gears,
+            "cartes": stockage.lire_json("cartes.json", {}), "terrains": TERRAINS,
+            "moteur": url_for("moteur"), "static": url_for("static", filename="")}
+    return render_template("simulateur.html", page=page)
+
+
+@app.get("/combat.py")
+def moteur():
+    """Le moteur de combat, lu par le navigateur."""
+    texte = Path(combat.__file__).read_text(encoding="utf-8")
+    return Response(texte, mimetype="text/plain")
+
+
+@app.get("/unites")
+def unites():
+    donnees = stockage.charger()
+    liste = [{"nom": nom, "dps": dps(fiche), **fiche}
+             for nom, fiche in donnees["tricksters"].items()]
     return render_template(
-        "accueil.html", unites=unites, colonnes=COLONNES, erreur=request.args.get("erreur"),
+        "unites.html", unites=liste, colonnes=COLONNES, erreur=request.args.get("erreur"),
     )
 
 
@@ -153,9 +229,9 @@ def ajouter_trickster():
     nom = " ".join(request.form.get("nom", "").split())
     donnees = stockage.charger()
     if not re.fullmatch(r"[^\W_][\w '’-]{0,39}", nom):
-        return redirect(url_for("accueil", erreur="Nom invalide : lettres, chiffres, espaces et tirets seulement."))
+        return redirect(url_for("unites", erreur="Nom invalide : lettres, chiffres, espaces et tirets seulement."))
     if nom.lower() in (n.lower() for n in donnees["tricksters"]):
-        return redirect(url_for("accueil", erreur=f"{nom} est déjà dans la liste."))
+        return redirect(url_for("unites", erreur=f"{nom} est déjà dans la liste."))
     donnees["tricksters"][nom] = stockage.trickster_vide()
     stockage.enregistrer(donnees)
     return redirect(url_for("trickster", nom=nom))

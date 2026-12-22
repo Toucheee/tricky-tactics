@@ -3,14 +3,17 @@
 Elles utilisent un dossier temporaire : tes vraies données ne sont pas touchées.
 """
 
+import json
+import random
 import re
 import tempfile
 import unittest
 from pathlib import Path
 
+import combat
 import exporter
 import stockage
-from app import app, colorer_effet, image
+from app import app, bulles, colorer_effet, image
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
 from plateau import COLONNES, LIGNES, a_portee, dessiner_portee
 
@@ -38,7 +41,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/regles-du-jeu", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
+        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
@@ -143,7 +146,7 @@ class TestVersionWeb(unittest.TestCase):
 class TestAffichage(unittest.TestCase):
     def test_couleurs_des_effets(self):
         html = str(colorer_effet("GO! Hat deals 20 DMG. [+8 DMG] <b>"))
-        self.assertIn('<span class="motcle">GO!</span>', html)
+        self.assertIn('data-mot="go">GO!</span>', html)
         self.assertIn('<span class="nombre">20 DMG</span>', html)
         self.assertIn('<span class="bonus">[+8 DMG]</span>', html)
         self.assertIn("Holder&#39;s", str(colorer_effet("Holder's")))  # apostrophe intacte
@@ -169,6 +172,97 @@ class TestPortee(unittest.TestCase):
         # Archer (portée 6) et Garden Gnome (portée 3), posés colonne 2, ligne 6.
         self.assertEqual(dessiner_portee(6)[:3], ["..o..", ".ooo.", "ooooo"])
         self.assertEqual(dessiner_portee(3)[2:6], [".....", "..o..", ".ooo.", "ooooo"])
+
+
+class TestCombat(unittest.TestCase):
+    """Le moteur, avec les vraies stats. Les temps attendus viennent des vidéos."""
+
+    def setUp(self):
+        self.donnees = stockage.charger()
+
+    def unite(self, nom, camp, x, y, tiers=(), gear=None):
+        return {"nom": nom, "camp": camp, "x": x, "y": y, "tiers": list(tiers), "gear": gear}
+
+    def jouer(self, *equipes, **options):
+        c = combat.Combat(self.donnees["tricksters"], equipes, **options)
+        c.gagnant = c.jouer()
+        return c
+
+    def coups(self, c, numero):
+        """Les dégâts reçus par une unité : [(temps en ms, dégâts), ...]"""
+        return [(ligne[0], -ligne[6]) for ligne in c.journal
+                if ligne[1] == "pv" and ligne[2] == numero and ligne[6] < 0]
+
+    def trajet(self, c, numero):
+        return [(ligne[3], ligne[4]) for ligne in c.journal if ligne[1] == "saut" and ligne[2] == numero]
+
+    def test_video_farmer_contre_trois(self):
+        c = self.jouer(self.unite("Farmer", 0, 2, 5), self.unite("Batter", 1, 1, 2),
+                       self.unite("Farmer", 1, 2, 1), self.unite("Batter", 1, 3, 0))
+        self.assertEqual(c.gagnant, 1)
+        self.assertAlmostEqual(c.t, 5450, delta=150)
+        for (temps, _), vu in zip(self.coups(c, 1), (2550, 3550, 4650)):
+            self.assertAlmostEqual(temps, vu, delta=160)
+
+    def test_video_hunter_contre_bucketeer(self):
+        c = self.jouer(self.unite("Hunter", 0, 2, 7), self.unite("Bucketeer", 1, 2, 1))
+        # La Defense de 50 % s'arrête après deux flèches.
+        self.assertEqual([degats for _, degats in self.coups(c, 1)][:4], [2, 2, 4, 4])
+
+    def test_video_trajets(self):
+        c = self.jouer(self.unite("Batter", 0, 4, 7), self.unite("Lobber", 1, 0, 0, [1]))
+        self.assertEqual(self.trajet(c, 0), [(4, 6), (4, 5), (3, 5), (3, 4), (2, 4), (2, 3), (1, 3), (1, 2), (1, 1)])
+
+    def test_fin_du_temps(self):
+        # Deux unités séparées par de l'eau ne se touchent jamais : celle qui a le plus de PV gagne.
+        carte = [".....", ".....", ".....", "EEEEE", "EEEEE", ".....", ".....", "....."]
+        c = self.jouer(self.unite("Farmer", 0, 2, 7), self.unite("Batter", 1, 2, 0), carte=carte)
+        self.assertEqual(c.gagnant, 0)
+        self.assertEqual(c.t, 30000 + 15 * 50)   # 15 PV perdus à 20 PV par seconde
+
+    def test_ameliorations_et_gears(self):
+        # Garden Gnome T1 : le chapeau fait 20 dégâts au premier ennemi devant.
+        c = self.jouer(self.unite("Garden Gnome", 0, 2, 7, [1]), self.unite("Juggernut", 1, 2, 2))
+        self.assertEqual(self.coups(c, 1)[0][1], 20)
+        # Piranha : +5 dégâts à la première attaque seulement.
+        c = self.jouer(self.unite("Farmer", 0, 2, 4, gear="piranha"), self.unite("Juggernut", 1, 2, 3))
+        self.assertEqual([degats for _, degats in self.coups(c, 1)][:2], [7, 2])
+        # Hexcaster T1 et T2 : l'ennemi tombe 6 s après la malédiction.
+        c = self.jouer(self.unite("Hexcaster", 0, 2, 7, [1, 2]), self.unite("Juggernut", 1, 2, 0))
+        self.assertEqual(c.gagnant, 0)
+        # Frog Witch T1 : 4 squelettes à la fois.
+        c = self.jouer(self.unite("Frog Witch", 0, 2, 7, [1, 3]), self.unite("Juggernut", 1, 2, 0))
+        self.assertEqual(sum(ligne[1] == "invoque" for ligne in c.journal) % 4, 0)
+
+    def test_combats_au_hasard(self):
+        """Aucun mélange d'unités, de Gears et de cartes ne doit bloquer le moteur."""
+        hasard = random.Random(4)
+        cartes = list(stockage.lire_json("cartes.json", {}).values())
+        for _ in range(150):
+            carte, equipes = hasard.choice(cartes), []
+            for camp, lignes in ((0, range(4, 8)), (1, range(4))):
+                libres = [(x, y) for x in range(5) for y in lignes if carte[y][x] in ".P"]
+                for x, y in hasard.sample(libres, hasard.randint(1, min(7, len(libres)))):
+                    equipes.append(self.unite(hasard.choice(TRICKSTERS), camp, x, y,
+                                              hasard.sample([1, 2, 3], hasard.randint(0, 2)),
+                                              hasard.choice([None] + list(self.donnees["gears"]))))
+            c = self.jouer(*equipes, carte=carte)
+            self.assertLess(c.t, 40000)
+            places = [u.pos for u in c.unites if u.vivant]
+            self.assertEqual(len(places), len(set(places)))   # jamais deux unités sur une case
+            json.dumps(c.journal)                             # lisible par la page
+
+
+class TestBulles(unittest.TestCase):
+    def test_chaque_mot_cle_a_sa_bulle(self):
+        with app.test_request_context():
+            contenu = bulles()
+        self.assertLessEqual(set(stockage.charger()["mots_cles"]), set(contenu))
+        for cle, bulle in contenu.items():
+            self.assertNotEqual(bulle["texte"], "Pas encore relevé.", cle)
+        html = str(colorer_effet("Rooting the enemy, Stuns, Invisibility, Anti-Heal"))
+        for cle in ("root", "stun", "invisible", "anti_heal"):
+            self.assertIn(f'data-mot="{cle}"', html)
 
 
 if __name__ == "__main__":

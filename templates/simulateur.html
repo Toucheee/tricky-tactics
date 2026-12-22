@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block titre %}Simulateur{% endblock %}
+{% block contenu %}
+<div id="simu">
+  <section id="reserve" aria-label="Unités à poser">
+    <h2>Unités</h2>
+    <div id="palette">
+      {% for nom, u in page.unites.items() %}
+      <button type="button" data-nom="{{ nom }}" aria-pressed="false" title="{{ nom }} ({{ u.cout }})">
+        {{ m.visage(nom, u.image) }}<span class="cout">{{ u.cout }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    <div id="choisie" aria-live="polite"></div>
+  </section>
+
+  <section id="arene" aria-label="Plateau">
+    <h1>Simulateur</h1>
+    <div class="barre">
+      <select id="carte" aria-label="Carte">
+        {% for nom in page.cartes %}<option>{{ nom }}</option>{% endfor %}
+      </select>
+      <button type="button" id="annuler" disabled>Annuler</button>
+      <button type="button" id="echanger" title="Échanger les deux camps">Échanger</button>
+      <button type="button" id="vider">Vider</button>
+    </div>
+    <p class="camp adverse"><b>Adversaire</b> <span id="total-1"></span><span id="chrono"></span></p>
+    <div id="cadre">
+      <div id="plateau" role="grid" aria-label="Plateau de 5 colonnes et 8 lignes">
+        {% for y in range(8) %}<div role="row">{% for x in range(5) %}<button type="button" role="gridcell" data-x="{{ x }}" data-y="{{ y }}" tabindex="{{ 0 if x == 2 and y == 6 else -1 }}"></button>{% endfor %}</div>{% endfor %}
+      </div>
+      <canvas id="dessin" aria-hidden="true"></canvas>
+    </div>
+    <p class="camp toi"><b>Toi</b> <span id="total-0"></span></p>
+    <div class="barre" id="lecture">
+      <button type="button" id="lancer" disabled>Chargement...</button>
+      <button type="button" id="retour" title="Revenir au placement" disabled>&#9632;&#xFE0E; Placement</button>
+      <input type="range" id="temps" min="0" max="1" value="0" step="10" aria-label="Moment du combat" disabled>
+      <select id="vitesse" aria-label="Vitesse">
+        <option value="0.25">x0,25</option><option value="0.5">x0,5</option><option value="1" selected>x1</option>
+        <option value="2">x2</option><option value="4">x4</option>
+      </select>
+    </div>
+    <p id="message" role="status"></p>
+  </section>
+
+  <section id="cote-resultat" aria-label="Résultat">
+    <h2>Résultat</h2>
+    <div id="verdict" role="status"><p class="aide">Lance le combat pour voir qui gagne.</p></div>
+    <div class="defile"><table class="liste" id="bilan-combat" hidden>
+      <thead><tr><th>Unité</th><th>PV</th><th title="Dégâts infligés">Infligés</th><th title="Dégâts reçus">Reçus</th><th title="PV rendus">Soins</th><th title="Ennemis éliminés">Élim.</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <h2>S'entraîner</h2>
+    <div class="barre">
+      <button type="button" id="hasard">Adversaire au hasard</button>
+      <button type="button" id="chercher" disabled>Chercher un meilleur placement</button>
+    </div>
+    <p class="aide">Au hasard : une équipe adverse du même coût que la tienne. Chercher : essaie d'autres places pour tes unités pendant 10 s.</p>
+    <h2>Mes combats</h2>
+    <div class="barre">
+      <input id="nom-combat" maxlength="40" placeholder="Nom du combat" aria-label="Nom du combat">
+      <button type="button" id="garder">Garder</button>
+      <button type="button" id="lien">Copier le lien</button>
+    </div>
+    <ul id="gardes"></ul>
+    <details id="journal"><summary>Journal du combat</summary><ol></ol></details>
+  </section>
+</div>
+<script type="application/json" id="donnees">{{ page|tojson }}</script>
+<script src="{{ url_for('static', filename='simulateur.js') }}"></script>
+{% endblock %}

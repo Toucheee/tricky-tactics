@@ -11,9 +11,10 @@
 <body>
 {% include "icones.svg" %}
 <div id="haut">
-  <a id="logo" href="{{ url_for('accueil') }}"><img src="{{ url_for('static', filename='img/logo.webp') }}" alt="Tricky Tactics" width="87" height="42"></a>
+  <a id="logo" href="{{ url_for('simulateur') }}"><img src="{{ url_for('static', filename='img/logo.webp') }}" alt="Tricky Tactics" width="87" height="42"></a>
   {% set ici = request.path %}
-  <a href="{{ url_for('accueil') }}" {% if ici == '/' or ici.startswith('/trickster') %}class="ici"{% endif %}>Unités</a>
+  <a href="{{ url_for('simulateur') }}" {% if ici == '/' %}class="ici"{% endif %}>Simulateur</a>
+  <a href="{{ url_for('unites') }}" {% if ici == '/unites' or ici.startswith('/trickster') %}class="ici"{% endif %}>Unités</a>
   <a href="{{ url_for('regles', cle='gears') }}" {% if ici == '/regles/gears' %}class="ici"{% endif %}>Gears</a>
   <a href="{{ url_for('cartes') }}" {% if ici == '/cartes' %}class="ici"{% endif %}>Cartes</a>
   <a href="{{ url_for('toutes_les_regles') }}" {% if ici.startswith('/regles') and ici != '/regles/gears' %}class="ici"{% endif %}>Règles</a>
@@ -25,5 +26,8 @@
   <p id="bas" class="aide">Projet de fan non officiel, sans lien avec l'équipe du jeu.
     Images : Tricky Tactics, <a href="https://trickytactics.com/fan-kit/">fan kit officiel</a>.</p>
 </div>
+<div id="bulle" role="tooltip" hidden><b></b><p></p></div>
+<script type="application/json" id="mots-cles">{{ bulles|tojson }}</script>
+<script src="{{ url_for('static', filename='bulles.js') }}"></script>
 </body>
 </html>

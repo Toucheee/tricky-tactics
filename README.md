@@ -26,9 +26,14 @@ C'est la version complète, avec les formulaires.
 | `donnees/doutes.json` | Les doutes affichés par le bouton d'avertissement |
 | `donnees/archives/` | Copie des anciennes stats à chaque changement de version |
 | `champs.py` | La liste des informations à relever |
-| `plateau.py` | Calcul des distances et des portées |
+| `combat.py` | Le moteur de combat : toutes les règles du jeu, sans affichage |
+| `plateau.py` | Le dessin de la portée d'une unité |
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
+| `templates/` et `static/` | Les pages, le style et les images |
+| `static/simulateur.js` | Le plateau et l'animation des combats |
+| `static/moteur.js` | Fait tourner `combat.py` dans le navigateur, avec MicroPython |
+| `static/bulles.js` | Les bulles des mots-clés |
 | `exporter.py` | Fabrique la version web dans `site/` |
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
@@ -43,11 +48,24 @@ C'est la version complète, avec les formulaires.
 ## Plan
 
 1. [x] Relever les données (les détails à confirmer sont dans la page Doutes)
-2. [ ] Coder le combat seul, avec 3 ou 4 Tricksters
-3. [ ] Comparer au vrai jeu et corriger les écarts
-4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs
+2. [x] Coder le combat (`combat.py`) et la page du simulateur
+3. [ ] Comparer au vrai jeu et corriger les écarts (deux combats et des trajets filmés rejoués, voir ci-dessous)
+4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs (première version : bouton « Chercher un meilleur placement »)
 5. [ ] Environnement Gymnasium et entraînement avec Stable-Baselines3
-6. [ ] Ajouter les Gears, le terrain et les autres unités
+6. [x] Ajouter les Gears, le terrain et les autres unités (faits dès l'étape 2)
+
+## Fidélité du moteur
+
+Comparé image par image aux vidéos :
+
+- Farmer contre Batter, Farmer et Batter : mêmes coups, même ordre, à 0,15 s près ; le Farmer tombe à 5,4 s dans les deux cas.
+- Hunter contre Bucketeer : mêmes dégâts (2, 2, 4, 4), aux mêmes moments pour le Hunter.
+- Trajets d'unités seules (Batter, Lobber, Hexcaster, Root Wizard) : identiques.
+- Trajets en foule : 9 sur 21 identiques. C'est le point le plus faible.
+
+Deux règles sont inconnues (cible à égale distance, ordre au même instant). Le simulateur rejoue chaque
+combat avec les 4 combinaisons : « Solide » si le gagnant ne change jamais (80 % de 3 368 combats au hasard), « Fragile » sinon.
+Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dans la page Doutes.
 
 ## Informations manquantes
 
@@ -73,9 +91,11 @@ C'est la version complète, avec les formulaires.
 - 22/12/2026 : Nugget n'est pas une unité, il est retiré du site.
 - 22/12/2026 : vitesses notées en secondes par case, mesurées en vidéo à 60 images par seconde.
 - 22/12/2026 : bonus de vitesse additionnés, puis temps = base ÷ (1 + bonus). Dégâts et soins arrondis au plus proche.
+- 22/12/2026 : un seul moteur, en Python, pour le site, les tests et la future IA. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
 
 ## Images
 
 Les images de `static/img` viennent du [fan kit officiel](https://trickytactics.com/fan-kit/) de Tricky Tactics.
 Elles appartiennent à l'équipe du jeu : à créditer, et à ne jamais vendre.
+Les icônes de `static/img/effets-combat` sont redessinées pour ce site.
 La police des titres est Lilita One (licence SIL Open Font License).

@@ -18,7 +18,7 @@
   <div class="panneau">
     <h2>Avancement</h2>
     {% if bilan.pret %}
-    <p><b>On peut coder le combat (étape 2).</b> Unités complètes : {{ bilan.complets|join(", ") }}.</p>
+    <p><b>Le combat est codé</b> : <a href="{{ url_for('simulateur') }}">ouvrir le simulateur</a>. Unités complètes : {{ bilan.complets|length }}.</p>
     {% else %}
     <p>Pour coder le combat, il manque :</p>
     <ul>
