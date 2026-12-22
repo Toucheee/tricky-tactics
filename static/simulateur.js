@@ -130,12 +130,18 @@
   const boutonsCases = [...document.querySelectorAll("#plateau button")];
   const caseEn = (x, y) => boutonsCases[y * 5 + x];
 
+  function dessinerTerrain(b, lettre) {
+    if (b.dataset.lettre === lettre) return;
+    b.dataset.lettre = lettre;
+    b.innerHTML = lettre === "." ? "" : `<svg class="terrain" aria-hidden="true"><use href="#t-${lettre}"/></svg>`;
+  }
+
   function actualiser() {
     arreter();
     el("carte").value = carte;
     lignes().forEach((ligne, y) => [...ligne].forEach((lettre, x) => {
       const b = caseEn(x, y), e = uniteEn(x, y);
-      b.innerHTML = lettre === "." ? "" : `<svg class="terrain" aria-hidden="true"><use href="#t-${lettre}"/></svg>`;
+      dessinerTerrain(b, lettre);
       b.className = e ? "prise" : "";
       b.setAttribute("aria-label", `Colonne ${x + 1}, ligne ${y + 1} : ` +
         (e ? `${e.nom} ${e.camp ? "adverse" : "à toi"}` : lettre === "." ? "vide" : PAGE.terrains[lettre]));
@@ -528,6 +534,7 @@
         case "zone": e.zones.push({ q, genre: l[2], cases: l[3], d: l[4] }); break;
         case "miel": e.miels.set(l[2], { cases: l[3], fin: l[4] }); break;
         case "terrain": if (l[4] <= 0) e.terrain[l[3]][l[2]] = "."; else e.touche[l[2] + "," + l[3]] = q; break;
+        case "obstacle": e.terrain[l[5]][l[4]] = e.terrain[l[3]][l[2]]; e.terrain[l[3]][l[2]] = "."; break;
         case "fin_du_temps": e.finTemps = q; break;
       }
     }
@@ -658,8 +665,9 @@
       if (choisie) { ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 3; ctx.strokeRect(choisie.x * C + 2, choisie.y * C + 2, C - 4, C - 4); }
       return;
     }
-    // Obstacles détruits ou touchés.
+    // Obstacles détruits, touchés, ou poussés sur une autre case.
     e.terrain.forEach((ligne, y) => ligne.forEach((lettre, x) => {
+      dessinerTerrain(caseEn(x, y), lettre === "." ? lignes()[y][x] : lettre);
       caseEn(x, y).classList.toggle("detruit", lettre === "." && lignes()[y][x] !== ".");
       caseEn(x, y).classList.toggle("touchee", t - (e.touche[x + "," + y] ?? -999) < 120);
     }));
@@ -699,11 +707,11 @@
     if (boite.dataset.etat === cle && boite.firstChild && boite.dataset.pour === String(combat.duree)) return;
     boite.dataset.etat = cle; boite.dataset.pour = combat.duree;
     if (cle === "encours") { boite.innerHTML = '<p class="aide">Combat en cours...</p>'; return; }
-    const pareil = combat.gagnants.filter((g) => g === combat.gagnant).length;
+    const solide = combat.gagnants.every((g) => g === combat.gagnant);
     const titre = combat.gagnant === 0 ? "Tu gagnes" : combat.gagnant === 1 ? "L'adversaire gagne" : "Égalité";
     boite.innerHTML = `<p class="titre ${combat.gagnant === 0 ? "toi" : combat.gagnant === 1 ? "adverse" : ""}">${titre} en ${nombre(combat.duree / 1000)} s</p>` +
-      (pareil === 4 ? '<p><b class="bonus">Solide</b> : même gagnant quelle que soit la règle choisie quand deux ennemis sont à égale distance.</p>'
-        : `<p><b class="fragile">Fragile</b> : ce résultat sort dans ${pareil} cas sur 4. Il dépend d'une règle du jeu encore inconnue (page Doutes).</p>`);
+      (solide ? '<p><b class="bonus">Solide</b> : même gagnant, quelle que soit l\'équipe qui agit en premier au même instant.</p>'
+        : '<p><b class="fragile">Fragile</b> : le gagnant change si l\'adversaire agit en premier au même instant. Dans le Tactics Hub, c\'est toi le premier. En match, on ne sait pas encore (page Doutes).</p>');
   }
 
   function remplirJournal() {

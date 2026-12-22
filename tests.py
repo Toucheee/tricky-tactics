@@ -213,15 +213,86 @@ class TestCombat(unittest.TestCase):
         c = self.jouer(self.unite("Batter", 0, 4, 7), self.unite("Lobber", 1, 0, 0, [1]))
         self.assertEqual(self.trajet(c, 0), [(4, 6), (4, 5), (3, 5), (3, 4), (2, 4), (2, 3), (1, 3), (1, 2), (1, 1)])
 
-    def test_obstacle_casse_si_le_tour_est_long(self):
-        # Le mur a un trou à droite. De la colonne 0, le tour est long : on casse la haie.
-        mur = [".....", ".....", ".....", "HHHH.", ".....", ".....", ".....", "....."]
-        c = self.jouer(self.unite("Farmer", 0, 0, 4), self.unite("Lobber", 1, 0, 0), carte=mur)
-        self.assertNotIn((0, 3), c.terrain)
-        # Avec un trou juste à côté du chemin, on passe par le trou.
-        mur[3] = "H.HHH"
-        c = self.jouer(self.unite("Farmer", 0, 0, 4), self.unite("Lobber", 1, 1, 0), carte=mur)
-        self.assertIn((0, 3), c.terrain)
+    def premier_geste(self, unite, *autres):
+        """Sur la carte Hoops : « casse » ou « contourne » la haie devant l'unité."""
+        c = self.jouer(unite, *autres, carte=stockage.lire_json("cartes.json", {})["Hoops"])
+        geste = [ligne for ligne in c.journal if ligne[1] in ("saut", "attaque") and ligne[2] == 0][0]
+        return "casse" if geste[1] == "attaque" else "contourne"
+
+    def test_obstacles_filmes_sur_hoops(self):
+        """Six essais filmés dans le Hub : un coup compte comme 2 cases de détour."""
+        for nom, cible, attendu in (("Vagabond", (0, 0), "casse"),        # 2 coups, 6 cases de plus
+                                    ("Vagabond", (1, 3), "casse"),        # 2 coups, 5 cases
+                                    ("Vagabond", (2, 3), "contourne"),    # 2 coups, 4 cases
+                                    ("Woodcarver", (0, 0), "contourne"),  # 3 coups, 6 cases
+                                    ("Hunter", (0, 0), "contourne"),      # 3 coups, 6 cases
+                                    ("Farmer", (0, 0), "contourne")):     # 5 coups, 6 cases
+            geste = self.premier_geste(self.unite(nom, 0, 1, 6), self.unite("Lobber", 1, *cible, [1]))
+            self.assertEqual(geste, attendu, (nom, cible))
+
+    def test_cible_a_egale_distance(self):
+        """Filmé : chaque Archer vise l'ennemi qui est sur sa propre droite."""
+        equipes = [self.unite("Bucketeer", 1, 1, 2), self.unite("Bucketeer", 1, 3, 2),
+                   self.unite("Bucketeer", 0, 1, 5), self.unite("Bucketeer", 0, 3, 5),
+                   self.unite("Archer", 0, 2, 7), self.unite("Archer", 1, 2, 0)]
+        c = self.jouer(*equipes)
+        tirs = {}
+        for ligne in c.journal:
+            if ligne[1] == "attaque":
+                tirs.setdefault(ligne[2], ligne[3])
+        self.assertEqual((tirs[4], tirs[5]), (3, 1))
+
+    def test_ton_equipe_avance_en_premier(self):
+        for camps in ((0, 1), (1, 0)):
+            c = self.jouer(*[self.unite("Farmer", camp, 2, 4 if camp == 0 else 2) for camp in camps])
+            sauts = [ligne[2] for ligne in c.journal if ligne[1] == "saut"]
+            self.assertEqual(sauts, [camps.index(0)])
+
+    def test_combat_filme_5_contre_5(self):
+        """L'exemple de la page, joué dans le vrai jeu : mêmes survivants, mêmes trajets."""
+        u = self.unite
+        c = self.jouer(u("Bucketeer", 0, 2, 4, [1]), u("Farmer", 0, 1, 4, [2], "honey_band_aid"),
+                       u("Archer", 0, 1, 7, [1, 3]), u("Herbalist", 0, 2, 6), u("Garden Gnome", 0, 3, 5, [2]),
+                       u("Juggernut", 1, 2, 3), u("Batter", 1, 3, 3, [2]), u("Lobber", 1, 0, 0, [2]),
+                       u("Frog Witch", 1, 2, 1, [1]), u("Slinger", 1, 4, 1, [1], "acorn_bomb"),
+                       carte=stockage.lire_json("cartes.json", {})["Classic"])
+        self.assertEqual([x.nom for x in c.unites if x.vivant], ["Archer", "Herbalist"])
+        self.assertEqual(self.trajet(c, 2)[:4], [(2, 7), (3, 7), (3, 6), (3, 5)])   # Archer
+        self.assertEqual(self.trajet(c, 1)[:3], [(1, 3), (2, 3), (2, 2)])           # Farmer
+        self.assertEqual(self.trajet(c, 4), [(3, 4), (3, 3)])                       # Garden Gnome
+
+    def test_haymaker_roule_et_pousse(self):
+        """Filmé : 3 cases, 5 dégâts au passage, et l'occupant de la case d'arrivée est poussé."""
+        c = self.jouer(self.unite("Haymaker", 0, 2, 5), self.unite("Bucketeer", 1, 2, 3),
+                       self.unite("Farmer", 1, 2, 2), self.unite("Farmer", 0, 2, 4))
+        roule = [ligne for ligne in c.journal if ligne[1] == "roule"][0]
+        self.assertEqual(roule[2:5], [0, 2, 2])
+        recule = [ligne for ligne in c.journal if ligne[1] == "recule"][0]
+        self.assertEqual(recule[2:5], [2, 2, 1])
+        self.assertEqual(self.coups(c, 2)[0], (950, 5))
+        self.assertEqual([t for t, _ in self.coups(c, 3) if t < 1500], [])     # pas l'allié
+
+    def test_haymakers_qui_se_croisent(self):
+        c = self.jouer(self.unite("Haymaker", 0, 2, 4), self.unite("Haymaker", 1, 2, 1))
+        self.assertEqual([self.coups(c, i)[0][1] for i in (0, 1)], [5, 5])
+        self.assertEqual([ligne[2:5] for ligne in c.journal if ligne[1] == "roule"], [[0, 2, 1], [1, 2, 4]])
+
+    def test_haymaker_pousse_un_obstacle(self):
+        carte = [".....", ".....", "..R..", ".....", "..H..", ".....", ".....", "....."]
+        c = self.jouer(self.unite("Haymaker", 0, 2, 5), self.unite("Lobber", 1, 0, 0), carte=carte)
+        self.assertIn([1000, "obstacle", 2, 2, 2, 1], c.journal)
+        self.assertEqual(c.terrain[(2, 1)], "R")
+        self.assertEqual(c.terrain[(2, 4)], "H")      # traversée, pas abîmée
+
+    def test_explosion_du_seedling(self):
+        """Filmé avec T2 : un losange de 3 cases. Sans allié restant, rien n'explose."""
+        def zones(c):
+            return [ligne for ligne in c.journal if ligne[1] == "zone" and ligne[2] == "explosion"]
+        equipes = [self.unite("Seedling", 0, 2, 4, [2]), self.unite("Woodcarver", 1, 2, 3)]
+        self.assertEqual(zones(self.jouer(*equipes)), [])
+        c = self.jouer(*equipes, self.unite("Bucketeer", 0, 4, 7))
+        self.assertIn((2, 1), zones(c)[0][3])
+        self.assertNotIn((2, 0), zones(c)[0][3])
 
     def test_match_filme_sur_lineup(self):
         """Le Slinger adverse contourne le rocher : droite, puis deux fois vers le bas."""
@@ -238,7 +309,7 @@ class TestCombat(unittest.TestCase):
     def test_tous_les_ennemis_invisibles(self):
         c = combat.Combat(self.donnees["tricksters"], [self.unite("Farmer", 0, 2, 4), self.unite("Hunter", 1, 2, 0)])
         c.ajouter_effet(c.unites[1], "invisible", 1, None)
-        self.assertFalse(c.recule(c.unites[0], (2, 5)))
+        self.assertIsNone(c.prochain_pas(c.unites[0]))
 
     def test_fin_du_temps(self):
         # Deux unités séparées par de l'eau ne se touchent jamais : celle qui a le plus de PV gagne.

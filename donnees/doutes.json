@@ -75,7 +75,7 @@
     "id": "marche-frog-witch",
     "categorie": "Infos absentes des vidéos",
     "titre": "Marche de la Frog Witch",
-    "constat": "Ses sauts sont irréguliers : 0,79 s, 0,92 s, 0,78 s puis 0,72 s. Elle a été touchée par le Lobber et elle suivait le Hunter, plus lent.",
+    "constat": "Filmée dans une vidéo, ses sauts sont irréguliers (0,72 à 0,92 s) car elle suivait le Hunter. Refaite seule dans le Hub, elle suit bien le chemin du simulateur, mais mes captures étaient trop espacées pour mesurer le temps.",
     "supposition": "0,75 s par case, car ses sauts durent autant que ceux des autres unités à 0,75 s.",
     "verifier": "Filme-la seule sur ta ligne du bas, contre un Lobber sans T1 placé dans le coin opposé en haut.",
     "unites": [
@@ -106,8 +106,8 @@
     "verifier": "Dans le Hub, 3 petits essais filmés. Mets ton Archer au milieu (colonne 3) et deux Bucketeers adverses en colonnes 1 et 5, sur la même ligne que lui.\n1) Pose d'abord celui de gauche.\n2) Recommence en posant d'abord celui de droite.\n3) Refais l'essai 1 à l'identique.\nJe regarde qui reçoit la première flèche : toujours le même côté, le premier posé, ou au hasard.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Filmé dans le Tactics Hub le 22/12/2026 : chaque unité choisit l'ennemi le plus à SA droite. Les deux camps se font face, donc pour l'adversaire c'est la gauche de l'écran.",
+    "resolu": true
   },
   {
     "id": "zone-placement",
@@ -353,8 +353,8 @@
       "Seedling"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Filmé dans le Tactics Hub : avec T2, un losange de 3 cases (touchés à 3 cases, épargnés à 4). L'explosion part 0,3 s après la mort. Si le Seedling était la dernière unité de son équipe, la manche est finie et rien n'explose.",
+    "resolu": true
   },
   {
     "id": "feuilles",
@@ -412,30 +412,13 @@
     "id": "delai-coup",
     "categorie": "Simulateur",
     "titre": "Moment exact du coup",
-    "constat": "Entre le début du geste et les dégâts, il y a un délai. Je l'ai mesuré pour 6 unités : Farmer 0,3 s, Bucketeer 0,35 s, Woodcarver 0,5 s, Batter 0,55 s, Lobber 0,65 s, Hunter 0,85 s.",
-    "supposition": "35 % du temps entre deux attaques pour les 18 autres. Leurs projectiles volent à 12 cases par seconde.",
-    "verifier": "Filme chaque unité de la liste qui attaque 3 ou 4 fois un Bucketeer adverse, sans autre unité à côté. Plusieurs unités par vidéo, c'est bien.",
+    "constat": "Entre la décision d'attaquer et les dégâts, il y a un délai. Je l'ai mesuré dans le Hub pour 23 unités, à 0,05 s près : de 0,3 s (Forest Spirit, Beekeeper) à 1,05 s (Hunter). Sur l'émulateur, les attaques sont espacées d'environ 0,03 s de plus que le temps affiché, sans doute à cause de l'émulateur.",
+    "supposition": "Garden Gnome, squelettes et Strawman : 60 % du temps entre deux attaques. Les projectiles volent à 12 cases par seconde.",
+    "verifier": "Filme un Garden Gnome qui attaque 3 ou 4 fois un Bucketeer adverse collé à lui.",
     "unites": [
-      "Archer",
-      "Garden Gnome",
-      "Haymaker",
-      "Dart Thrower",
-      "Slinger",
-      "Scarecrow",
-      "Herbalist",
-      "Leafblower",
-      "Mossy Elk",
-      "Forest Spirit",
-      "Seedling",
-      "Juggernut",
-      "Assassin",
-      "Vagabond",
-      "Frog Witch",
-      "Beekeeper",
-      "Hexcaster",
-      "Root Wizard"
+      "Garden Gnome"
     ],
-    "prioritaire": true,
+    "prioritaire": false,
     "reponse": "",
     "resolu": false
   },
@@ -443,9 +426,9 @@
     "id": "ordre-action",
     "categorie": "Simulateur",
     "titre": "Qui joue en premier au même instant",
-    "constat": "Quand deux unités frappent ou veulent la même case exactement au même moment, une des deux passe avant l'autre. Je ne sais pas laquelle.",
-    "supposition": "Ton équipe d'abord, puis l'ordre de pose. Le simulateur essaie aussi l'inverse. Sur 3 368 combats tirés au hasard, le gagnant change dans 9 % des cas.",
-    "verifier": "Dans le Hub, mets ton Farmer et un Farmer adverse dans la même colonne, avec 2 cases vides entre eux. Filme : qui avance le premier ? Recommence en posant l'adverse en premier.",
+    "constat": "Vu dans le Hub : deux Farmers face à face avec une case vide entre eux, c'est toujours le tien qui avance, même si l'adverse est posé en premier. Mais en vrai match, les deux joueurs se voient en bas de l'écran : je ne sais pas lequel passe en premier.",
+    "supposition": "Ton équipe d'abord, puis l'ordre de pose. Le simulateur essaie aussi l'inverse et affiche « Fragile » si le gagnant change (6 % des 4 076 combats tirés au hasard).",
+    "verifier": "Dans un match filmé, un moment où une de tes unités et une adverse se font face avec une seule case vide entre elles.",
     "unites": [],
     "prioritaire": false,
     "reponse": "",
@@ -460,15 +443,15 @@
     "verifier": "Dans ton essai, quelle unité est passée par le buisson, et sur quelle case était-elle ? Ensuite, même essai avec un rocher à la place d'une haie : le casse-t-elle aussi ?",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Mesuré dans le Tactics Hub sur la carte Hoops, 6 essais : chaque coup nécessaire pour casser l'obstacle compte comme 2 cases de marche. Avec 2 coups, l'unité casse si le tour fait 5 cases de plus, pas 4. Avec 3 coups, elle casse pour 7 cases, pas 6. À égalité, elle contourne. Un rocher (25 PV) est donc rarement cassé.",
+    "resolu": true
   },
   {
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "Seule, une unité suit exactement le chemin du simulateur (vérifié avec Batter, Lobber, Hexcaster et Root Wizard). Avec 10 ou 11 unités serrées, 10 trajets sur 21 diffèrent un peu : certaines font un pas de côté là où le simulateur attend, ou l'inverse.",
-    "supposition": "Le chemin le plus court en contournant les autres unités.",
+    "constat": "Seule, une unité suit exactement le chemin du simulateur. L'exemple 5 contre 5, rejoué dans le vrai jeu, donne maintenant le même gagnant, les mêmes survivants et les mêmes trajets. Mais avec 10 ou 11 unités serrées, 10 trajets sur 21 diffèrent encore un peu.",
+    "supposition": "L'unité ignore d'abord les autres unités dans son chemin. Après 0,2 s de blocage, chaque case occupée compte 1,5 case de plus et elle peut contourner.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],
     "prioritaire": false,
@@ -479,8 +462,8 @@
     "id": "details-capacites",
     "categorie": "Simulateur",
     "titre": "Petits détails de capacités",
-    "constat": "Les textes du jeu ne disent pas tout.",
-    "supposition": "Assassin : arrive dans le dos de l'ennemi le plus éloigné. Juggernut : garde son SPECIAL! tant que personne n'est à portée. Mossy Elk : pousse droit devant lui. Spicy Pepper : +50 % de dégâts à la moitié des PV. Squelettes et Strawman : 0,7 s par case. Un SPECIAL! prend le temps d'une attaque.",
+    "constat": "Les textes du jeu ne disent pas tout. Dans le Hub, j'ai vu un squelette de la Frog Witch apparaître à 3 cases d'elle, et non collé à elle : la règle de leur place reste à trouver.",
+    "supposition": "Assassin : arrive dans le dos de l'ennemi le plus éloigné. Juggernut : garde son SPECIAL! tant que personne n'est à portée. Mossy Elk : pousse droit devant lui. Spicy Pepper : +50 % de dégâts à la moitié des PV. Squelettes et Strawman : 0,7 s par case. Un SPECIAL! prend le temps d'une attaque. Squelettes : sur les cases libres autour d'elle, devant d'abord.",
     "verifier": "Corrige ce qui te semble faux. Sinon, filme un combat avec chacun.",
     "unites": [
       "Assassin",
@@ -505,5 +488,19 @@
     "prioritaire": false,
     "reponse": "Vu dans ta vidéo : un losange de 2 cases, diagonales comprises (3 cases avec T1).",
     "resolu": true
+  },
+  {
+    "id": "haymaker",
+    "categorie": "Simulateur",
+    "titre": "Roulade du Haymaker",
+    "constat": "Filmé dans le Hub : il roule 3 cases en 0,9 s et traverse alliés, ennemis et obstacles sans les abîmer. Chaque ennemi traversé prend 5 dégâts au passage, y compris celui de la case d'arrivée. S'il y a quelqu'un à l'arrivée, il prend sa place et le pousse d'une case : devant, sinon en diagonale devant (droite puis gauche), sinon sur le côté. Un rocher ou une haie à l'arrivée est poussé pareil.",
+    "supposition": "S'il devait finir sur de l'eau, il s'arrête juste avant. T1 et T2 comptent chaque ennemi traversé.",
+    "verifier": "Une carte avec de l'eau 3 cases devant un Haymaker : où s'arrête-t-il ?",
+    "unites": [
+      "Haymaker"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
   }
 ]
