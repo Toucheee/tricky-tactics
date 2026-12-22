@@ -242,11 +242,42 @@ class TestCombat(unittest.TestCase):
                 tirs.setdefault(ligne[2], ligne[3])
         self.assertEqual((tirs[4], tirs[5]), (3, 1))
 
-    def test_ton_equipe_avance_en_premier(self):
-        for camps in ((0, 1), (1, 0)):
-            c = self.jouer(*[self.unite("Farmer", camp, 2, 4 if camp == 0 else 2) for camp in camps])
-            sauts = [ligne[2] for ligne in c.journal if ligne[1] == "saut"]
-            self.assertEqual(sauts, [camps.index(0)])
+    def test_petits_combats_filmes(self):
+        """Huit combats filmés dans le Hub le 22/12/2026 : les mêmes sauts, vers les mêmes cases.
+        Au même instant, l'unité la plus proche du centre passe d'abord, dans les deux camps."""
+        carte = stockage.lire_json("cartes.json", {})["Classic"]
+        f, b, t = "Farmer", "Bucketeer", "Batter"
+        for unites, sauts in (
+            ([(f, 0, 2, 4), (f, 1, 2, 2)], {0: [(2, 3)]}),
+            ([(f, 0, 2, 5), (f, 1, 2, 3)], {1: [(2, 4)]}),
+            ([(f, 0, 0, 4), (f, 1, 0, 2), (f, 1, 2, 3)], {0: [(1, 4)], 1: [(0, 3)], 2: [(1, 3)]}),
+            ([(f, 1, 0, 3), (f, 0, 0, 5), (f, 0, 2, 4)], {0: [(1, 3)], 1: [(0, 4)], 2: [(1, 4)]}),
+            ([(f, 0, 2, 4), (f, 1, 1, 2), (f, 1, 4, 3)], {0: [(2, 3)], 1: [(1, 3)], 2: [(3, 3)]}),
+            ([(f, 0, 0, 4), (f, 1, 0, 2), (f, 0, 2, 5), (f, 1, 2, 3), (b, 0, 4, 4), (b, 1, 4, 2)],
+             {0: [(1, 4)], 1: [(0, 3)], 3: [(2, 4)], 4: [(3, 4)], 5: [(4, 3)]}),
+            ([(f, 1, 0, 3), (f, 0, 0, 5), (b, 1, 2, 3), (f, 0, 2, 5), (f, 1, 4, 2), (b, 0, 4, 4)],
+             {0: [(0, 4)], 2: [(2, 4)], 4: [(4, 3)], 5: [(3, 4)]}),
+            ([(f, 0, 2, 5), (t, 1, 1, 2), (f, 1, 2, 1), (t, 1, 3, 0)],
+             {0: [(2, 4)], 1: [(1, 3)], 2: [(2, 2), (2, 3)], 3: [(2, 0), (2, 1), (2, 2), (3, 2), (3, 3)]}),
+        ):
+            c = self.jouer(*[self.unite(*u) for u in unites], carte=carte)
+            limite = 9000 if len(unites) == 4 else 1900      # ailleurs, on a comparé le premier saut
+            vus = {}
+            for ligne in c.journal:
+                if ligne[1] == "saut" and ligne[0] < limite:
+                    vus.setdefault(ligne[2], []).append(tuple(ligne[3:5]))
+            self.assertEqual(vus, sauts, unites)
+
+    def test_soin_de_l_herbalist(self):
+        """10 % de 42 PV : 4, 4 puis 5 (filmé). Les décimales ne sont pas perdues."""
+        c = self.jouer(self.unite("Bucketeer", 0, 2, 4), self.unite("Lobber", 1, 2, 0))
+        u = c.unites[0]
+        c.temps_ecoule, u.vivant, u.pv, u.reste_soin, soins = False, True, 1, 0, []
+        for _ in range(3):
+            avant = u.pv
+            c.soigner(u, 4.2)
+            soins.append(u.pv - avant)
+        self.assertEqual(soins, [4, 4, 5])
 
     def cinq_contre_cinq(self):
         """L'exemple de la page, joué 3 fois dans le vrai jeu avec le même résultat."""

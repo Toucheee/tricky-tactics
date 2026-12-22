@@ -711,7 +711,7 @@
     const titre = combat.gagnant === 0 ? "Tu gagnes" : combat.gagnant === 1 ? "L'adversaire gagne" : "Égalité";
     boite.innerHTML = `<p class="titre ${combat.gagnant === 0 ? "toi" : combat.gagnant === 1 ? "adverse" : ""}">${titre} en ${nombre(combat.duree / 1000)} s</p>` +
       (solide ? '<p><b class="bonus">Solide</b> : même gagnant, quelle que soit l\'équipe qui agit en premier au même instant.</p>'
-        : '<p><b class="fragile">Fragile</b> : le gagnant change si l\'adversaire agit en premier au même instant. Dans le Tactics Hub, c\'est toi le premier. En match, on ne sait pas encore (page Doutes).</p>');
+        : '<p><b class="fragile">Fragile</b> : le gagnant change selon l\'équipe qui agit en premier à égalité parfaite. On ne sait pas encore laquelle (page Doutes).</p>');
   }
 
   function remplirJournal() {

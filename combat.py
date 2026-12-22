@@ -21,23 +21,27 @@ COLONNES, LIGNES = 5, 8
 # --- Temps mesurés en vidéo -------------------------------------------------
 DEBUT = 1500          # les unités commencent à bouger 1,5 s après le début du chrono
 CHRONO = 30000        # à 0 s, plus personne n'attaque
-RETARD_GO = 1000      # un bonus GO! de 4 s dure 5 s à l'écran : il démarre pendant l'annonce
+RETARD_GO = 1400      # mesuré sur 7 duels : un bonus GO! de 4 s s'arrête 5,4 s après le début du chrono
 PERTE_FIN = 50        # après le chrono : 1 PV perdu toutes les 50 ms (20 par seconde)
-ATTENTE = 100         # estimé : une unité bloquée réessaie toutes les 0,1 s
+ATTENTE = 50          # estimé : une unité bloquée réessaie à chaque pas du jeu (0,05 s)
 
-# Temps entre la décision d'attaquer et le coup (ms), mesuré dans le Tactics Hub, à 0,05 s près.
-# Pour un tir, c'est le départ du projectile.
-ELAN = {"Farmer": 500, "Batter": 750, "Bucketeer": 620, "Hunter": 1050, "Lobber": 800,
-        "Woodcarver": 700, "Haymaker": 740, "Archer": 700, "Dart Thrower": 700, "Slinger": 720,
-        "Herbalist": 720, "Leafblower": 400, "Mossy Elk": 950, "Seedling": 570, "Vagabond": 800,
-        "Juggernut": 800, "Beekeeper": 300, "Forest Spirit": 280, "Hexcaster": 550,
-        "Frog Witch": 550, "Root Wizard": 870, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 600}
+# Temps entre la décision d'attaquer et le coup (ms), mesuré dans le Tactics Hub en se calant sur
+# le chrono, puis arrondi au pas de 0,05 s du jeu. Pour un tir, c'est le départ du projectile.
+ELAN = {"Farmer": 450, "Batter": 720, "Bucketeer": 600, "Hunter": 1100, "Lobber": 800,
+        "Woodcarver": 800, "Haymaker": 750, "Archer": 800, "Dart Thrower": 800, "Slinger": 750,
+        "Herbalist": 750, "Leafblower": 500, "Mossy Elk": 950, "Seedling": 600, "Vagabond": 800,
+        "Juggernut": 750, "Beekeeper": 400, "Forest Spirit": 450, "Hexcaster": 600,
+        "Frog Witch": 550, "Root Wizard": 850, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 550}
 ELAN_ESTIME = 0.6     # estimé pour Skeleton et Strawman : 60 % du temps entre deux attaques
-ATTERRI = 200         # mesuré : après un saut, le geste d'attaque commence 0,2 s plus tôt
+# Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché, arrondi au pas du dessus,
+# plus un pas (1,1 s affichée = 1,15 s). Mesuré sur 18 séries de coups.
+PAS = 50
 
 # Vitesse des projectiles, en cases par seconde.
-VOL = {"Hunter": 14}  # mesuré
-VOL_ESTIME = 12
+# Mesurée en comparant le même tir à 1 case et à 5 ou 6 cases.
+VOL = {"Hunter": 15, "Archer": 9, "Forest Spirit": 9, "Leafblower": 9, "Hexcaster": 8,
+       "Herbalist": 7, "Frog Witch": 7}
+VOL_ESTIME = 9        # estimé pour les autres tireurs
 VOL_LOBBER = 1000     # mesuré : le tir en cloche dure 1 s, quelle que soit la distance
 
 JAMAIS = 10 ** 9      # « jusqu'à la fin de la manche »
@@ -53,10 +57,15 @@ PV_TERRAIN = {"H": 10, "R": 25, "J": 8, "X": 8}
 # comme 2 cases de marche. Avec 2 coups, l'unité casse si le tour fait 5 cases de plus, pas 4.
 CASES_PAR_COUP = 2
 
-# Une unité prend d'abord le chemin le plus court sans tenir compte des autres unités. Si elle
-# reste bloquée, chaque case occupée compte 1,5 case de plus : elle peut alors contourner.
-# Estimé : c'est la règle qui rejoue le mieux les combats filmés.
-GENE = 1.5
+# Dans le calcul du chemin, une case occupée coûte un peu plus cher. L'unité tente d'abord le
+# chemin direct. Si elle est bloquée : derrière une unité immobile elle fait un détour, derrière
+# une unité qui est en train de sauter elle attend. Vu en vidéo (les coûts sont estimés).
+GENE = 0.25
+GENE_BLOQUEE = 1.5
+
+# Vu en vidéo : au même instant, toutes les unités décident d'après les mêmes positions. Une
+# unité qui saute compte donc encore sur sa case de départ pendant ce court moment.
+VU_APRES = 50
 
 # Les unités invoquées pendant le combat (la marche est estimée).
 INVOCATIONS = {
@@ -100,6 +109,18 @@ def carre(x, y):
             if abs(cx - x) <= 1 and abs(cy - y) <= 1]
 
 
+def loin_du_centre(case):
+    """Plus c'est petit, plus la case est proche du centre du plateau."""
+    return (2 * case[0] - COLONNES + 1) ** 2 + (2 * case[1] - LIGNES + 1) ** 2
+
+
+def distance(a, b, portee):
+    """À portée 1 : le nombre de pas pour arriver au contact. Sinon : colonnes + lignes."""
+    if portee > 1:
+        return ecart(a, b)
+    return max(0, abs(a[0] - b[0]) - 1) + max(0, abs(a[1] - b[1]) - 1)
+
+
 class Unite:
     """Une unité sur le plateau, avec tout ce qui change pendant le combat."""
 
@@ -132,11 +153,17 @@ class Unite:
         self.bouclier = 0
         self.effets = []          # liste de [nom, valeur, fin, source]
         self.cible = None
+        self.depart = None      # case quittée et heure d'arrivée du dernier saut
+        self.arrivee = 0
+        self.reste_soin = 0      # décimales de soin pas encore comptées
+        self.fin_marche = 0      # moment où elle aura fini de marcher
+        self.vu = 0              # moment où les autres la voient sur sa nouvelle case
+        self.vise = None        # cible du geste en cours et heure où le coup partira
+        self.heure_coup = 0
         self.jeton = 0            # change quand un geste est interrompu
         self.vivant = True
         self.blesse = False       # WOUNDED! ne se déclenche qu'une fois
         self.attaques = 0
-        self.saute = False        # vient de changer de case
         self.patience = 0         # essais passés à attendre qu'une case se libère
         self.cumul = 0            # attaques cumulées (Batter, Slinger, Dart Thrower...)
         self.piranha = True       # la prochaine attaque a le bonus du Piranha
@@ -169,7 +196,7 @@ class Combat:
         equipes  : [{"nom", "camp", "x", "y", "tiers": [1, 3], "gear": "piranha"}, ...]
         carte    : 8 textes de 5 lettres
         cote     : 1 = à égalité, chaque camp préfère SA droite (vu dans le Hub) ; -1 = sa gauche
-        premier  : le camp qui joue en premier au même instant (toi, dans le Hub)
+        premier  : le camp qui joue en premier au même instant (estimé : toi)
         """
         self.stats = stats
         self.cote = cote
@@ -181,6 +208,7 @@ class Combat:
         self.temps_ecoule = False
         self.unites = []
         self.cases = {}       # (x, y) -> unité
+        self.departs = {}     # (x, y) -> moment où quelqu'un a quitté cette case
         self.quittees = {}    # (x, y) -> moment où le saut de départ sera fini
         self.zones = []
         self.trous = {}       # (x, y) -> camp du squelette qui va en sortir
@@ -224,11 +252,17 @@ class Combat:
                 and (invisibles or not self.a_effet(e, "invisible"))]
 
     def par_distance(self, u, liste):
-        """Du plus proche au plus loin. À égalité : le plus proche en ligne droite, puis le plus
-        en avant, puis le plus à sa droite (vus en vidéo)."""
-        return sorted(liste, key=lambda e: (ecart(u.pos, e.pos),
-                                            (e.x - u.x) ** 2 + (e.y - u.y) ** 2,
-                                            -u.devant * e.y, -self.droite(u) * e.x))
+        """Du plus proche au plus loin. À égalité : le plus proche du centre du plateau (vu dans
+        9 films), puis le plus proche en ligne droite, le plus en avant, le plus à sa droite."""
+        def ordre(e):
+            x, y = self.vue(e)
+            return (distance(u.pos, (x, y), u.portee), loin_du_centre((x, y)),
+                    (x - u.x) ** 2 + (y - u.y) ** 2, -u.devant * y, -self.droite(u) * x)
+        return sorted(liste, key=ordre)
+
+    def vue(self, e):
+        """La case où les autres voient cette unité (celle de départ si elle vient de sauter)."""
+        return e.depart if e.vu > self.t else e.pos
 
     def droite(self, u):
         """Le sens de « à droite » : les deux camps se font face, donc il s'inverse."""
@@ -358,7 +392,10 @@ class Combat:
             return
         if self.gear(u) == "sun_dagger":
             montant *= 0.4
-        montant = arrondi(montant)
+        # Vu en vidéo : 10 % de 42 PV donnent 4, 4 puis 5. Les décimales s'ajoutent d'un soin à l'autre.
+        exact = montant + u.reste_soin
+        montant = arrondi(exact)
+        u.reste_soin = exact - montant if u.pv + montant < u.pv_max else 0
         gagne = min(montant, u.pv_max - u.pv)
         if montant <= 0:
             return
@@ -505,6 +542,14 @@ class Combat:
         if self.cases.get(u.pos) is u:
             del self.cases[u.pos]
         self.noter("mort", u.id, tueur.id if tueur else -1)
+        # Vu en vidéo : celle qui préparait un coup contre lui l'annule et choisit tout de suite
+        # quoi faire ensuite, sans attendre la fin de son attaque.
+        for e in self.unites:
+            if e.vivant and e.vise is u and self.t < e.heure_coup:
+                e.vise = None
+                if not self.a_effet(e, "etourdi"):
+                    e.jeton += 1
+                    self.prevoir(PAS, self.agir, e, e.jeton)
         for a in self.allies(u):
             if a.nom == "Dart Thrower" and a.a(3):
                 self.ajouter_effet(a, "vitesse", 0.14, None, "allie", 6)
@@ -558,6 +603,10 @@ class Combat:
 
     def deplacer_vers(self, u, case, genre, duree):
         del self.cases[u.pos]
+        u.depart = u.pos
+        self.departs[u.pos] = self.t
+        u.arrivee = self.t + int(duree)
+        u.vu = self.t + VU_APRES if genre == "saut" else 0
         self.quittees[u.pos] = self.t + int(duree)
         u.x, u.y = case
         self.cases[case] = u
@@ -743,10 +792,17 @@ class Combat:
     # --- Cible et déplacement ---------------------------------------------------------
 
     def peut_toucher(self, u, depuis, e):
-        if not a_portee(depuis, e.pos, u.portee):
+        if self.touche_case(u, depuis, self.vue(e)):
+            return True
+        # Vu en vidéo : pendant qu'elle saute, une unité reste visable sur sa case de départ
+        # par celle qui la visait déjà.
+        return e is u.cible and e.arrivee > self.t and self.touche_case(u, depuis, e.depart)
+
+    def touche_case(self, u, depuis, case):
+        if not a_portee(depuis, case, u.portee):
             return False
         # Les flèches du Hunter traversent tout, le Lobber tire par-dessus.
-        return u.portee == 1 or u.nom in ("Hunter", "Lobber") or self.voit(depuis, e.pos)
+        return u.portee == 1 or u.nom in ("Hunter", "Lobber") or self.voit(depuis, case)
 
     def choisir_cible(self, u):
         """L'ennemi à attaquer maintenant, ou None s'il faut avancer."""
@@ -771,10 +827,21 @@ class Combat:
         coups = (self.pv_terrain[case] + degats - 1) // degats      # arrondi au-dessus
         return 1 + CASES_PAR_COUP * coups
 
-    def distances(self, arrivees, depart, degats, gene):
+    def gene(self, u, case):
+        """Ce que coûte en plus une case occupée, ou que quelqu'un vient juste de quitter."""
+        autre = self.cases.get(case)
+        if not autre:
+            if self.quittees.get(case, 0) <= self.t:
+                return 0
+            immobile = self.t - self.departs[case] < PAS      # il part au même instant
+        else:
+            immobile = autre.fin_marche <= self.t
+        return GENE_BLOQUEE if immobile and u.patience else GENE
+
+    def distances(self, arrivees, u, degats):
         """Le coût du meilleur chemin jusqu'à l'arrivée la plus proche, pour chaque case.
 
-        gene : ce que coûte en plus une case occupée. L'eau, elle, barre toujours la route.
+        Une case occupée coûte un peu plus cher. L'eau, elle, barre toujours la route.
         """
         couts = {}
         file = [(0, c) for c in arrivees]
@@ -784,12 +851,11 @@ class Combat:
             if case in couts:
                 continue
             couts[case] = total
-            if case == depart:
+            if case == u.pos:
                 break                              # inutile de chercher plus loin
             x, y = case
             total += self.cout(case, degats)
-            if case in self.cases:
-                total += gene
+            total += self.gene(u, case)
             for c in ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)):
                 if (c not in couts and 0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES
                         and self.terrain.get(c, ".") != "E"):
@@ -806,16 +872,16 @@ class Combat:
             if e[0] == "provoque" and e[2] > self.t and e[3].vivant:
                 buts = [e[3]]
         degats = max(1, arrondi(self.puissance(u)))
-        gene = GENE if u.patience >= 2 else 0
         for but in buts:
+            bx, by = self.vue(but)
             # On marche vers le contact, même avec une longue portée : l'unité s'arrête
             # en route dès qu'elle peut tirer. C'est ce qui colle le mieux aux vidéos.
-            arrivees = [c for c in carre(but.x, but.y)
-                        if c != but.pos and self.terrain.get(c, ".") != "E"]
-            couts = self.distances(arrivees, u.pos, degats, gene)
+            arrivees = [c for c in carre(bx, by)
+                        if c != (bx, by) and self.terrain.get(c, ".") != "E"]
+            couts = self.distances(arrivees, u, degats)
             if u.pos not in couts:
                 continue                      # derrière l'eau : on essaie l'ennemi suivant
-            dx, dy = but.x - u.x, but.y - u.y
+            dx, dy = bx - u.x, by - u.y
             # Règle vue en vidéo : on avance d'abord en ligne droite, puis en escalier.
             cote_dabord = abs(dx) >= abs(dy) - 1
             choix = []
@@ -823,7 +889,7 @@ class Combat:
                 c = (u.x + sx, u.y + sy)
                 if c not in couts:
                     continue
-                total = couts[c] + self.cout(c, degats) + (gene if c in self.cases else 0)
+                total = couts[c] + self.cout(c, degats) + self.gene(u, c)
                 # Personne ne peut entrer dans une case tant que le saut d'avant n'est pas fini.
                 if total == couts[u.pos] and self.quittees.get(c, 0) <= self.t:
                     bon_axe = (sx != 0) == cote_dabord
@@ -852,7 +918,6 @@ class Combat:
         if cible:
             u.cible = cible
             self.commencer_attaque(u, cible)
-            u.saute = False
             return
         u.cible = None
         case = None if self.a_effet(u, "enracine") else self.prochain_pas(u)
@@ -865,20 +930,18 @@ class Combat:
             u.patience = 0
             duree = u.marche / max(0.1, 1 + self.bonus_vitesse(u))
             self.deplacer_vers(u, case, "saut", min(350, duree * 0.6))
+            u.fin_marche = self.t + duree
             self.prevoir(duree, self.agir, u, jeton)
-            u.saute = True
             return
-        u.saute = False
 
     def commencer_attaque(self, u, cible, case=None):
         duree = self.temps_attaque(u)
         elan = ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque
-        if u.saute:               # le geste a commencé dès l'atterrissage
-            avance = min(ATTERRI, elan - 50)
-            elan -= avance
-            duree -= avance
+        duree = (int((duree - 0.01) / PAS) + 2) * PAS
         x, y = case or cible.pos
         self.noter("attaque", u.id, x, y, int(elan), int(duree))
+        u.vise = cible
+        u.heure_coup = self.t + int(elan)
         self.prevoir(elan, self.frapper, u, cible, case, u.jeton)
         self.prevoir(duree, self.agir, u, u.jeton)
 
@@ -936,7 +999,7 @@ class Combat:
                 self.prevoir(VOL_LOBBER + n * 120, self.toucher, u, cible, degats)
         elif u.portee > 1:
             distance = ((u.x - cible.x) ** 2 + (u.y - cible.y) ** 2) ** 0.5
-            duree = distance * 1000 / VOL_ESTIME
+            duree = distance * 1000 / VOL.get(u.nom, VOL_ESTIME)
             self.noter("tir", u.id, u.x, u.y, cible.x, cible.y, int(duree), "tir")
             self.prevoir(duree, self.toucher, u, cible, degats)
         else:
@@ -1001,8 +1064,8 @@ class Combat:
         ennemis = self.par_distance(u, self.ennemis(u))
         if u.nom == "Herbalist":
             blesse = min(self.allies(u), key=lambda a: (a.pv / a.pv_max, ecart(u.pos, a.pos)))
-            self.noter("tir", u.id, u.x, u.y, blesse.x, blesse.y, 400, "soin")
-            self.prevoir(400, self.potion, u, blesse)
+            # Vu en vidéo : le même élan qu'une attaque, puis la potion vole.
+            self.prevoir(ELAN[u.nom] * duree / u.attaque, self.lancer_potion, u, blesse, u.jeton)
         elif u.nom == "Leafblower":
             visees = [e for e in ennemis if a_portee(u.pos, e.pos, u.portee)][:4 if u.a(2) else 2]
             if not visees:
@@ -1049,6 +1112,13 @@ class Combat:
         if u.nom == "Forest Spirit" and u.a(3):
             self.gagner_mana(u, 1)
         return duree
+
+    def lancer_potion(self, u, blesse, jeton):
+        if not u.vivant or jeton != u.jeton:
+            return
+        duree = int(ecart(u.pos, blesse.pos) * 1000 / VOL[u.nom])
+        self.noter("tir", u.id, u.x, u.y, blesse.x, blesse.y, duree, "soin")
+        self.prevoir(duree, self.potion, u, blesse)
 
     def potion(self, u, blesse):
         cibles = [blesse]
@@ -1228,12 +1298,12 @@ class Combat:
         self.roulades()
 
     def dans_l_ordre(self):
-        """Au même instant : le camp « premier », puis l'ordre de pose (estimé).
+        """Au même instant : l'unité la plus proche du centre d'abord (vu en vidéo).
 
-        Vu dans le Hub : deux Farmers face à face, c'est le tien qui avance, même posé en second.
+        Encore à égalité : le camp « premier », puis l'ordre de pose (estimé).
         """
         return sorted([u for u in self.unites if u.vivant],
-                      key=lambda u: (u.camp != self.premier, u.id))
+                      key=lambda u: (loin_du_centre(u.pos), u.camp != self.premier, u.id))
 
     def commencer(self):
         for u in self.dans_l_ordre():
@@ -1283,7 +1353,7 @@ class Combat:
 
 STATS = {}
 
-# Dans le Hub, ton équipe joue en premier au même instant. En vrai match, on ne sait pas
+# À égalité parfaite, ton équipe joue en premier (estimé). En vrai match, on ne sait pas
 # qui a cet avantage : on essaie les deux cas. (côté préféré, camp qui joue en premier)
 VARIANTES = ((1, 0), (1, 1))
 
