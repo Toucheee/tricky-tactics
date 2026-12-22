@@ -315,7 +315,7 @@
       "Mossy Elk"
     ],
     "prioritaire": false,
-    "reponse": "Vu dans tes vidéos : arrondi au nombre entier le plus proche, calculé sur les PV maximum.",
+    "reponse": "Vu dans tes vidéos : arrondi au nombre entier le plus proche, calculé sur les PV maximum. Une exception filmée : les soins que l'Herbalist donne chaque seconde sont arrondis au-dessus.",
     "resolu": true
   },
   {
@@ -448,8 +448,8 @@
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "Seule, une unité suit exactement le chemin du simulateur. J'ai filmé 16 combats de 5 à 8 unités sur 9 cartes : le simulateur donne le bon gagnant 16 fois sur 16, mais je me suis servi de ces films pour le régler. Il faut donc de nouveaux combats pour le vérifier vraiment. Dans quatre d'entre eux, une ou plusieurs unités ne meurent pas encore au bon moment.",
-    "supposition": "L'unité prend d'abord le chemin le plus direct. Si une unité immobile la bloque, elle la traite presque comme un mur : elle fait le tour, même s'il faut casser une haie, et elle évite de revenir sur ses pas. Elle attend derrière une unité qui est en train de sauter.",
+    "constat": "J'ai tiré au hasard 6 nouveaux combats de 8 unités et noté le résultat du simulateur avant de filmer : 5 gagnants justes sur 6. Le sixième m'a servi à corriger le simulateur. En tout, 22 combats de 5 à 8 unités sont filmés sur 15 cartes et donnent maintenant le bon gagnant, mais je m'en suis servi pour le réglage. Dans plusieurs d'entre eux, une ou plusieurs unités ne meurent pas encore au bon moment.",
+    "supposition": "L'unité prend d'abord le chemin le plus direct. Si une unité immobile la bloque, elle fait le tour, même s'il faut casser une haie, et elle évite de revenir sur ses pas. Elle frappe l'obstacle de son chemin dès qu'il est à portée, même en diagonale. Au contact de plusieurs ennemis, elle frappe d'abord le plus en avant.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],
     "prioritaire": false,
@@ -518,13 +518,13 @@
   {
     "id": "cinq-contre-cinq",
     "categorie": "Simulateur",
-    "titre": "L'exemple 5 contre 5 donne maintenant le bon gagnant",
-    "constat": "Joué 3 fois dans le vrai jeu, ce combat finit toujours pareil : ton Archer et ton Herbalist survivent. Le simulateur suit maintenant les vrais trajets du Farmer et du Bucketeer, et les premiers morts tombent au bon moment (à 0,1 s près). Mais plus loin il dérive : un squelette adverse survit trop longtemps, et le Lobber gagne.",
-    "supposition": "Le début d'un combat est fiable. Dans une longue mêlée avec des squelettes, le gagnant peut encore être faux.",
+    "titre": "L'exemple 5 contre 5 : bon gagnant, mais un survivant manque",
+    "constat": "Joué 4 fois dans le vrai jeu, ce combat finit toujours pareil : ton Archer et ton Herbalist survivent. Le simulateur donne le bon gagnant et l'Archer survit, mais l'Herbalist meurt à la toute fin. Je l'ai refilmé : après 11 s, il reste 1 ou 2 PV d'écart sur le Bucketeer, et tout le reste du combat en dépend.",
+    "supposition": "Dans un combat aussi serré, 0,1 s ou 1 PV suffit à changer les survivants : le simulateur peut donc encore se tromper sur la fin.",
     "verifier": "Joue l'exemple sur ton téléphone et dis-moi qui survit.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "Réglé le 22/12/2026 : comme dans le vrai jeu, ton Archer et ton Herbalist survivent. Les premiers morts tombent à 0,2 s près, les suivants à 1 s près. Seul le Lobber meurt encore environ 2,5 s trop tard.",
-    "resolu": true
+    "reponse": "",
+    "resolu": false
   }
 ]

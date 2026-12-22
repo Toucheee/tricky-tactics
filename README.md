@@ -63,11 +63,12 @@ Comparé image par image aux vidéos :
 - Trajets d'unités peu gênées (Batter, Lobber, Hexcaster, Root Wizard) : identiques.
 - Trajets d'une unité seule : 13 sur 13 identiques. En foule très serrée, c'est encore le point le plus faible.
 - Match filmé sur Lineup : le Slinger adverse contourne le rocher par le même chemin.
-- Exemple « 5 contre 5 » joué 3 fois dans le Tactics Hub : toujours le même résultat (Archer et Herbalist survivent). Le simulateur donne le même gagnant et les mêmes survivants. Seul écart notable : le Lobber tombe à 24,6 s au lieu de 22,0 s.
+- Exemple « 5 contre 5 » joué 3 fois dans le Tactics Hub : toujours le même résultat (Archer et Herbalist survivent). Le simulateur donne le même gagnant, mais l'Herbalist y meurt à la toute fin : le combat est très serré.
 - Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché plus un pas (mesuré sur 7 duels).
 - 8 petits combats de mêlée filmés : mêmes sauts vers les mêmes cases, 8 fois sur 8.
 - 8 combats variés de 5 à 7 unités sur Classic : même gagnant 8 fois sur 8 (pour deux d'entre eux, le film s'arrête juste avant la fin). La plupart des morts tombent à 1 s près ; les écarts plus grands sont notés dans `tests.py` (`test_combats_varies_filmes`).
 - 8 combats de 7 ou 8 unités avec Gears, sur 8 autres cartes : même gagnant 8 fois sur 8, après réglage sur ces mêmes films. Collapse est très serré : 0,1 s de retard au départ peut changer le gagnant.
+- 6 combats de 8 unités tirés au hasard sur 6 autres cartes, résultat noté avant de filmer : 5 gagnants justes sur 6. Le sixième a servi à corriger le simulateur.
 - Roulade du Haymaker filmée sur 9 cartes (eau, haies, rochers, barils, ronces) : même arrivée et même premier pas, 20 fois sur 20.
 - Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 

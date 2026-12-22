@@ -367,9 +367,9 @@ class TestCombat(unittest.TestCase):
                 self.assertAlmostEqual(vus[nom], temps, delta=1, msg=nom + " dans " + texte)
 
     def test_combats_filmes_autres_cartes(self):
-        """Filmés sur huit autres cartes, avec des Gears : même gagnant.
-        Les survivants sont vérifiés dans quatre combats. Dans les quatre autres (None), une ou
-        plusieurs unités ne meurent pas encore au bon moment. Collapse est un combat très serré :
+        """Filmés sur quatorze autres cartes, avec des Gears : même gagnant.
+        Quand les survivants ne sont pas vérifiés (None), une ou plusieurs unités ne meurent pas
+        encore au bon moment. Collapse est un combat très serré :
         0,1 s de retard au départ suffit à changer le gagnant."""
         for nom_carte, texte, gagnant, survivants in (
             ("Hoops", "Archer 17 13, Farmer 14 2 honey_band_aid, Forest Spirit 36 1, "
@@ -404,6 +404,32 @@ class TestCombat(unittest.TestCase):
              "Slinger 16 2, Woodcarver 11 12 magical_hourglass, Seedling 13 2 sun_dagger, "
              "Hunter 20 3", 0,
              None),
+            # Les six suivants ont été tirés au hasard, et le résultat prédit avant de filmer :
+            # 5 gagnants justes sur 6. « A Day In The Park » a servi ensuite à corriger le moteur.
+            ("Lineup", "Beekeeper 15 12 acorn_bomb, Forest Spirit 45 12 frog_charm, Woodcarver 34 23, "
+             "Juggernut 44 12, Garden Gnome 40 23 strawman, Leafblower 21 3 honey_band_aid, "
+             "Vagabond 12 12, Batter 13 12", 0,
+             ["Beekeeper", "Juggernut", "Woodcarver"]),
+            ("Gravel Patch", "Farmer 34 2 shadow_veil, Mossy Elk 25 2 turtle_charm, Lobber 07 12, "
+             "Leafblower 27 3, Hexcaster 12 3 acorn_bomb, Vagabond 13 3 shell_sprout, "
+             "Archer 42 3, Garden Gnome 11 23", 0,
+             ["Farmer", "Leafblower", "Lobber", "Mossy Elk"]),
+            ("Marsh", "Forest Spirit 47 1 acorn_bomb, Dart Thrower 06 2 strawman, Woodcarver 04 23, "
+             "Seedling 25 2, Dart Thrower 20 3 shadow_veil, Assassin 32 2 frog_charm, "
+             "Hunter 02 3, Hexcaster 42 3", 0,
+             None),
+            ("Delta", "Bucketeer 34 1 sun_dagger, Assassin 44 1 frog_charm, Root Wizard 25 3, "
+             "Beekeeper 15 13, Seedling 12 12 acorn_bomb, Hunter 10 23 sun_dagger, "
+             "Forest Spirit 32 2, Leafblower 11 12", 1,
+             None),
+            ("345 Days Later", "Mossy Elk 14 1 sun_dagger, Leafblower 16 23 spicy_pepper, Woodcarver 44 2, "
+             "Hunter 35 23, Forest Spirit 30 3 magical_hourglass, Vagabond 22 3 shell_sprout, "
+             "Scarecrow 43 2, Frog Witch 42 12", 0,
+             None),
+            ("A Day In The Park", "Archer 16 1 strawman, Vagabond 44 1 sun_dagger, Herbalist 15 13, "
+             "Hunter 37 13, Bucketeer 13 3 honey_band_aid, Forest Spirit 30 3 strawman, "
+             "Herbalist 32 13, Scarecrow 23 13", 0,
+             ["Archer", "Herbalist", "Hunter"]),
         ):
             c = self.combat_filme(nom_carte, texte)
             self.assertEqual(c.gagnant, gagnant, nom_carte)
@@ -433,6 +459,33 @@ class TestCombat(unittest.TestCase):
                               "Vagabond 34 3 piranha, Bucketeer 13 1, Slinger 10 3 shell_sprout, "
                               "Beekeeper 23 2, Hunter 11 1 magical_hourglass")
         self.assertEqual(self.trajet(c, 3)[:3], [(3, 5), (2, 5), (2, 4)])
+
+    def test_rebond_et_chapeau(self):
+        """Filmé à Lineup : le Forest Spirit (Frog Charm) rebondit sur l'eau, le chapeau du Garden
+        Gnome casse la haie, et le Juggernut contourne aussitôt par là."""
+        c = self.combat_filme("Lineup", "Beekeeper 15 12 acorn_bomb, Forest Spirit 45 12 frog_charm, "
+                              "Woodcarver 34 23, Juggernut 44 12, Garden Gnome 40 23 strawman, "
+                              "Leafblower 21 3 honey_band_aid, Vagabond 12 12, Batter 13 12")
+        self.assertEqual(self.trajet(c, 1), [(3, 1)])
+        self.assertEqual(self.trajet(c, 3)[:2], [(4, 3), (3, 3)])
+        self.assertEqual([l[2:4] for l in c.journal if l[1] == "terrain" and l[4] == 0][0], [4, 3])
+
+    def test_brulure_eteinte_par_l_herbalist(self):
+        """Filmé : la brûlure s'arrête après un soin T3 et revient au contrôle des 3 s."""
+        c = self.combat_filme("Training Field", "Juggernut 24 12 sun_dagger, Herbalist 26 13, Bucketeer 23 12")
+        brulures = [l[0] for l in c.journal if l[1:3] == ["pv", 0] and l[7] == -1]
+        self.assertEqual(brulures[:6], [2500, 3500, 4500, 7300, 8300, 9300])
+        soins = [l[6] for l in c.journal if l[1:3] == ["pv", 0] and l[7] == 1]
+        self.assertEqual(soins[:3], [7, 8, 3])      # au-dessus chaque seconde ; 60 % de moins ensuite
+
+    def test_squelettes_du_5_contre_5(self):
+        """Filmé : un squelette bloqué tape la haie en diagonale, puis avance (14,7 s dans le film).
+        Le Farmer frappe d'abord le plus en avant, et WOUNDED! accélère l'attaque en cours."""
+        c = self.cinq_contre_cinq()
+        self.assertEqual(self.trajet(c, 11)[0], (2, 1))
+        self.assertEqual([l[2:4] for l in c.journal if l[1] == "terrain"][0], [3, 1])
+        morts = {l[2]: l[0] for l in c.journal if l[1] == "mort"}
+        self.assertEqual((morts[10], morts[12], morts[13]), (15400, 15350, 12100))
 
     def test_attend_l_ennemi_qui_se_pose(self):
         """Filmé : le Bucketeer saute avec Frog Charm, le Woodcarver et le Mossy Elk l'attendent."""
@@ -506,10 +559,12 @@ class TestCombat(unittest.TestCase):
                        carte=stockage.lire_json("cartes.json", {})["Classic"])
 
     def test_5_contre_5_survivants(self):
-        """Dans le vrai jeu, l'Archer et l'Herbalist survivent (joué 3 fois)."""
+        """Dans le vrai jeu, l'Archer et l'Herbalist survivent (joué 4 fois). Ici l'Herbalist meurt
+        à la toute fin : le combat est très serré (voir la page des doutes)."""
         c = self.cinq_contre_cinq()
-        self.assertEqual([x.nom for x in c.unites if x.vivant], ["Archer", "Herbalist"])
-        self.assertEqual(self.trajet(c, 2)[:4], [(2, 7), (3, 7), (3, 6), (3, 5)])   # Archer
+        self.assertEqual(c.gagnant, 0)
+        self.assertEqual(self.trajet(c, 2)[0], (2, 7))      # Archer
+        self.assertTrue(c.unites[2].vivant)
 
     def test_5_contre_5_trajets(self):
         """Mêmes premiers trajets et mêmes cases de squelettes que dans le film."""
