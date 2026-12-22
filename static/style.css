@@ -218,11 +218,13 @@ button:disabled:hover { background: var(--bleu); }
 #choisie p { margin: 4px 0; }
 #choisie h3 { display: flex; align-items: baseline; gap: 10px; }
 #retirer { margin-left: auto; padding: 1px 8px; font-size: 12px; background: #5c1626; }
-.ligne-capacite { display: grid; grid-template-columns: 52px 30px 1fr; gap: 8px; align-items: center; padding: 5px 0; font-size: 12px; line-height: 1.4; border-top: 1px solid var(--bord); }
-.ligne-capacite img, .ligne-capacite .sans-image { width: 30px; height: 30px; }
-.ligne-capacite .etiquette { padding: 0 3px; font-size: 11px; }
-.tier { padding: 3px 0; font-weight: bold; }
-.tier[aria-pressed="true"] { color: #000; background: var(--jaune); }
+.ligne-capacite { display: grid; grid-template-columns: 42px 1fr; gap: 10px; align-items: center; padding: 5px 0; font-size: 12px; line-height: 1.4; border-top: 1px solid var(--bord); }
+.ligne-capacite img, .ligne-capacite .sans-image { display: block; width: 100%; height: 100%; }
+.symbole-passif { width: 34px; height: 34px; margin: 0 auto; }
+.tier { width: 42px; height: 42px; padding: 2px; }
+.tier img { filter: grayscale(.75) brightness(.75); }
+.tier[aria-pressed="true"] { background: var(--jaune); outline: 2px solid var(--jaune); }
+.tier[aria-pressed="true"] img { filter: none; }
 #choix-gear { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 #choix-gear button { width: 38px; height: 38px; padding: 2px; }
 #choix-gear button[aria-pressed="true"] { background: #b98a00; outline: 2px solid var(--jaune); }
@@ -280,7 +282,6 @@ button:disabled:hover { background: var(--bleu); }
   #palette .cout { width: 16px; height: 18px; font-size: 10px; }
   #reserve h2 { display: none; }
   #choix-gear button { width: 44px; height: 44px; }
-  .tier { padding: 8px 0; }
   #lancer { min-width: 104px; padding: 9px 8px; }
   #lecture button, #lecture select { font-size: 14px; }
   #lecture { flex-wrap: wrap; }

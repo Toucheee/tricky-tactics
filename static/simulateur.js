@@ -199,9 +199,10 @@
       f.capacites.map((c) => {
         const tier = Number(c.nom[1]);
         const mis = choisie && choisie.tiers.includes(tier);
-        const bouton = c.nom[0] !== "T" ? `<span class="etiquette">${c.nom}</span>`
-          : `<button type="button" class="tier" data-tier="${tier}" aria-pressed="${Boolean(mis)}" ${!choisie || (plein && !mis) ? "disabled" : ""} title="Touche ${tier}">${c.nom}</button>`;
-        return `<div class="ligne-capacite">${bouton}${image(c.image)}<span>${c.texte}</span></div>`;
+        // Le symbole d'une amélioration est aussi son bouton. Celui du passif est une simple image.
+        const symbole = c.nom[0] !== "T" ? `<span class="symbole-passif" title="${c.nom}">${image(c.image)}</span>`
+          : `<button type="button" class="tier" data-tier="${tier}" aria-pressed="${Boolean(mis)}" ${!choisie || (plein && !mis) ? "disabled" : ""} aria-label="Amélioration ${tier}" title="Amélioration ${tier} (touche ${tier})">${image(c.image)}</button>`;
+        return `<div class="ligne-capacite">${symbole}<span>${c.texte}</span></div>`;
       }).join("") +
       (choisie ? `<div id="choix-gear">${Object.entries(PAGE.gears).map(([cle, g]) =>
         `<button type="button" data-gear="${cle}" aria-pressed="${choisie.gear === cle}" aria-label="${g.nom}" title="${g.nom}">${image(g.image)}</button>`).join("")}</div>
@@ -618,11 +619,17 @@
     ctx.fillStyle = a.camp ? "#ff4a5e" : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
     ctx.fillStyle = "#fff"; ctx.fillRect(bx + l * a.pv / plein, by, l * a.bouclier / plein, h);
     if (a.mana_max) { ctx.fillStyle = "#26c9dc"; ctx.fillRect(bx, by + h + 1, l * a.mana / a.mana_max, h * 0.6); }
-    // Améliorations en bas : T1 à gauche, T2 au milieu, T3 à droite. Gear à gauche, comme dans le jeu.
-    a.tiers.forEach((n) => ecrire("T" + n, cx + (n - 2) * C * 0.33, cy + C * 0.4, C * 0.18, "#ffd04a"));
+    // Symboles des améliorations en bas : T1 à gauche, T2 au milieu, T3 à droite. Gear à gauche, comme dans le jeu.
+    a.tiers.forEach((n) => {
+      const capacite = PAGE.unites[a.nom].capacites.find((c) => c.nom === "T" + n), im = photo(capacite && capacite.image);
+      const ct = C * 0.28, tx = cx + (n - 2) * C * 0.33, ty = cy + C * 0.35;
+      ctx.fillStyle = "#0a0c10"; ctx.fillRect(tx - ct / 2 - 1.5, ty - ct / 2 - 1.5, ct + 3, ct + 3);
+      if (im) ctx.drawImage(im, tx - ct / 2, ty - ct / 2, ct, ct);
+      else ecrire("T" + n, tx, ty, C * 0.18, "#ffd04a");
+    });
     if (a.gear) {
       const g = photo(PAGE.gears[a.gear].image);
-      if (g) { const cg = C * 0.3; ctx.drawImage(g, cx - C * 0.48, cy - C * 0.22, cg, cg * g.naturalHeight / g.naturalWidth); }
+      if (g) { const cg = C * 0.34; ctx.drawImage(g, cx - C * 0.48, cy - C * 0.22, cg, cg * g.naturalHeight / g.naturalWidth); }
     }
     if (combat && a.mort === null) {
       const actifs = [...new Set(Object.keys(a.effets).filter((n) => a.effets[n] > t).map((n) => ICONES[n]))];

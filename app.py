@@ -140,7 +140,7 @@ def simulateur():
                            "image": image("effets", nom, suffixe)}
                           for titre, cle, suffixe in capacites if fiche.get(cle)],
         }
-    gears = {champ["cle"]: {"nom": champ["nom"], "image": image("gears", champ["nom"]),
+    gears = {champ["cle"]: {"nom": champ["nom"], "image": image("gears-plats", champ["nom"]),
                             "texte": colorer_effet(donnees["gears"][champ["cle"]])}
              for champ in SECTIONS["gears"]["champs"]}
     page = {"unites": unites, "stats": stats, "gears": gears,
