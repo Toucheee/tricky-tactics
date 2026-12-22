@@ -53,7 +53,7 @@ function jouerIa() {
     const chances = Math.max(0, Math.min(1, (passer(note, vue)[0] + 1) / 2));
     const [prete, phrase] = JSON.parse(partie.jouer_ia(a));
     // Elle voit le plateau de son côté : on écrit les cases vues du tien.
-    const deTonCote = phrase.replace(/colonne (\d), ligne (\d)/, (_, x, y) => `colonne ${6 - x}, ligne ${9 - y}`);
+    const deTonCote = phrase.replace(/ en ([a-e])([1-4])$/, (_, x, rang) => ` en ${rang}${"edcba"["abcde".indexOf(x)]}`);
     decisions.push({ numero: a, phrase: deTonCote, confiance: 1 / total, chances });
     if (prete) return decisions;
   }

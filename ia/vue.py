@@ -19,12 +19,43 @@ CASES = [(x, y) for y in (4, 5, 6, 7) for x in range(5)]      # mes 20 cases
 
 # Les numéros des décisions, famille par famille.
 PRET, RELANCER = 0, 1
-ACHETER = 2                       # 6 unités x 20 cases
+ACHETER = 2                       # 6 unités x 20 cases (ou déplacer une unité achetée dans la manche)
 AMELIORER = ACHETER + 6 * 20      # 6 unités x 3 améliorations
 GEAR = AMELIORER + 6 * 3          # 2 Gears x 6 unités
-DEPLACER = GEAR + 2 * 6           # les 2 unités de départ x 20 cases, une fois chacune
+DEPLACER = GEAR + 2 * 6           # les 2 unités de départ x 20 cases, à la manche 1
 JETER = DEPLACER + 2 * 20         # poser puis revendre une carte, pour vider sa place
 ACTIONS = JETER + 6
+
+# Dans le jeu, on déplace autant qu'on veut avant le combat les unités arrivées dans la manche.
+# Pour que l'IA ne tourne pas en rond : 12 déplacements par manche au plus, et pas de retour sur une
+# case que l'unité vient de quitter, tant que l'IA n'a rien fait d'autre (acheter, relancer...).
+MAX_DEPLACEMENTS = 12
+
+
+def deplacements(match, camp):
+    """Combien d'unités ce joueur a déjà déplacées dans la manche."""
+    return getattr(match, "deplacements", {}).get((camp, match.manche), 0)
+
+
+def quittees(match, camp):
+    """Les cases quittées depuis la dernière autre décision : {nom: [cases]}."""
+    if not hasattr(match, "quittees"):
+        match.quittees = [{}, {}]
+    return match.quittees[camp]
+
+
+def deplacer(match, camp, nom, case):
+    u, cases = match.joueurs[camp].unite(nom), quittees(match, camp)
+    cases[nom] = cases.get(nom, []) + [(u["x"], u["y"])]
+    match.deplacer(camp, nom, *case)
+    fait = getattr(match, "deplacements", {})
+    fait[(camp, match.manche)] = deplacements(match, camp) + 1
+    match.deplacements = fait
+
+
+def neuve(match, u):
+    """Achetée dans cette manche : elle peut encore changer de case."""
+    return u is not None and u["manche"] == match.manche and not u["offerte"]
 
 
 def permises(match, camp):
@@ -35,6 +66,7 @@ def permises(match, camp):
     m[RELANCER] = j.relances > 0
     libres = match.cases_libres(camp)
     cases = [c in libres for c in CASES]
+    peut_bouger = deplacements(match, camp) < MAX_DEPLACEMENTS
     for i, nom in enumerate(NOMS):
         u = j.unite(nom)
         if nom in j.main and match.couts[nom] <= j.energie:
@@ -44,24 +76,33 @@ def permises(match, camp):
             else:
                 for tier in match.tiers_possibles(j, nom):
                     m[AMELIORER + i * 3 + tier - 1] = True
+        if peut_bouger and u and (neuve(match, u) or (match.manche == 1 and u["offerte"])):
+            debut = (DEPLACER if u["offerte"] else ACHETER) + i * 20
+            deja = quittees(match, camp).get(nom, [])
+            m[debut:debut + 20] = [c in libres and c not in deja for c in CASES]
         if u and not u["gear"]:
             for g, gear in enumerate(GEARS):
                 m[GEAR + g * 6 + i] = gear in j.gears
-        if match.manche == 1 and i < 2 and not u.get("bouge"):
-            m[DEPLACER + i * 20:DEPLACER + i * 20 + 20] = cases
     return m
 
 
 def jouer(match, camp, action):
     """Fait la décision. Rend True si l'IA est prête pour le combat."""
     j = match.joueurs[camp]
+    deplacement = DEPLACER <= action < JETER or (ACHETER <= action < AMELIORER and neuve(
+        match, j.unite(NOMS[(action - ACHETER) // 20])))
+    if not deplacement:
+        quittees(match, camp).clear()
     if action == PRET:
         return True
     if action == RELANCER:
         match.relancer(camp)
     elif action < AMELIORER:
         i, c = divmod(action - ACHETER, 20)
-        match.acheter(camp, j.main.index(NOMS[i]), *CASES[c])
+        if neuve(match, j.unite(NOMS[i])):
+            deplacer(match, camp, NOMS[i], CASES[c])
+        else:
+            match.acheter(camp, j.main.index(NOMS[i]), *CASES[c])
     elif action < GEAR:
         i, tier = divmod(action - AMELIORER, 3)
         match.ameliorer(camp, j.main.index(NOMS[i]), tier + 1)
@@ -70,8 +111,7 @@ def jouer(match, camp, action):
         match.poser_gear(camp, GEARS[g], NOMS[i])
     elif action < JETER:
         i, c = divmod(action - DEPLACER, 20)
-        match.deplacer(camp, NOMS[i], *CASES[c])
-        j.unite(NOMS[i])["bouge"] = True
+        deplacer(match, camp, NOMS[i], CASES[c])
     else:
         nom = NOMS[action - JETER]
         match.acheter(camp, j.main.index(nom), *match.cases_libres(camp)[0])
@@ -79,17 +119,18 @@ def jouer(match, camp, action):
     return False
 
 
-def phrase(action):
-    """La décision en français."""
+def phrase(match, camp, action):
+    """La décision en français. À demander avant de la jouer."""
     def case(c):
-        return f"colonne {CASES[c][0] + 1}, ligne {CASES[c][1] + 1}"
+        return "abcde"[CASES[c][0]] + str(CASES[c][1] - 3)      # a1 = devant à gauche, e4 = au fond à droite
     if action == PRET:
         return "Prêt"
     if action == RELANCER:
         return "Relancer les cartes"
     if action < AMELIORER:
         i, c = divmod(action - ACHETER, 20)
-        return f"Poser {NOMS[i]} ({case(c)})"
+        verbe = "Déplacer" if neuve(match, match.joueurs[camp].unite(NOMS[i])) else "Poser"
+        return f"{verbe} {NOMS[i]} en {case(c)}"
     if action < GEAR:
         i, tier = divmod(action - AMELIORER, 3)
         return f"Améliorer {NOMS[i]} en T{tier + 1}"
@@ -98,7 +139,7 @@ def phrase(action):
         return f"Mettre {NOMS_GEARS[g]} sur {NOMS[i]}"
     if action < JETER:
         i, c = divmod(action - DEPLACER, 20)
-        return f"Déplacer {NOMS[i]} ({case(c)})"
+        return f"Déplacer {NOMS[i]} en {case(c)}"
     return f"Poser puis revendre {NOMS[action - JETER]}, pour vider sa place"
 
 
@@ -137,7 +178,7 @@ def voir(match, camp):
     for g, gear in enumerate(GEARS):
         o[20 + g] = gear in j.gears
     for i in (0, 1):
-        o[22 + i] = bool(j.unites[i].get("bouge"))
+        o[22 + i] = deplacements(match, camp) / MAX_DEPLACEMENTS
     for n, gagnant in enumerate(match.resultats[:5]):
         o[24 + n * 2 + (gagnant != camp)] = 1
     _equipe(o, 34, j.unites, True)

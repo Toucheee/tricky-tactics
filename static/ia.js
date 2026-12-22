@@ -72,8 +72,9 @@
   function plateau(miennes, adverses, decision) {
     const cases = [];
     el("vu").tBodies[0].replaceChildren(...PAGE.carte.map((ligne, y) => {
-      cases[y] = [...ligne].map((c) => {
+      cases[y] = [...ligne].map((c, x) => {
         const td = creer("td");
+        td.dataset.nom = nomCase(x, y);
         if (c !== ".") td.innerHTML = `<svg class="terrain" aria-hidden="true"><use href="#t-${c}"/></svg>`;
         return td;
       });
@@ -89,8 +90,8 @@
         td.style.boxShadow = `inset 0 0 0 100px rgba(255, 208, 74, ${0.12 + 0.6 * p})`;
         td.append(creer("em", {}, pourcent(p)));
       });
-      const [, nom, x, y] = decision.choix.match(/^Poser (.+) \(colonne (\d), ligne (\d)\)$/);
-      poser(cases, [nom, x - 1, y - 1, [], null], false, true);
+      const [, nom, lettre, rang] = decision.choix.match(/^(?:Poser|Déplacer) (.+) en ([a-e])([1-4])$/);
+      poser(cases, [nom, "abcde".indexOf(lettre), 3 + Number(rang), [], null], false, true);
     }
   }
 

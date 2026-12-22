@@ -54,14 +54,17 @@ def jouer_en_detail(cerveau, nom_adversaire, adversaire, hasard):
             p = cerveau.probabilites(vue, masque)
             a = int(p.argmax())
             ordre = [int(i) for i in np.argsort(-p)[:5] if p[i] >= 0.005]
-            # Si elle pose une unité : à quel point chaque case lui plaît pour cette unité.
-            debut = a - (a - monde.ACHETER) % 20 if monde.ACHETER <= a < monde.AMELIORER else None
+            # Si elle pose ou déplace une unité : à quel point chaque case lui plaît pour cette unité.
+            debut = None
+            for premiere, fin in ((monde.ACHETER, monde.AMELIORER), (monde.DEPLACER, monde.JETER)):
+                if premiere <= a < fin:
+                    debut = a - (a - premiere) % 20
             cases = p[debut:debut + 20] / p[debut:debut + 20].sum() if debut is not None else []
             decisions.append({
                 "manche": m.manche, "energie": j.energie, "relances": j.relances, "main": list(j.main),
                 "gears": list(j.gears), "equipe": equipe(m, camp), "chances": round(cerveau.chances(vue), 3),
-                "choix": monde.phrase(a), "confiance": round(float(p[a]), 3),
-                "hesitations": [[monde.phrase(i), round(float(p[i]), 3)] for i in ordre],
+                "choix": monde.phrase(m, camp, a), "confiance": round(float(p[a]), 3),
+                "hesitations": [[monde.phrase(m, camp, i), round(float(p[i]), 3)] for i in ordre],
                 "cases": [round(float(c), 3) for c in cases]})
             if monde.jouer(m, camp, a):
                 break

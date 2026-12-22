@@ -17,6 +17,24 @@ C'est la version complète, avec les formulaires.
 
 **Version complète ailleurs que sur le PC** : bouton **Code**, onglet **Codespaces** (pas encore testé).
 
+## Le nom des cases
+
+Les deux côtés se lisent depuis la coupure du milieu. Ton côté : la lettre d'abord. En face : le chiffre d'abord.
+
+```
+ 4a  4b  4c  4d  4e
+ 3a  3b  3c  3d  3e
+ 2a  2b  2c  2d  2e
+ 1a  1b  1c  1d  1e
+ ===== coupure =====
+ a1  b1  c1  d1  e1
+ a2  b2  c2  d2  e2
+ a3  b3  c3  d3  e3
+ a4  b4  c4  d4  e4
+```
+
+Dans la base de données de l'IA, ses cases sont notées de son côté : a1 = devant elle à gauche.
+
 ## Les fichiers
 
 | Fichier | Rôle |
@@ -131,6 +149,7 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : casser un obstacle compte comme 2 cases de marche par coup nécessaire (mesuré dans le Hub).
 - 22/12/2026 : les essais dans le jeu se font uniquement dans le Tactics Hub, jamais pendant un match en ligne.
 - 22/12/2026 : un seul moteur, en Python, pour le site, les tests et la future IA. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
+- 22/12/2026 : l'IA peut bouger ses unités de la manche autant qu'elle veut avant le combat (erreur signalée par le joueur). Avant la version 7, elle ne pouvait bouger chaque unité de départ qu'une fois.
 
 ## Images
 

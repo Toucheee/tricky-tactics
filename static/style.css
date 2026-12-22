@@ -307,6 +307,9 @@ button:disabled:hover { background: var(--bleu); }
 #courbe .viseur { stroke: var(--texte); }
 .equipe-fin span { display: inline-flex; align-items: center; margin-right: 12px; }
 .equipe-fin img:not(.mini) { width: 20px; height: 20px; }
+/* Le nom des cases (a1, 1a...), dans le coin en bas à gauche */
+#vu td::before, #plateau button::before { content: attr(data-nom); position: absolute; z-index: 1; left: 3px; bottom: 1px; pointer-events: none;
+  font: bold 11px/1.2 Verdana, sans-serif; color: rgba(10, 20, 25, .6); }
 /* Revoir un match, ou jouer contre elle */
 #revoir { --case: clamp(40px, calc((100vh - 260px) / 8), 72px); display: grid; grid-template-columns: 230px auto minmax(280px, 1fr); gap: 0 26px; align-items: start; }
 #partie { --case: clamp(40px, calc((100vh - 210px) / 8), 86px); display: grid; grid-template-columns: auto minmax(300px, 620px); gap: 0 32px; align-items: start; padding-top: 12px; }

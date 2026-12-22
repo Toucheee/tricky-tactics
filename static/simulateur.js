@@ -132,6 +132,7 @@
   // ---------------------------------------------------------------- Placement
   const boutonsCases = [...document.querySelectorAll("#plateau button")];
   const caseEn = (x, y) => boutonsCases[y * 5 + x];
+  boutonsCases.forEach((b) => { b.dataset.nom = nomCase(+b.dataset.x, +b.dataset.y); });
 
   function dessinerTerrain(b, lettre) {
     if (b.dataset.lettre === lettre) return;
@@ -146,7 +147,7 @@
       const b = caseEn(x, y), e = uniteEn(x, y);
       dessinerTerrain(b, lettre);
       b.className = e ? "prise" : "";
-      b.setAttribute("aria-label", `Colonne ${x + 1}, ligne ${y + 1} : ` +
+      b.setAttribute("aria-label", `${nomCase(x, y)} : ` +
         (e ? `${e.nom} ${e.camp ? "adverse" : "à toi"}` : lettre === "." ? "vide" : PAGE.terrains[lettre]));
       b.setAttribute("aria-selected", String(Boolean(e && e === choisie)));
     }));

@@ -30,7 +30,8 @@
   async function agir(...action) {
     if (occupe) return;
     occupe = true;
-    try { e = await demander("agir", { action }); geste = null; }
+    // Après un déplacement, l'unité reste prise : on peut la bouger autant qu'on veut.
+    try { e = await demander("agir", { action }); if (action[0] !== "deplacer") geste = null; }
     catch (erreur) { message("Ce n'est pas possible.", true); console.error(erreur); occupe = false; return; }
     occupe = false;
     montrer();
@@ -51,7 +52,9 @@
     const tenue = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
     const poser = geste && (geste.genre === "carte" ? !maUnite(e.main[geste.place]) : tenue && tenue.neuve);
     el("vu").tBodies[0].replaceChildren(...PAGE.carte.map((ligne, y) => creer("tr", {}, ...[...ligne].map((c, x) => {
-      const td = creer("td"), b = creer("button", { type: "button", onclick: () => cliquer(x, y) });
+      const td = creer("td");
+      td.dataset.nom = nomCase(x, y);
+      const b = creer("button", { type: "button", onclick: () => cliquer(x, y) });
       if (c !== ".") b.innerHTML = `<svg class="terrain" aria-hidden="true"><use href="#t-${c}"/></svg>`;
       const mienne = e.unites.find((u) => u.x === x && u.y === y), adverse = e.adverses.find((u) => u.x === x && u.y === y);
       if (mienne) b.append(pion(mienne, false));
@@ -60,7 +63,7 @@
       b.disabled = !mienne && !(poser && libre);
       if (poser && libre) td.className = "libre";
       if (mienne && geste && (geste.genre === "gear" ? !mienne.gear : geste.nom === mienne.nom)) td.className = "libre";
-      b.setAttribute("aria-label", mienne ? mienne.nom : `Colonne ${x + 1}, ligne ${y + 1}`);
+      b.setAttribute("aria-label", mienne ? mienne.nom : nomCase(x, y));
       td.append(b);
       return td;
     }))));
@@ -111,10 +114,10 @@
 
     el("relancer").textContent = `Relancer les cartes (${e.relances})`;
     el("relancer").disabled = !e.relances;
-    message(!geste ? `Manche ${e.manche}. Choisis une carte, un Gear ou une de tes unités.`
+    message(!geste ? `Manche ${e.manche}. Choisis une carte, un Gear ou une de tes unités.` + (e.manche === 1 ? " Tu peux bouger tes deux unités de départ autant que tu veux avant le combat." : "")
       : geste.genre === "gear" ? "Clique sur l'unité qui le portera."
       : carte ? (maUnite(carte) ? "Choisis l'amélioration." : "Clique sur une case jaune pour la poser.")
-      : u.neuve ? "Clique sur une case jaune pour la déplacer." : "Elle ne peut plus bouger : elle a déjà combattu.");
+      : u.neuve ? "Clique sur une case jaune pour la déplacer, autant de fois que tu veux avant le combat." : "Elle ne peut plus bouger : elle a déjà combattu.");
   }
 
   // ---------------------------------------------------------------- Combat

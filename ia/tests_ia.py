@@ -41,6 +41,46 @@ class TestMonde(unittest.TestCase):
             essais += 1
         self.assertGreater(essais, 50)
 
+    def test_deplacer_autant_quon_veut(self):
+        """Manche 1 : les deux unités de départ bougent plusieurs fois. Ensuite, plus jamais."""
+        m = monde.nouveau_match(random.Random(6).randrange)
+        libre = [c for c in monde.CASES if c in m.cases_libres(0)]
+        for i, c in ((0, libre[0]), (1, libre[1]), (0, libre[2]), (0, libre[3]), (1, libre[4])):
+            a = monde.DEPLACER + i * 20 + monde.CASES.index(c)
+            self.assertTrue(monde.masque(m, 0)[a])
+            monde.jouer(m, 0, a)
+            self.assertEqual((m.joueurs[0].unites[i]["x"], m.joueurs[0].unites[i]["y"]), c)
+        self.assertEqual(monde.deplacements(m, 1), 0)
+        retour = monde.DEPLACER + monde.CASES.index(libre[0])
+        self.assertFalse(monde.masque(m, 0)[retour])          # pas d'aller-retour inutile...
+        monde.jouer(m, 0, monde.RELANCER)
+        self.assertTrue(monde.masque(m, 0)[retour])           # ... mais permis après une autre décision
+        m.finir_manche(0)
+        self.assertFalse(monde.masque(m, 0)[monde.DEPLACER:monde.JETER].any())
+
+    def test_nom_des_cases(self):
+        """a1 = devant à gauche, e4 = au fond à droite."""
+        m = monde.nouveau_match(random.Random(6).randrange)
+        noms = {c: monde.phrase(m, 0, monde.DEPLACER + i) for i, c in enumerate(monde.CASES)}
+        self.assertEqual(noms[(0, 4)], "Déplacer Farmer en a1")
+        self.assertEqual(noms[(4, 7)], "Déplacer Farmer en e4")
+        self.assertEqual(noms[(3, 5)], "Déplacer Farmer en d2")
+
+    def test_deplacer_une_unite_achetee(self):
+        m = monde.nouveau_match(random.Random(6).randrange)
+        j = m.joueurs[0]
+        j.main[0], j.energie = "Haymaker", 9
+        debut, libre = monde.ACHETER + 2 * 20, m.cases_libres(0)
+        for c in libre[:3]:                      # une fois pour l'acheter, deux fois pour la bouger
+            a = debut + monde.CASES.index(c)
+            self.assertTrue(monde.masque(m, 0)[a])
+            self.assertTrue(monde.phrase(m, 0, a).startswith("Poser" if c == libre[0] else "Déplacer"))
+            monde.jouer(m, 0, a)
+        self.assertEqual(j.energie, 9 - monde.COUTS["Haymaker"])
+        self.assertEqual((j.unite("Haymaker")["x"], j.unite("Haymaker")["y"]), libre[2])
+        m.finir_manche(0)
+        self.assertFalse(monde.masque(m, 0)[debut:debut + 20].any())
+
     def test_ne_voit_pas_les_achats_en_cours(self):
         m = monde.nouveau_match(random.Random(3).randrange)
         avant = monde.observer(m, 0)

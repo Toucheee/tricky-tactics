@@ -77,5 +77,6 @@
   ({{ "{:,}".format(ia.base.decisions).replace(",", " ") }} décisions). Cette page en montre {{ ia.matchs|length }}.</p>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='courbe.js') }}"></script>
+<script src="{{ url_for('static', filename='cases.js') }}"></script>
 <script src="{{ url_for('static', filename='ia.js') }}"></script>
 {% endblock %}

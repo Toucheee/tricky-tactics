@@ -53,7 +53,8 @@ def vue_ia():
 
 def jouer_ia(numero):
     """Fait la décision de l'IA. Rend [prête ?, phrase]."""
-    return json.dumps([vue.jouer(m, 1, numero), vue.phrase(numero)])
+    texte = vue.phrase(m, 1, numero)
+    return json.dumps([vue.jouer(m, 1, numero), texte])
 
 
 def combattre():

@@ -81,7 +81,7 @@ def habitudes(matchs):
     unites = {}
     for nom in monde.NOMS:
         avec = [(d, u) for d in matchs for u in d["manches"][-1]["equipe"] if u[0] == nom]
-        achat = [c["manche"] for d in matchs for c in d["decisions"] if c["choix"].startswith(f"Poser {nom} (")]
+        achat = [c["manche"] for d in matchs for c in d["decisions"] if c["choix"].startswith(f"Poser {nom} en ")]
         cases = Counter((u[1], u[2]) for _, u in avec)
         unites[nom] = {
             "presence": round(len(avec) / len(matchs), 3),
@@ -97,7 +97,7 @@ def habitudes(matchs):
             manches.append({"manche": n, "gagnees": round(sum(m["gagnant"] == 1 for m in jouees) / len(jouees), 3),
                             "energie": round(sum(m["energie"] for m in jouees) / len(jouees), 1),
                             "unites": round(sum(len(m["equipe"]) for m in jouees) / len(jouees), 1), "nombre": len(jouees)})
-    relances = sum(c["choix"] == monde.phrase(monde.RELANCER) for d in matchs for c in d["decisions"])
+    relances = sum(c["choix"] == "Relancer les cartes" for d in matchs for c in d["decisions"])
     return {"unites": unites, "manches": manches, "matchs": len(matchs), "relances": round(relances / len(matchs), 1)}
 
 

@@ -115,7 +115,7 @@
     "titre": "Deux ennemis à la même distance",
     "constat": "Exemple : ton Archer a un ennemi 2 cases à gauche et un autre 2 cases à droite. Je sais qu'une unité attaque l'ennemi le plus proche, mais ici les deux sont aussi proches. Lequel choisit-elle ? Toujours celui de gauche ? Le premier posé ? Aucune de tes vidéos ne montre ce cas.",
     "supposition": "Celui de gauche. Le simulateur essaie aussi la droite et te prévient si le gagnant change (« Fragile »). Sur 3 368 combats tirés au hasard, ça arrive dans 12 % des cas.",
-    "verifier": "Dans le Hub, 3 petits essais filmés. Mets ton Archer au milieu (colonne 3) et deux Bucketeers adverses en colonnes 1 et 5, sur la même ligne que lui.\n1) Pose d'abord celui de gauche.\n2) Recommence en posant d'abord celui de droite.\n3) Refais l'essai 1 à l'identique.\nJe regarde qui reçoit la première flèche : toujours le même côté, le premier posé, ou au hasard.",
+    "verifier": "Dans le Hub, 3 petits essais filmés. Mets ton Archer au milieu (colonne c) et deux Bucketeers adverses en colonnes a et e, sur la même ligne que lui.\n1) Pose d'abord celui de gauche.\n2) Recommence en posant d'abord celui de droite.\n3) Refais l'essai 1 à l'identique.\nJe regarde qui reçoit la première flèche : toujours le même côté, le premier posé, ou au hasard.",
     "unites": [],
     "prioritaire": true,
     "reponse": "Filmé dans le Tactics Hub le 22/12/2026 : pour choisir vers qui marcher, une unité de portée 1 prend, à égale distance, l'ennemi le plus proche du centre du plateau. Pour choisir qui frapper quand elle est déjà à portée, elle prend celui qui est le plus en face d'elle, puis le plus en avant, puis le plus à SA droite. Les deux camps se font face, donc pour l'adversaire c'est la gauche de l'écran.",
