@@ -1054,6 +1054,18 @@ class TestDonneesLorelei(unittest.TestCase):
                     pour, contre = pour + gagne, contre + (not gagne)
             self.assertAlmostEqual(pour / (pour + contre), u["victoires"], delta=0.03, msg=u["nom"])
 
+    def test_l_estimation_des_decks(self):
+        d = self.lire("decks")
+        for i in range(24):
+            for j in range(24):
+                self.assertEqual(d["duos"][i][j], d["duos"][j][i])
+                self.assertEqual(d["duels"][i][j], -d["duels"][j][i])
+        # Jugée sur des matchs mis de côté : bien mieux qu'une pièce, et des pourcentages justes à 6 points près.
+        self.assertGreater(d["bilan"]["juste"], 0.65)
+        self.assertLess(d["bilan"]["perte"], d["bilan"]["unites_seules"])
+        for dit, vrai, n in d["bilan"]["confiance"]:
+            self.assertAlmostEqual(dit, vrai, delta=0.06)
+
     def test_elle_s_appelle_lorelei(self):
         dossier = Path(__file__).parent
         for fichier in [*dossier.glob("templates/*.html"), *dossier.glob("static/*.js")]:

@@ -163,3 +163,35 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
   .rang { grid-template-columns: 44px 1fr; }
   .ligne-barre { grid-template-columns: minmax(110px, auto) 1fr 52px; }
 }
+
+/* Les decks */
+.face-a-face { display: grid; grid-template-columns: minmax(0, 1fr) 170px minmax(0, 1fr); gap: 16px; align-items: center; }
+.camp-deck { background: var(--panneau); border: 2px solid var(--bord); cursor: pointer; }
+.camp-deck.actif { border-color: var(--jaune); }
+.places-deck { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; padding: 8px; }
+.places-deck .carte-u, .reserve-deck .carte-u { width: auto; margin: 0; min-width: 0; overflow: hidden; }
+.places-deck .vide { justify-content: center; min-height: 72px; font: 24px "Lilita One", Verdana, sans-serif; color: var(--discret); background: none; border: 2px dashed var(--bord); }
+.rouge .places-deck .carte-u:not(.vide), .reserve-deck.rouge .carte-u { background: #8f1c38; }
+.camp-deck.rouge .places-deck .carte-u:not(.vide) { background: #8f1c38; }
+.gears-deck { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 8px 8px; }
+.gears-deck button { margin: 0; padding: 2px; background: none; border: 2px solid transparent; opacity: .45; }
+.gears-deck button:hover { opacity: 1; }
+.gears-deck button[aria-pressed="true"] { opacity: 1; border-color: var(--jaune); }
+.gears-deck img { display: block; width: 26px; height: 26px; object-fit: contain; }
+.pari { text-align: center; }
+.pari b { display: block; font: 46px/1.1 "Lilita One", Verdana, sans-serif; }
+.pari .chances { margin-top: 8px; }
+.reserve-deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 5px; }
+.reserve-deck .carte-u[aria-pressed="true"] { border-color: var(--jaune); }
+.reserve-deck .carte-u:disabled { opacity: .35; }
+.echange { display: flex; align-items: center; gap: 6px; width: 100%; margin: 0 0 4px; padding: 4px 10px; color: var(--texte); text-align: left; background: var(--ligne); border: 0; }
+.echange:hover { background: #34405a; }
+.echange > span:not([data-aide]) { flex: 1; }
+.echange b { font: 18px "Lilita One", Verdana, sans-serif; }
+.echange .ico { width: 16px; height: 16px; }
+@media (max-width: 1000px) {
+  .face-a-face { grid-template-columns: minmax(0, 1fr); }
+  .places-deck .carte-u { font-size: 10px; }
+  .places-deck .carte-u img { width: 38px; height: 38px; }
+  .places-deck .carte-u span:not(.sans-image) { font-size: 10px; max-width: 100%; overflow: hidden; }
+}

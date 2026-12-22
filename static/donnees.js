@@ -2,7 +2,7 @@
 // L'adresse après # dit quelle page montrer : #unites, #unite/Hunter, #matchs/12...
 const D = JSON.parse(document.getElementById("donnees").textContent);
 const fichiers = {}, PAGES = {};
-const MENU = [["accueil", "Vue d'ensemble"], ["unites", "Unités"], ["combos", "Combos et duels"], ["gears", "Gears"], ["cartes", "Cartes"], ["pensees", "Ses pensées"],
+const MENU = [["accueil", "Vue d'ensemble"], ["unites", "Unités"], ["combos", "Combos et duels"], ["decks", "Decks"], ["gears", "Gears"], ["cartes", "Cartes"], ["pensees", "Ses pensées"],
   ["matchs", "Matchs commentés"], ["evolution", "Évolution"], ["labo", "Laboratoire"], ["base", "La base"]];
 const ROLES = { Tank: 0, Combattant: 1, Soutien: 2, "Contrôle": 3, Tireur: 4 };
 const NOM_GEAR = (cle) => D.gears[cle]?.nom ?? cle;

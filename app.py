@@ -328,7 +328,7 @@ def donnees_ia():
         abort(404)
     donnees = stockage.charger()
     fiches = donnees["tricksters"]
-    page = {"dossier": url_for("static", filename="ia/donnees/"), "version": zlib.crc32(general.read_bytes()),
+    page = {"deck": lire_ia()["deck"], "dossier": url_for("static", filename="ia/donnees/"), "version": zlib.crc32(general.read_bytes()),
             "simulateur": url_for("simulateur"), "fiches": {nom: url_for("trickster", nom=nom) for nom in fiches},
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
             "plateaux": stockage.lire_json("cartes.json", {}), **images_ia(donnees, fiches)}

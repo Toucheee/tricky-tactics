@@ -7,7 +7,7 @@
 <main id="donnees-page" aria-live="polite"><p class="aide">Chargement…</p></main>
 <div id="infobulle" role="tooltip" hidden></div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
-{% for nom in ("cases", "graphiques", "donnees", "donnees-unites", "donnees-pensees", "donnees-matchs", "donnees-labo") %}
+{% for nom in ("cases", "graphiques", "donnees", "donnees-unites", "donnees-pensees", "donnees-matchs", "donnees-labo", "donnees-decks") %}
 <script src="{{ url_for('static', filename=nom ~ '.js') }}"></script>
 {% endfor %}
 {% endblock %}

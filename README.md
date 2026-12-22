@@ -99,6 +99,7 @@ Ce qu'on peut faire :
 | `moteur/src/recherche.rs` | La réflexion |
 | `moteur/src/carnet.rs` | Note tout pendant qu'elle joue : équipes, combats, décisions, hésitations, raisons |
 | `ia/donnees.py`, `ia/donnees.bat` | Remplit et vérifie la grande base `ia/resultats/lorelei.db`, et mesure l'évolution des versions |
+| `ia/modele.py` | Estime les chances d'un deck contre un autre |
 | `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Ses données » qui les montrent |
 | `donnees/tags.json`, `ia/etiquettes.py` | Le rôle et les tags de chaque unité |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
@@ -110,7 +111,7 @@ Ce qu'on peut faire :
 ### Ses données
 
 Lorelei « toutes unités » rejoue 200 000 matchs contre elle-même, et tout est noté dans une base SQLite. Le site en tire
-les pages « Ses données » : classement des unités, placements, améliorations, Gears, duos, trios, duels, cartes,
+les pages « Ses données » : classement des unités, placements, améliorations, Gears, duos, trios, duels, chances d'un deck, cartes,
 pensées, matchs commentés, évolution, et un laboratoire pour poser ses propres questions.
 
 - **Tout refaire** : double-clic sur `ia/donnees.bat`. Rien n'est remplacé si un contrôle échoue.

@@ -16,6 +16,7 @@ import numpy as np
 
 import donnees
 import etiquettes
+import modele
 from donnees import CARTES, CASES, GEARS, UNITES
 
 SITE = Path(__file__).parent.parent / "static" / "ia" / "donnees"
@@ -521,3 +522,4 @@ def fabriquer(t, infos, evolution):
     ecrire("combos.json", {"duos": duos, "trios": trios[:60] + trios[-20:], "trios_total": len(trios)})
     ecrire("pensees.json", {**tete, "economie": economie(t)})
     ecrire("evolution.json", evolution)
+    ecrire("decks.json", modele.pour_le_site(t["parties"][:100_000]))
