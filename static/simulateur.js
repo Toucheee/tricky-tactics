@@ -653,6 +653,30 @@
     ctx.beginPath(); ctx.arc(x, y, C * (s.genre === "tir" ? 0.07 : 0.12), 0, 7); ctx.fill(); ctx.stroke();
   }
 
+  // Où le Haymaker finira sa roulade. Même règle que « roulades » et « arriver » dans combat.py.
+  function arriveeHaymaker(h) {
+    const devant = h.camp ? 1 : -1, x = h.x;
+    const ouverte = (cx, cy) => cx >= 0 && cx < 5 && cy >= 0 && cy < 8 && !PLEINES.includes(lignes()[cy][cx]) && [undefined, h].includes(uniteEn(cx, cy));
+    let y = Math.max(0, Math.min(7, h.y + 3 * devant));
+    while (y !== h.y && lignes()[y][x] === "E") y -= devant;
+    // Case prise : il pousse ce qui s'y trouve, ou s'arrête avant s'il n'y a pas la place.
+    while (y !== h.y && !ouverte(x, y) && ![[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0]].some(([a, b]) => ouverte(x + a, y + b * devant))) y -= devant;
+    return [x, y];
+  }
+  function dessinerArrivee(h) {
+    const [x, y] = arriveeHaymaker(h);
+    if (y === h.y) return;
+    const cx = (x + 0.5) * C, sens = h.camp ? 1 : -1, bout = (y + 0.5 - sens * 0.3) * C;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = h.camp ? "#c22747" : "#1f5fb5"; ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.22; ctx.fillRect(x * C + 4, y * C + 4, C - 8, C - 8); ctx.globalAlpha = 1;
+    ctx.setLineDash([7, 5]); ctx.strokeRect(x * C + 4, y * C + 4, C - 8, C - 8);
+    ctx.beginPath(); ctx.moveTo(cx, (h.y + 0.5) * C); ctx.lineTo(cx, bout); ctx.stroke();
+    ctx.setLineDash([]); ctx.beginPath();
+    ctx.moveTo(cx - C * 0.14, bout); ctx.lineTo(cx + C * 0.14, bout); ctx.lineTo(cx, bout + sens * C * 0.17); ctx.fill();
+    ctx.restore();
+  }
+
   function dessiner() {
     ctx.clearRect(0, 0, C * 5, C * 8);
     const e = combat ? etatA(t) : null;
@@ -661,6 +685,7 @@
         const s = PAGE.stats[a.nom], vie = s.vie + s.amelioration_vie * a.tiers.length;
         return { ...a, pv: vie, pv_max: vie, bouclier: 0, mana: s.mana_depart, mana_max: a.nom === "Herbalist" && a.tiers.includes(1) ? 4 : s.mana_max, effets: {} };
       };
+      equipes.filter((a) => a.nom === "Haymaker").forEach(dessinerArrivee);
       [...equipes].sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
       if (choisie) { ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 3; ctx.strokeRect(choisie.x * C + 2, choisie.y * C + 2, C - 4, C - 4); }
       return;

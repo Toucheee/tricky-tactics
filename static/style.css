@@ -238,7 +238,7 @@ button:disabled:hover { background: var(--bleu); }
 #plateau button::after { content: ""; position: absolute; inset: 0; }
 #plateau button.portee::after { background: rgba(35, 110, 215, .38); }
 #plateau button:hover::after { background: rgba(255, 255, 255, .22); }
-#plateau button:focus-visible { z-index: 1; outline: 3px solid var(--jaune); outline-offset: -3px; }
+#plateau button:focus-visible { outline: 3px solid var(--jaune); outline-offset: -3px; }
 #plateau .prise { cursor: grab; touch-action: none; }
 #plateau .terrain { padding: 8%; }
 #plateau .detruit .terrain { opacity: 0; transition: opacity .2s; }
