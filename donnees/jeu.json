@@ -158,7 +158,7 @@
       "t3_nom": "Thick Hay",
       "t3": "While Healthy get Unstoppable and +33% Speed.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Traverse aussi les obstacles. Pousse d'une case ce qui se trouve sur sa case d'arrivée.",
+      "notes": "Traverse aussi l'eau et les obstacles. Pousse d'une case l'unité qui se trouve sur sa case d'arrivée. Si c'est de l'eau ou un obstacle, il rebondit sur la case d'après. Posé sur des ronces, il ne roule pas.",
       "intervalle_deplacement": 0.7
     },
     "Farmer": {

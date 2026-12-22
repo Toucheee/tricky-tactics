@@ -78,6 +78,7 @@ POUSSEE = 950
 RETARD_GEAR = 200
 SAUT_GRENOUILLE = 1400
 REBOND = 700
+REBOND_FOIN = 1050      # le Haymaker qui finit sa roulade sur de l'eau ou un obstacle
 
 # Les unités invoquées pendant le combat (la marche est estimée).
 INVOCATIONS = {
@@ -656,12 +657,15 @@ class Combat:
         self.noter(genre, u.id, u.x, u.y, int(duree))
 
     # Le Haymaker, mesuré dans le Hub : il roule 3 cases en 0,9 s et traverse tout, même un
-    # rocher. Chaque ennemi traversé prend 5 dégâts au moment du passage. S'il y a quelqu'un
-    # (ou un obstacle) sur la case d'arrivée, il prend sa place et le pousse d'une case.
+    # rocher ou de l'eau. Chaque ennemi traversé prend 5 dégâts au moment du passage. S'il y a
+    # quelqu'un sur la case d'arrivée, il prend sa place et le pousse d'une case. Si c'est de
+    # l'eau ou un obstacle, c'est lui qui rebondit sur la case d'après (filmé 9 fois).
+    # Posé sur des ronces, il est enraciné et ne roule pas (filmé).
 
     def roulades(self):
         """Fait rouler tous les Haymakers en même temps."""
-        rouleurs = [u for u in self.dans_l_ordre() if u.nom == "Haymaker"]
+        rouleurs = [u for u in self.dans_l_ordre()
+                    if u.nom == "Haymaker" and not self.a_effet(u, "enracine")]
         for u in rouleurs:
             for e in self.unites:
                 devant = (e.y - u.y) * u.devant
@@ -673,8 +677,6 @@ class Combat:
                     self.prevoir(300 * devant - 50, self.renverser, u, e)
         for u in rouleurs:
             chemin = [(u.x, u.y)] + self.sur_plateau([(u.x, u.y + n * u.devant) for n in (1, 2, 3)])
-            while self.terrain.get(chemin[-1], ".") == "E":
-                chemin.pop()                  # estimé : il s'arrête avant l'eau
             del self.cases[u.pos]
             u.x, u.y = chemin[-1]
             duree = 300 * (len(chemin) - 1)
@@ -704,11 +706,14 @@ class Combat:
             if libre and occupant:
                 self.deplacer_vers(occupant, libre, "recule", 300)
                 break
-            if libre:
-                self.terrain[libre] = self.terrain.pop(case)
-                self.pv_terrain[libre] = self.pv_terrain.pop(case)
-                self.noter("obstacle", case[0], case[1], libre[0], libre[1])
-                break
+            if libre:                         # il rebondit : personne ne peut le viser en l'air
+                u.x, u.y = case
+                self.cases[case] = u
+                self.deplacer_vers(u, libre, "saut", REBOND_FOIN)
+                u.fin_poussee = self.t + REBOND_FOIN
+                u.jeton += 1
+                self.prevoir(REBOND_FOIN, self.agir, u, u.jeton)
+                return
             if not chemin:
                 break                         # aucune place nulle part : cas presque impossible
         if case != u.pos:

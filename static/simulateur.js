@@ -656,24 +656,29 @@
   // Où le Haymaker finira sa roulade. Même règle que « roulades » et « arriver » dans combat.py.
   function arriveeHaymaker(h) {
     const devant = h.camp ? 1 : -1, x = h.x;
-    const ouverte = (cx, cy) => cx >= 0 && cx < 5 && cy >= 0 && cy < 8 && !PLEINES.includes(lignes()[cy][cx]) && [undefined, h].includes(uniteEn(cx, cy));
-    let y = Math.max(0, Math.min(7, h.y + 3 * devant));
-    while (y !== h.y && lignes()[y][x] === "E") y -= devant;
-    // Case prise : il pousse ce qui s'y trouve, ou s'arrête avant s'il n'y a pas la place.
-    while (y !== h.y && !ouverte(x, y) && ![[0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0]].some(([a, b]) => ouverte(x + a, y + b * devant))) y -= devant;
-    return [x, y];
+    if (lignes()[h.y][x] === "P" && !h.tiers.includes(3)) return [x, h.y];     // enraciné par les ronces
+    const libreIci = ([cx, cy]) => cx >= 0 && cx < 5 && cy >= 0 && cy < 8 && !PLEINES.includes(lignes()[cy][cx]) && [undefined, h].includes(uniteEn(cx, cy));
+    for (let y = Math.max(0, Math.min(7, h.y + 3 * devant)); y !== h.y; y -= devant) {
+      if (libreIci([x, y])) return [x, y];
+      const droite = -devant;                                                  // sa droite à lui
+      const place = [[0, 1], [droite, 1], [-droite, 1], [droite, 0], [-droite, 0]].map(([a, b]) => [x + a, y + b * devant]).find(libreIci);
+      // Quelqu'un : il le pousse et prend sa place. De l'eau ou un obstacle : c'est lui qui rebondit.
+      if (place) return uniteEn(x, y) ? [x, y] : place;
+    }
+    return [x, h.y];
   }
   function dessinerArrivee(h) {
     const [x, y] = arriveeHaymaker(h);
-    if (y === h.y) return;
-    const cx = (x + 0.5) * C, sens = h.camp ? 1 : -1, bout = (y + 0.5 - sens * 0.3) * C;
+    if (x === h.x && y === h.y) return;
+    const x0 = (h.x + 0.5) * C, y0 = (h.y + 0.5) * C, x1 = (x + 0.5) * C, y1 = (y + 0.5) * C;
+    const n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n, f = C * 0.14;
     ctx.save();
     ctx.strokeStyle = ctx.fillStyle = h.camp ? "#c22747" : "#1f5fb5"; ctx.lineWidth = 3;
     ctx.globalAlpha = 0.22; ctx.fillRect(x * C + 4, y * C + 4, C - 8, C - 8); ctx.globalAlpha = 1;
     ctx.setLineDash([7, 5]); ctx.strokeRect(x * C + 4, y * C + 4, C - 8, C - 8);
-    ctx.beginPath(); ctx.moveTo(cx, (h.y + 0.5) * C); ctx.lineTo(cx, bout); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * f, y1 - uy * f); ctx.stroke();
     ctx.setLineDash([]); ctx.beginPath();
-    ctx.moveTo(cx - C * 0.14, bout); ctx.lineTo(cx + C * 0.14, bout); ctx.lineTo(cx, bout + sens * C * 0.17); ctx.fill();
+    ctx.moveTo(x1 + ux * f, y1 + uy * f); ctx.lineTo(x1 - ux * f - uy * f, y1 - uy * f + ux * f); ctx.lineTo(x1 - ux * f + uy * f, y1 - uy * f - ux * f); ctx.fill();
     ctx.restore();
   }
 

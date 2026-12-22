@@ -445,12 +445,32 @@ class TestCombat(unittest.TestCase):
         self.assertEqual([self.coups(c, i)[0][1] for i in (0, 1)], [5, 5])
         self.assertEqual([ligne[2:5] for ligne in c.journal if ligne[1] == "roule"], [[0, 2, 1], [1, 2, 4]])
 
-    def test_haymaker_pousse_un_obstacle(self):
-        carte = [".....", ".....", "..R..", ".....", "..H..", ".....", ".....", "....."]
-        c = self.jouer(self.unite("Haymaker", 0, 2, 5), self.unite("Lobber", 1, 0, 0), carte=carte)
-        self.assertIn([1000, "obstacle", 2, 2, 2, 1], c.journal)
-        self.assertEqual(c.terrain[(2, 1)], "R")
-        self.assertEqual(c.terrain[(2, 4)], "H")      # traversée, pas abîmée
+    def test_haymaker_sur_chaque_terrain(self):
+        """Filmé sur 9 cartes : il franchit tout. Eau ou obstacle à l'arrivée : il rebondit plus loin."""
+        cartes = stockage.lire_json("cartes.json", {})
+        for carte, depart, camp, fin, suite in (
+            ("Hoops", (2, 4), 0, (2, 0), (1, 0)),             # eau
+            ("Hoops", (0, 3), 1, (0, 7), (1, 7)),             # deux haies de suite
+            ("Forest Drizzle", (3, 5), 0, (3, 1), (2, 1)),    # deux cases d'eau de suite
+            ("Quarry", (4, 4), 0, (3, 1), (3, 2)),            # rocher, et rochers derrière
+            ("Quarry", (0, 2), 1, (1, 6), (1, 5)),
+            ("Tea Party", (4, 6), 0, (4, 2), (4, 1)),         # baril
+            ("Mouse Trap", (2, 4), 0, (2, 0), (1, 0)),
+            ("Funnel", (4, 0), 1, (3, 4), (2, 4)),
+        ):
+            autre = {"Hoops": (0, 3) if camp == 0 else (2, 4), "Forest Drizzle": (1, 3),
+                     "Quarry": (0, 2) if camp == 0 else (4, 4), "Tea Party": (1, 2),
+                     "Mouse Trap": (1, 3), "Funnel": (0, 5)}[carte]
+            c = self.jouer(self.unite("Haymaker", camp, *depart),
+                           self.unite("Haymaker", 1 - camp, *autre), carte=cartes[carte])
+            self.assertEqual(self.trajet(c, 0)[:2], [fin, suite], (carte, depart))
+            self.assertEqual([k for k in c.journal if k[1] == "obstacle"], [])
+
+    def test_haymaker_pose_sur_des_ronces(self):
+        """Filmé sur Marsh : enraciné, il ne roule pas."""
+        c = self.jouer(self.unite("Haymaker", 0, 1, 6), self.unite("Haymaker", 1, 3, 0),
+                       carte=stockage.lire_json("cartes.json", {})["Marsh"])
+        self.assertEqual([k[2:5] for k in c.journal if k[1] == "roule"], [[0, 1, 3]])
 
     def test_explosion_du_seedling(self):
         """Filmé avec T2 : un losange de 3 cases. Sans allié restant, rien n'explose."""

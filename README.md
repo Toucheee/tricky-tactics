@@ -67,7 +67,8 @@ Comparé image par image aux vidéos :
 - Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché plus un pas (mesuré sur 7 duels).
 - 8 petits combats de mêlée filmés : mêmes sauts vers les mêmes cases, 8 fois sur 8.
 - 8 combats variés de 5 à 7 unités sur Classic : même gagnant 8 fois sur 8 (pour deux d'entre eux, le film s'arrête juste avant la fin). La plupart des morts tombent à 1 s près ; les écarts plus grands sont notés dans `tests.py` (`test_combats_varies_filmes`).
-- Essais faits dans le Tactics Hub : roulade du Haymaker, obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
+- Roulade du Haymaker filmée sur 9 cartes (eau, haies, rochers, barils, ronces) : même arrivée et même premier pas, 20 fois sur 20.
+- Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 
 Au même instant, l'unité la plus proche du centre passe d'abord (filmé). À égalité parfaite, on ne sait pas quelle équipe commence.
 Le simulateur joue les 2 cas : « Solide » si le gagnant est le même (99,9 % de 2 200 combats au hasard), « Fragile » sinon.
