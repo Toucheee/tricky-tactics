@@ -22,6 +22,9 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r requirements.txt
+      # Le moteur en Rust, pour vérifier qu'il donne les mêmes combats que combat.py.
+      - run: cargo build --release --lib
+        working-directory: moteur
       - run: python tests.py
       - run: python exporter.py
       - uses: actions/upload-pages-artifact@v5

@@ -14,6 +14,7 @@ from pathlib import Path
 import bots
 import combat
 import exporter
+import moteur
 import stockage
 from app import app, bulles, colorer_effet, image
 from match import Match
@@ -45,7 +46,7 @@ class TestSite(unittest.TestCase):
 
     def test_toutes_les_pages_s_affichent(self):
         pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes",
-                 "/match.py", "/vue.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
+                 "/match.py", "/vue.py", "/reflexion.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
@@ -914,8 +915,19 @@ class TestMatch(unittest.TestCase):
             self.assertLessEqual(len(m.resultats), 5)
 
 
+@unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué (voir moteur/fabriquer.bat)")
+class TestMoteurRust(unittest.TestCase):
+    """Le moteur Rust doit donner exactement les mêmes combats que combat.py."""
+
+    def test_memes_combats(self):
+        sys.path.insert(0, str(Path(__file__).parent / "moteur"))
+        import comparer
+        for graine in range(900_000, 900_300):
+            self.assertIsNone(comparer.comparer(graine))
+
+
 class TestPartieContreIA(unittest.TestCase):
-    """ia/partie.py et ia/vue.py, comme la page « Jouer contre l'IA » les utilise."""
+    """ia/partie.py et ia/reflexion.py, comme la page « Jouer contre l'IA » les utilise."""
 
     def setUp(self):
         sys.path.insert(0, str(Path(__file__).parent / "ia"))
@@ -926,35 +938,73 @@ class TestPartieContreIA(unittest.TestCase):
                        "couts": {nom: f["cout"] for nom, f in donnees.items()},
                        "carte": stockage.lire_json("cartes.json", {})["Lineup"]}
 
+    def verifier_plan(self, m, camp, etape):
+        """Rejoue le plan de Rust avec les vraies règles de match.py : un achat interdit serait refusé."""
+        avant, apres, j = etape["avant"], etape["apres"], m.joueurs[camp]
+        self.assertEqual((j.energie, j.relances, j.main), (avant["energie"], avant["relances"], avant["main"]))
+        fin = {u["nom"]: u for u in apres["unites"]}
+        for nom in self.partie.reflexion.jetees(etape):
+            m.acheter(camp, j.main.index(nom), *m.cases_libres(camp)[0])
+            m.revendre(camp, nom)
+        for u in j.unites:
+            if u["gear"] and u["gear"] != fin[u["nom"]]["gear"]:
+                m.reprendre_gear(camp, u["nom"])
+        # Deux unités peuvent échanger leurs cases : on les retire toutes du plateau, puis on les repose.
+        bougent = [u for u in j.unites if (u["x"], u["y"]) != (fin[u["nom"]]["x"], fin[u["nom"]]["y"])]
+        for u in bougent:
+            u["x"] = u["y"] = -1
+        for u in bougent:
+            m.deplacer(camp, u["nom"], fin[u["nom"]]["x"], fin[u["nom"]]["y"])
+        for nom, u in fin.items():
+            if j.unite(nom) is None:
+                m.acheter(camp, j.main.index(nom), u["x"], u["y"])
+            for t in u["tiers"]:
+                if t not in j.unite(nom)["tiers"]:
+                    m.ameliorer(camp, j.main.index(nom), t)
+            if u["gear"] and not j.unite(nom)["gear"]:
+                m.poser_gear(camp, u["gear"], nom)
+        self.assertEqual(j.energie, apres["energie"])
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_matchs_entiers(self):
-        hasard = random.Random(7)
-        for graine in range(6):
-            etat = json.loads(self.partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
+        partie, reflexion = self.partie, self.partie.reflexion
+        regles = moteur.regles(self.depart["stats"], self.depart["couts"], self.depart["carte"], partie.vue.DECK)
+        poids = memoryview((Path(__file__).parent / "static" / "ia" / "cerveau.bin").read_bytes()).cast("f")
+        ia = moteur.Ia(regles, poids)
+        for graine in range(4):
+            etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
             while not etat["fini"]:
                 for place, nom in enumerate(etat["main"]):       # le joueur pose ce qu'il peut
                     if nom and self.depart["couts"][nom] <= etat["energie"] and not any(u["nom"] == nom for u in etat["unites"]):
-                        etat = json.loads(self.partie.agir(json.dumps(["acheter", place, *etat["libres"][0]])))
+                        etat = json.loads(partie.agir(json.dumps(["acheter", place, *etat["libres"][0]])))
                         break
-                prete = False
-                while not prete:                                 # l'IA joue n'importe quoi de permis
-                    vue, permises = json.loads(self.partie.vue_ia())
-                    self.assertEqual(len(vue), self.partie.vue.VUE)
-                    prete, _ = json.loads(self.partie.jouer_ia(hasard.choice(permises)))
-                fait = json.loads(self.partie.combattre())
-                etat = json.loads(self.partie.etat())
+                reponse = ia.reflechir(json.loads(partie.situation()), 4, 40, 1, graine)
+                essai = partie.m.copie()
+                for etape in reflexion.lire_etapes(reponse):
+                    if essai.joueurs[1].relances > etape["avant"]["relances"]:      # après une relance
+                        essai.joueurs[1].relances -= 1
+                        essai.joueurs[1].main = list(etape["avant"]["main"])
+                    self.verifier_plan(essai, 1, etape)
+                plans = json.loads(partie.jouer_ia(json.dumps(reponse)))
+                self.assertEqual(plans[-1]["phrases"][-1], "Prêt")
+                self.assertEqual(partie.m.equipe(1), essai.equipe(1))
+                self.assertEqual(partie.m.joueurs[1].energie, essai.joueurs[1].energie)
+                fait = json.loads(partie.combattre())
+                etat = json.loads(partie.etat())
                 self.assertEqual(etat["resultats"][-1], fait["gagnant"])
                 # Le simulateur de la page doit montrer le même gagnant.
                 combat.STATS.update(self.depart["stats"])
                 vu = json.loads(combat.simuler(json.dumps({"equipes": fait["equipes"], "carte": self.depart["carte"], "premier": fait["premier"]})))
                 self.assertEqual(vu["gagnant"], fait["gagnant"])
 
-    def test_le_joueur_ne_voit_pas_les_achats_en_cours(self):
+    def test_personne_ne_voit_les_achats_en_cours(self):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))
         avant = self.partie.etat()
-        while not json.loads(self.partie.jouer_ia(json.loads(self.partie.vue_ia())[1][-1]))[0]:
-            if len(json.loads(self.partie.vue_ia())[1]) == 1:
-                break
-        self.assertEqual(avant, self.partie.etat())
+        bots.bot_simple(self.partie.m, 1)
+        self.assertEqual(avant, self.partie.etat())              # le joueur ne voit pas ceux de l'IA
+        avant = self.partie.situation()
+        bots.bot_simple(self.partie.m, 0)
+        self.assertEqual(avant, self.partie.situation())         # et l'IA ne voit pas ceux du joueur
 
     def test_achat_interdit(self):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))

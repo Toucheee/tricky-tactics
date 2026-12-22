@@ -7,6 +7,7 @@
   <title>{% block titre %}{% endblock %} - Tricky Tactics</title>
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.webp') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block tete %}{% endblock %}
 </head>
 <body>
 {% include "icones.svg" %}

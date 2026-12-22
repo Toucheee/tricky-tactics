@@ -1,0 +1,91 @@
+"""Le moteur rapide : appelle la version Rust de combat.py (dossier moteur/).
+
+Pour le fabriquer après un changement : double-clic sur moteur/fabriquer.bat
+Si la version Rust n'est pas là, « pret » vaut False et on garde combat.py, plus lent.
+"""
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+import combat
+
+_nom = {"win32": "moteur.dll", "darwin": "libmoteur.dylib"}.get(sys.platform, "libmoteur.so")
+# MOTEUR permet d'en essayer une autre version pendant que la première sert à l'entraînement.
+FICHIER = Path(os.environ.get("MOTEUR") or Path(__file__).resolve().parent / "moteur" / "target" / "release" / _nom)
+_lib = ctypes.CDLL(str(FICHIER)) if FICHIER.exists() else None
+pret = _lib is not None
+
+# Mêmes listes, dans le même ordre, que moteur/src/combat.rs.
+NOMS = ["Farmer", "Batter", "Bucketeer", "Hunter", "Lobber", "Woodcarver", "Haymaker", "Archer",
+        "Dart Thrower", "Slinger", "Herbalist", "Leafblower", "Mossy Elk", "Seedling", "Vagabond",
+        "Juggernut", "Beekeeper", "Forest Spirit", "Hexcaster", "Frog Witch", "Root Wizard",
+        "Scarecrow", "Assassin", "Garden Gnome", "Skeleton", "Strawman"]
+GEARS = [None, "acorn_bomb", "frog_charm", "honey_band_aid", "magical_hourglass", "piranha",
+         "shadow_veil", "shell_sprout", "spicy_pepper", "strawman", "sun_dagger", "turtle_charm"]
+CHIFFRES = ["vie", "amelioration_vie", "degats", "intervalle_attaque", "portee", "mana_depart",
+            "mana_max", "intervalle_deplacement"]
+_NUMEROS = {nom: i for i, nom in enumerate(NOMS)}
+_NUMEROS_GEARS = {nom: i for i, nom in enumerate(GEARS)}
+_fiches = {}                 # les tableaux de chiffres déjà préparés
+
+
+def fiches(stats):
+    """Les chiffres de toutes les unités, à la suite, pour Rust."""
+    if id(stats) not in _fiches:
+        tous = {**combat.INVOCATIONS, **stats}
+        nombres = [float(tous[nom][c] or 0) if nom in tous else 0.0 for nom in NOMS for c in CHIFFRES]
+        # On garde « stats » aussi : son numéro ne pourra pas resservir pour un autre dictionnaire.
+        _fiches[id(stats)] = (stats, (ctypes.c_double * len(nombres))(*nombres))
+    return _fiches[id(stats)][1]
+
+
+def combattre(stats, equipes, carte=None, cote=1, premier=0):
+    """Un combat. Rend le même résultat que combat.Combat(...).jouer(), avec le bilan."""
+    nombres = []
+    for u in equipes:
+        nombres += [_NUMEROS[u["nom"]], u["camp"], u["x"], u["y"],
+                    sum(1 << t for t in u.get("tiers") or ()), _NUMEROS_GEARS[u.get("gear")]]
+    plateau = "".join(carte or ["....."] * 8).encode()
+    bilan = (ctypes.c_int32 * 1000)()
+    gagnant = _lib.combattre(fiches(stats), (ctypes.c_int32 * len(nombres))(*nombres), len(equipes),
+                             plateau, cote, premier, bilan, 1000)
+    unites = [dict(zip(("camp", "pv", "pv_max", "inflige", "recu", "soigne", "eliminations"),
+                       bilan[4 + i * 7:11 + i * 7])) for i in range(min(bilan[3], 142))]
+    return {"gagnant": None if gagnant < 0 else gagnant, "duree": bilan[1], "evenements": bilan[2],
+            "unites": unites}
+
+
+def regles(stats, couts, carte, deck):
+    """Tout ce qui ne change pas pendant un match, en une liste de nombres pour Rust."""
+    return (list(fiches(stats)) + [ord(lettre) for ligne in carte for lettre in ligne]
+            + [_NUMEROS[nom] for nom in deck["unites"]] + [couts[nom] for nom in deck["unites"]]
+            + [_NUMEROS_GEARS[nom] for nom in deck["gears"]])
+
+
+def rejouer(nombres_regles, ordres, taille):
+    """Pour les tests : ce que Rust voit pendant un match dont on donne les décisions et les cartes."""
+    sortie = (ctypes.c_float * taille)()
+    n = _lib.rejouer((ctypes.c_double * len(nombres_regles))(*nombres_regles), len(nombres_regles),
+                     (ctypes.c_int32 * len(ordres))(*ordres), len(ordres), sortie, taille)
+    return sortie[:n]
+
+
+class Ia:
+    """L'IA qui réfléchit (moteur/src/recherche.rs). poids : le cerveau, à plat (voir ia/evaluer.py)."""
+
+    def __init__(self, nombres_regles, poids):
+        # On garde les tableaux dans self : Rust les a déjà copiés, mais ainsi rien ne peut disparaître.
+        self.regles = (ctypes.c_double * len(nombres_regles))(*nombres_regles)
+        self.poids = (ctypes.c_float * len(poids)).from_buffer_copy(poids)
+        _lib.preparer.restype = ctypes.c_void_p
+        self.ici = _lib.preparer(self.regles, len(self.regles), self.poids, len(self.poids))
+        if not self.ici:
+            raise ValueError("cerveau d'une autre version")
+        self.sortie = (ctypes.c_int32 * 20000)()
+
+    def reflechir(self, situation, adversaires, essais, mains, graine):
+        n = _lib.reflechir(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(situation))(*situation), len(situation),
+                           adversaires, essais, mains, graine, self.sortie, len(self.sortie))
+        return self.sortie[:n]

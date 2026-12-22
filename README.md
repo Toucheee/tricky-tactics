@@ -47,40 +47,57 @@ Dans la base de données de l'IA, ses cases sont notées de son côté : a1 = de
 | `combat.py` | Le moteur de combat : toutes les règles du jeu, sans affichage |
 | `match.py` | Un match complet : énergie, cartes, relances, Gears, cœurs |
 | `bots.py` | Trois bots simples, pour tester les règles et mesurer l'IA |
+| `moteur/` | Le même moteur de combat, en Rust : beaucoup plus rapide, pour l'IA. `fabriquer.bat` le compile |
+| `moteur.py` | Appelle le moteur Rust depuis Python |
 | `ia/` | L'IA : voir « L'IA » plus bas |
 | `plateau.py` | Le dessin de la portée d'une unité |
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
 | `templates/` et `static/` | Les pages, le style et les images |
 | `static/simulateur.js` | Le plateau et l'animation des combats |
+| `static/portees.js` | Les cases de la portée et des effets de chaque unité et Gear, sur les plateaux |
 | `static/moteur.js` | Fait tourner `combat.py` dans le navigateur, avec MicroPython |
 | `static/bulles.js` | Les bulles des mots-clés |
+| `interactions-a-filmer.md` | Les combats rares que le simulateur devine encore, à filmer dans le Tactics Hub |
 | `exporter.py` | Fabrique la version web dans `site/` |
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
 
 ## L'IA
 
-Elle apprend seule, en jouant dans le simulateur : +1 si elle gagne le match, -1 si elle le perd, rien d'autre.
-Premier essai : une carte (Lineup), un deck, le même pour les deux joueurs.
+Premier essai : une carte (Lineup), un deck, le même pour les deux joueurs. Elle joue en deux temps, comme Stockfish :
 
-- **Jouer contre elle** : page « L'IA » du site, bouton « Jouer contre elle ».
-- **Revoir ses matchs** : même page. Chaque décision montre ses hésitations et ses chances de gagner, selon elle.
+1. **L'instinct** : un réseau de neurones propose des coups. Il a appris seul, en jouant des millions de matchs contre
+   lui-même et ses anciennes versions : +1 si le match est gagné, -1 s'il est perdu, rien d'autre.
+2. **La réflexion** : avant chaque combat, elle imagine des équipes que l'adversaire pourrait poser, passe en revue ses
+   achats, essaie des milliers de combats et garde le plan qui marche le mieux contre toutes. Un troisième réseau, le
+   « juge », estime ses chances de gagner le match après ce combat. Elle compare aussi avec une relance des cartes.
+   Une fois sur deux, elle imagine un joueur d'un autre style (deux anciennes versions) : sans cela, elle ne se
+   préparait qu'à elle-même.
+
+Ce qu'on peut faire :
+
+- **Jouer contre elle** : page « L'IA » du site. Après chaque combat, elle montre ce qu'elle a comparé.
+- **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Elle reprend où elle en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.
-- **Mesurer les nouvelles versions et mettre à jour la page** : double-clic sur `ia/evaluer.bat`.
+- **Mesurer les versions et mettre la meilleure sur le site** : double-clic sur `ia/evaluer.bat`.
 - **Toute la base** : `ia/resultats/matchs.db` (SQLite, seulement sur le PC). Les tables sont décrites dans `ia/journal.py`.
 
 | Fichier | Rôle |
 |---|---|
-| `ia/vue.py` | Ce qu'elle voit et les décisions possibles (199 numéros, dont 128 jouables sur Lineup) |
-| `ia/duel.py`, `ia/entrainer.py` | Les matchs d'entraînement et la méthode (PPO, avec Stable-Baselines3) |
-| `ia/reseau.py` | Son cerveau, sans PyTorch : deux réseaux de 2 couches de 256 neurones |
+| `ia/vue.py` | Ce qu'elle voit et les décisions possibles (198 numéros, dont 128 jouables sur Lineup) |
+| `ia/apprendre.py` | L'entraînement de l'instinct (PPO, sur la carte graphique) |
+| `ia/juger.py` | L'entraînement du juge |
+| `moteur/src/recherche.rs` | La réflexion |
+| `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
+| `ia/reseau.py` | L'instinct sans PyTorch |
 | `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
-| `ia/partie.py`, `static/moteur-match.js` | Le match contre elle, dans le navigateur |
-| `ia/tests_ia.py` | Ses vérifications |
+| `ia/partie.py`, `static/moteur-match.js`, `static/ia/moteur.wasm` | Le match contre elle, dans le navigateur |
+| `ia/tests_ia.py`, `ia/comparer_match.py`, `moteur/comparer.py` | Ses vérifications, et Rust comparé à Python |
 
-Les outils (PyTorch, Gymnasium, Stable-Baselines3) sont dans un dossier à part : `tricky-ia`, dans le dossier de l'utilisateur.
+Les outils (PyTorch pour carte graphique NVIDIA, numpy) sont dans un dossier à part : `tricky-ia-gpu`, dans le dossier de
+l'utilisateur. Le moteur demande Rust (https://rustup.rs).
 Elle joue bien **dans le simulateur** : si le simulateur se trompe, elle apprend l'erreur aussi.
 
 ## Limites
@@ -96,7 +113,7 @@ Elle joue bien **dans le simulateur** : si le simulateur se trompe, elle apprend
 2. [x] Coder le combat (`combat.py`) et la page du simulateur
 3. [ ] Comparer au vrai jeu et corriger les écarts (une dizaine de combats et des trajets filmés rejoués, voir ci-dessous)
 4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs (première version : bouton « Chercher un meilleur placement »)
-5. [ ] Environnement Gymnasium et entraînement avec Stable-Baselines3 (premier essai fait : une carte, un deck)
+5. [ ] Entraîner l'IA (premier essai fait : une carte, un deck ; Stable-Baselines3 remplacé par un moteur en Rust et un entraînement sur la carte graphique, bien plus rapides)
 6. [x] Ajouter les Gears, le terrain et les autres unités (faits dès l'étape 2)
 
 ## Fidélité du moteur

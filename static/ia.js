@@ -1,10 +1,10 @@
-// La page de l'IA : revoir ses matchs, décision par décision.
+// Les pages de l'IA : revoir ses matchs coup par coup, ses habitudes, ses progrès.
 (function () {
   const PAGE = JSON.parse(document.getElementById("donnees").textContent);
   const el = (id) => document.getElementById(id);
   const pourcent = (n) => (n > 0 && n < 0.01 ? "< 1" : Math.round(n * 100)) + " %";
-  const ADVERSAIRES = { hasard: "Bot au hasard", simple: "Bot au plan simple", calcul: "Bot qui calcule" };
-  const adversaire = (nom) => ADVERSAIRES[nom] || `Elle-même (version ${nom})`;
+  const ADVERSAIRES = { hasard: "Bot au hasard", simple: "Bot au plan simple", calcul: "Bot qui calcule", instinct: "Elle-même, sans réfléchir" };
+  const adversaire = (nom) => ADVERSAIRES[nom] || `Sa version ${nom}`;
 
   // Fabrique un élément : creer("b", { className: "x" }, "texte", autreElement)
   function creer(balise, options = {}, ...contenu) {
@@ -12,34 +12,73 @@
     e.append(...contenu);
     return e;
   }
+  const image = (adresse, classe, titre) => creer("img", { src: adresse, className: classe, alt: titre, title: titre });
+
+  // ---------------------------------------------------------------- Les trois parties de la page
+  const PARTIES = ["matchs", "habitudes", "progres"];
+  function changerDePartie() {
+    const voulue = PARTIES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "matchs";
+    PARTIES.forEach((p) => { el(p).hidden = p !== voulue; });
+    document.querySelectorAll("#menu-ia [data-partie]").forEach((a) => a.classList.toggle("ici", a.dataset.partie === voulue));
+    if (voulue === "progres") dessinerCourbe();
+    scrollTo(0, 0);
+  }
+
+  // ---------------------------------------------------------------- Comprendre une décision
+  const gearNomme = (nom) => Object.values(PAGE.gears).find((g) => g.nom === nom);
+  function lireCoup(texte) {
+    let m;
+    if ((m = texte.match(/^(Poser|Déplacer) (.+) en ([a-e])([1-4])$/))) {
+      return { image: PAGE.images[m[2]], signe: m[1] === "Déplacer" ? "↔" : "", nom: m[2], x: "abcde".indexOf(m[3]), y: 3 + Number(m[4]) };
+    }
+    if ((m = texte.match(/^Améliorer (.+) en T([123])$/))) return { image: PAGE.tiers[m[1]][m[2] - 1], sur: m[1] };
+    if ((m = texte.match(/^Mettre (.+) sur (.+)$/)) && gearNomme(m[1])) return { image: gearNomme(m[1]).image, sur: m[2] };
+    if ((m = texte.match(/^Poser puis revendre (.+), pour/))) return { image: PAGE.images[m[1]], signe: "×" };
+    return { signe: { "Prêt": "✓", "Ne rien acheter": "–" }[texte] || "↻" };
+  }
+  function icone(texte) {
+    const c = lireCoup(texte), s = creer("span", { className: "icone-coup" + (c.image ? "" : " signe") });
+    if (c.image) s.append(creer("img", { src: c.image, alt: "" }));
+    if (c.signe) s.append(creer("i", {}, c.signe));
+    return s;
+  }
+
+  // Un groupe d'achats : « Scarecrow T3, Haymaker »
+  function icones(texte) {
+    const boite = creer("span", { className: "icones-achats" });
+    for (const achat of texte.split(", ")) {
+      const nom = achat.replace(/( T[123])+$/, ""), tiers = achat.match(/ T[123]/g) || [];
+      if (!PAGE.images[nom]) { boite.append(icone(texte)); break; }
+      boite.append(creer("img", { src: PAGE.images[nom], alt: "" }), ...tiers.map((t) => creer("img", { src: PAGE.tiers[nom][t[2] - 1], alt: "" })));
+    }
+    return boite;
+  }
 
   // ---------------------------------------------------------------- Liste des matchs
-  let match = null, etapes = [], ici = 0;
+  let match = null, etapes = [], ici = 0, lecture = null;
 
-  for (const nom of new Set(PAGE.ia.matchs.map((m) => m.adversaire))) {
-    el("filtre").append(new Option(adversaire(nom), nom));
-  }
+  for (const nom of new Set(PAGE.ia.matchs.map((m) => m.adversaire))) el("filtre").append(new Option(adversaire(nom), nom));
   function lister() {
-    const voulu = el("filtre").value;
-    el("liste-matchs").replaceChildren(...PAGE.ia.matchs.filter((m) => !voulu || m.adversaire === voulu).map((m) => {
-      const b = creer("button", { type: "button", onclick: () => ouvrir(m.id) },
-        creer("b", { className: m.resultat === 1 ? "bonus" : "adverse" }, `${m.resultat === 1 ? "Gagné" : m.resultat ? "Perdu" : "Égalité"} ${m.gagnees}-${m.perdues}`),
-        creer("span", {}, adversaire(m.adversaire)),
-        creer("small", {}, m.version === PAGE.ia.meilleure ? `version ${m.version}` : `version ${m.version}, la première`));
-      b.dataset.id = m.id;
+    const contre = el("filtre").value, resultat = el("filtre-resultat").value;
+    const liste = PAGE.ia.matchs.filter((m) => (!contre || m.adversaire === contre) && (!resultat || String(m.resultat) === resultat));
+    el("liste-matchs").replaceChildren(...(liste.length ? liste.map((m) => {
+      const b = creer("button", { type: "button", className: m.resultat === 1 ? "gagne" : "perdu", onclick: () => ouvrir(m.id) },
+        creer("b", {}, `${m.gagnees} - ${m.perdues}`),
+        creer("span", {}, adversaire(m.adversaire), creer("small", {}, (m.resultat === 1 ? "Gagné" : m.resultat ? "Perdu" : "Égalité") + (m.version === PAGE.ia.meilleure ? "" : `, par sa version ${m.version}`))));
       b.setAttribute("aria-pressed", String(match !== null && match.id === m.id));
       return creer("li", {}, b);
-    }));
+    }) : [creer("li", { className: "aide" }, "Aucun match de ce genre.")]));
   }
-  el("filtre").onchange = lister;
+  el("filtre").onchange = el("filtre-resultat").onchange = lister;
 
   async function ouvrir(id) {
+    arreter();
     try {
       const reponse = await fetch(`${PAGE.dossier}match-${id}.json`);
       if (!reponse.ok) throw new Error();
       match = await reponse.json();
     } catch {
-      el("pensee").replaceChildren(creer("p", { className: "erreur" }, "Ce match ne se charge pas. Recharge la page."));
+      el("coup").replaceChildren(creer("p", { className: "erreur" }, "Ce match ne se charge pas. Recharge la page."));
       return;
     }
     // Une étape par décision, puis une étape pour le combat de la manche.
@@ -48,25 +87,39 @@
       match.decisions.filter((d) => d.manche === i + 1).forEach((d) => etapes.push({ manche: i + 1, d }));
       etapes.push({ manche: i + 1, combat: m });
     });
-    el("etape").max = etapes.length - 1;
+    el("nom-adverse").textContent = adversaire(match.adversaire);
     ici = 0;
     lister();
+    dessinerFilm();
     montrer();
   }
 
-  // ---------------------------------------------------------------- Plateau
-  function image(adresse, classe, titre) {
-    return creer("img", { src: adresse, className: classe, alt: titre, title: titre });
+  // ---------------------------------------------------------------- Tous les coups, manche par manche
+  function dessinerFilm() {
+    el("film-match").replaceChildren(...match.manches.map((m, i) => {
+      const coups = etapes.map((e, n) => [e, n]).filter(([e]) => e.manche === i + 1).map(([e, n]) => {
+        const texte = e.d ? e.d.choix : "Combat";
+        const b = creer("button", { type: "button", title: texte, onclick: () => { arreter(); aller(n); } },
+          e.d ? icone(texte) : creer("span", { className: "icone-coup signe combat" }, creer("i", {}, "⚔\uFE0E")));
+        b.setAttribute("aria-label", texte);
+        b.dataset.etape = n;
+        return b;
+      });
+      const fin = m.gagnant === 1 ? "gagnée" : m.gagnant ? "perdue" : "égalité";
+      return creer("div", { className: "manche " + (m.gagnant === 1 ? "gagne" : "perdu") }, creer("b", {}, `Manche ${i + 1}`, creer("small", {}, fin)), creer("div", {}, ...coups));
+    }));
   }
 
+  // ---------------------------------------------------------------- Plateau
+  let montree = null;                              // l'unité dont on voit la portée
   function poser(cases, [nom, x, y, tiers, gear], adverse, fantome) {
-    const td = cases[y][x];
-    const u = creer("div", { className: "pion" + (adverse ? " rouge" : "") + (fantome ? " fantome" : "") }, image(PAGE.images[nom], "", nom));
-    const bas = creer("span", { className: "tiers" });
-    tiers.forEach((t) => bas.append(image(PAGE.tiers[nom][t - 1], "", `Amélioration ${t}`)));
+    const u = creer("button", { type: "button", onclick: () => {
+      montree = montree === nom + adverse ? null : nom + adverse;
+      montrer();
+    } }); u.append(image(PAGE.images[nom], "", nom)); Object.assign(u, { className: "pion" + (adverse ? " rouge" : "") + (fantome ? " fantome" : "") });
     if (gear) u.append(image(PAGE.gears[gear].image, "gear-pose", PAGE.gears[gear].nom));
-    u.append(bas);
-    td.append(u);
+    u.append(creer("span", { className: "tiers" }, ...tiers.map((t) => image(PAGE.tiers[nom][t - 1], "", `Amélioration ${t}`))));
+    cases[y][x].append(u);
   }
 
   function plateau(miennes, adverses, decision) {
@@ -80,77 +133,89 @@
       });
       return creer("tr", {}, ...cases[y]);
     }));
+    const c = decision ? lireCoup(decision.choix) : {};
     miennes.forEach((u) => poser(cases, u, false));
     // Le plateau adverse est noté de son côté : on le tourne.
-    adverses.forEach(([nom, x, y, tiers, gear]) => poser(cases, [nom, 4 - x, 7 - y, tiers, gear], true));
-    if (decision && decision.cases.length) {
-      decision.cases.forEach((p, i) => {
-        if (p < 0.005) return;
-        const td = cases[4 + Math.floor(i / 5)][i % 5];
-        td.style.boxShadow = `inset 0 0 0 100px rgba(255, 208, 74, ${0.12 + 0.6 * p})`;
-        td.append(creer("em", {}, pourcent(p)));
-      });
-      const [, nom, lettre, rang] = decision.choix.match(/^(?:Poser|Déplacer) (.+) en ([a-e])([1-4])$/);
-      poser(cases, [nom, "abcde".indexOf(lettre), 3 + Number(rang), [], null], false, true);
+    const enFace = adverses.map(([nom, x, y, tiers, gear]) => [nom, 4 - x, 7 - y, tiers, gear]);
+    enFace.forEach((u) => poser(cases, u, true));
+    const toutes = [...miennes.map((u) => [u, false]), ...enFace.map((u) => [u, true])]
+      .map(([[nom, x, y, tiers, gear], adverse]) => ({ nom, x, y, tiers, gear, camp: adverse ? 1 : 0, cle: nom + adverse }));
+    const choisie = toutes.find((u) => u.cle === montree);
+    montrerPortees((x, y) => cases[y][x], el("legende-portees"), choisie ? portees(choisie, PAGE.carte, PAGE.portees[choisie.nom], toutes) : [], choisie ? choisie.nom : "");
+    el("astuce-portees").hidden = Boolean(choisie);
+    if (c.sur) {                                   // l'unité qui reçoit l'amélioration ou le Gear
+      const u = miennes.find(([nom]) => nom === c.sur);
+      if (u) cases[u[2]][u[1]].classList.add("visee");
     }
+    if (c.x === undefined) return;
+    const ancien = miennes.find(([nom]) => nom === c.nom);
+    if (ancien) cases[ancien[2]][ancien[1]].classList.add("part");
+    poser(cases, [c.nom, c.x, c.y, [], null], false, true);
   }
 
-  // ---------------------------------------------------------------- Ce qu'elle pense
-  function barre(nom, valeur, choisi) {
+  // ---------------------------------------------------------------- Le coup affiché
+  function coeurs(boite, n) {
+    boite.replaceChildren(...[0, 1, 2].map((i) => creer("i", { className: i < n ? "" : "perdu-coeur" }, "♥")));
+    boite.setAttribute("aria-label", `${n} cœurs`);
+  }
+  function hesitation(texte, valeur, choisi) {
     const trait = creer("i");
     trait.style.width = `${Math.max(1, valeur * 100)}%`;
-    return creer("li", { className: choisi ? "choisi" : "" }, creer("span", {}, nom), creer("b", {}, pourcent(valeur)), creer("div", {}, trait));
+    return creer("li", { className: choisi ? "choisi" : "" }, icones(texte), creer("span", {}, texte), creer("b", {}, pourcent(valeur)), creer("div", {}, trait));
+  }
+  function chances(valeur) {
+    const trait = creer("i");
+    trait.style.width = `${valeur * 100}%`;
+    return creer("div", { className: "chances" }, creer("span", {}, "Elle pense gagner le match à ", creer("b", {}, pourcent(valeur))), creer("div", {}, trait));
   }
 
   function montrer() {
     const e = etapes[ici], n = e.manche, avant = match.manches[n - 2];
-    const p = el("pensee");
-    el("etape").value = ici;
-    el("position").textContent = `${ici + 1} / ${etapes.length}`;
+    const finies = match.manches.slice(0, n - 1);
+    coeurs(el("coeurs-ia"), 3 - finies.filter((m) => m.gagnant !== 1).length);
+    coeurs(el("coeurs-adverse"), 3 - finies.filter((m) => m.gagnant !== -1).length);
+    el("position").textContent = `Coup ${ici + 1} sur ${etapes.length}`;
     el("avant").disabled = ici === 0;
     el("apres").disabled = ici === etapes.length - 1;
-    const manches = creer("div", { className: "barre manches" }, ...match.manches.map((m, i) => {
-      const b = creer("button", { type: "button", onclick: () => aller(etapes.findIndex((s) => s.manche === i + 1)) },
-        `Manche ${i + 1}`, creer("small", { className: m.gagnant === 1 ? "bonus" : "adverse" }, m.gagnant === 1 ? "gagnée" : m.gagnant ? "perdue" : "égalité"));
-      b.setAttribute("aria-pressed", String(i + 1 === n));
-      return b;
-    }));
-    const titre = creer("h3", {}, match.resultat === 1 ? "Match gagné" : match.resultat ? "Match perdu" : "Égalité", ` contre : ${adversaire(match.adversaire)}`);
+    document.querySelectorAll("#film-match button").forEach((b) => {
+      const actif = Number(b.dataset.etape) === ici;
+      b.setAttribute("aria-current", String(actif));
+    });
+    const boite = el("coup");
 
     if (e.combat) {
       const m = e.combat;
       plateau(m.equipe, m.equipe_adverse, null);
       el("info-adverse").textContent = `${m.energie_adverse} énergie gardée`;
       el("info-ia").textContent = `${m.energie} énergie gardée`;
-      const lien = "#" + [PAGE.ia.carte, ...m.equipe.map((u) => [u, false]), ...m.equipe_adverse.map((u) => [u, true])].map((u) => {
-        if (typeof u === "string") return u;
-        const [[nom, x, y, tiers, gear], adverse] = u;
-        return [nom, adverse ? 4 - x : x, adverse ? 7 - y : y, tiers.join(""), gear || ""].join(".");
-      }).map(encodeURIComponent).join("~");
-      p.replaceChildren(titre, manches,
-        creer("p", { className: "issue " + (m.gagnant === 1 ? "bonus" : "adverse") }, m.gagnant === 1 ? "Elle gagne le combat" : m.gagnant ? "Elle perd le combat" : "Combat nul"),
-        creer("p", {}, creer("a", { className: "gros-bouton", href: PAGE.simulateur + lien }, "Voir le combat")));
+      const lien = "#" + [PAGE.ia.carte,
+        ...m.equipe.map(([nom, x, y, tiers, gear]) => [nom, x, y, tiers.join(""), gear || ""].join(".")),
+        ...m.equipe_adverse.map(([nom, x, y, tiers, gear]) => [nom, 4 - x, 7 - y, tiers.join(""), gear || ""].join("."))].map(encodeURIComponent).join("~");
+      boite.replaceChildren(
+        creer("h2", { className: m.gagnant === 1 ? "bonus" : "adverse" }, m.gagnant === 1 ? "Elle gagne ce combat" : m.gagnant ? "Elle perd ce combat" : "Combat nul"),
+        creer("p", {}, "Les deux équipes se découvrent en même temps."),
+        creer("p", {}, creer("a", { className: "gros-bouton", href: PAGE.simulateur + lien }, "Voir ce combat animé")));
       if (m.simulateur !== m.gagnant) {
-        p.append(creer("p", { className: "note" }, "Combat fragile : le simulateur montrera un autre gagnant, car ici l'adversaire agissait en premier au même instant."));
+        boite.append(creer("p", { className: "note" }, "Combat fragile : le simulateur montrera un autre gagnant, car ici l'adversaire agissait en premier au même instant."));
       }
       return;
     }
 
     const d = e.d;
     plateau(d.equipe, avant ? avant.equipe_adverse : [], d);
-    el("info-adverse").textContent = avant ? "tel qu'elle l'a vu au dernier combat" : "elle ne le connaît pas encore";
+    el("info-adverse").textContent = avant ? "son équipe au dernier combat" : "équipe encore cachée";
     el("info-ia").textContent = `${d.energie} énergie, ${d.relances} relance${d.relances > 1 ? "s" : ""}`;
-    const cartes = creer("div", { className: "main-ia" }, ...d.main.map((nom) => nom
-      ? creer("span", {}, image(PAGE.images[nom], "", nom), creer("small", {}, nom))
-      : creer("span", { className: "vide" }, creer("small", {}, "vide"))));
-    p.replaceChildren(titre, manches,
-      creer("p", { className: "issue" }, d.choix),
-      creer("h4", {}, "Ses hésitations"),
-      creer("ul", { className: "barres" }, ...d.hesitations.map(([nom, v]) => barre(nom, v, nom === d.choix))),
-      creer("h4", {}, "Ses chances de gagner le match, selon elle"),
-      creer("ul", { className: "barres chances" }, barre("", d.chances, false)),
-      creer("h4", {}, "Ses cartes"), cartes,
-      creer("p", { className: "aide" }, d.gears.length ? "Gears pas encore posés : " + d.gears.map((g) => PAGE.gears[g].nom).join(", ") : "Ses deux Gears sont posés."));
+    boite.replaceChildren(
+      creer("h2", {}, icone(d.choix), d.choix === "Prêt" ? "Elle lance le combat" : d.choix),
+      creer("h3", {}, "Les achats qu'elle a comparés"),
+      creer("p", { className: "aide" }, "En simulant les combats contre des équipes adverses possibles. Le chiffre : ses chances de gagner le match."),
+      creer("ul", { className: "barres" }, ...d.hesitations.map(([nom, v]) => hesitation(nom, v, nom === d.hesitations[0][0]))),
+      chances(d.chances),
+      creer("h3", {}, "Ses cartes"),
+      creer("div", { className: "main-ia" }, ...d.main.map((nom) => nom
+        ? creer("span", {}, image(PAGE.images[nom], "", nom), creer("small", {}, nom))
+        : creer("span", { className: "vide" }, creer("small", {}, "vide"))),
+        ...d.gears.map((g) => creer("span", { className: "gear-main" }, image(PAGE.gears[g].image, "", PAGE.gears[g].nom), creer("small", {}, PAGE.gears[g].nom)))));
   }
 
   function aller(n) {
@@ -158,22 +223,33 @@
     ici = Math.max(0, Math.min(etapes.length - 1, n));
     montrer();
   }
-  el("avant").onclick = () => aller(ici - 1);
-  el("apres").onclick = () => aller(ici + 1);
-  el("etape").oninput = () => aller(Number(el("etape").value));
+  function arreter() {
+    clearInterval(lecture);
+    lecture = null;
+    el("defiler").textContent = "Lire le match";
+  }
+  el("defiler").onclick = () => {
+    if (lecture) { arreter(); return; }
+    if (ici === etapes.length - 1) aller(0);
+    el("defiler").textContent = "Pause";
+    lecture = setInterval(() => { aller(ici + 1); if (ici === etapes.length - 1) arreter(); }, 1300);
+  };
+  el("avant").onclick = () => { arreter(); aller(ici - 1); };
+  el("apres").onclick = () => { arreter(); aller(ici + 1); };
   document.addEventListener("keydown", (ev) => {
-    if (ev.target.matches("input, select") || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-    if (ev.key === "ArrowLeft") aller(ici - 1);
-    if (ev.key === "ArrowRight") aller(ici + 1);
+    if (el("matchs").hidden || ev.target.matches("input, select") || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    if (ev.key === "ArrowLeft") { arreter(); aller(ici - 1); }
+    if (ev.key === "ArrowRight") { arreter(); aller(ici + 1); }
   });
 
   // ---------------------------------------------------------------- Courbe des progrès
-  const dessinerCourbe = () => courbe(el("courbe"),
-    PAGE.ia.courbe.map((p) => ({ ...p, titre: "Vers" })),
-    [["hasard", "Contre le hasard", "#3987e5"], ["simple", "Contre le plan simple", "#d95926"], ["elle", "Contre ses anciennes versions", "#199e70"]]);
-  dessinerCourbe();
-  window.addEventListener("resize", dessinerCourbe);
+  function dessinerCourbe() {
+    courbe(el("courbe"), PAGE.ia.progres.map((p) => ({ x: p.matchs, titre: `Version ${p.version},`, niveau: p.niveau })), [["niveau", "Niveau", "#3987e5"]], "points");
+  }
+  window.addEventListener("resize", () => { if (!el("progres").hidden) dessinerCourbe(); });
+  window.addEventListener("hashchange", changerDePartie);
 
+  changerDePartie();
   lister();
   if (PAGE.ia.matchs.length) ouvrir(PAGE.ia.matchs[0].id);
 })();

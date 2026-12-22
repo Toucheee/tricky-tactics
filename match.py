@@ -72,6 +72,13 @@ class Match:
             self.remplir(j)
         self.vus = [self.equipe(0), self.equipe(1)]   # ce que l'adversaire a vu en dernier
 
+    def copie(self):
+        """Un match identique, pour imaginer la suite sans toucher au vrai."""
+        m = Match(self.stats, self.couts, self.carte, [j.deck for j in self.joueurs], self.hasard)
+        m.joueurs = [j.copie() for j in self.joueurs]
+        m.manche, m.resultats, m.vus = self.manche, list(self.resultats), list(self.vus)
+        return m
+
     # --- Ce qu'on a le droit de faire ---------------------------------------------------
 
     def terrain(self, camp, x, y):

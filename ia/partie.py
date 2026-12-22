@@ -1,11 +1,12 @@
 """Un match contre l'IA, dans le navigateur. La page envoie et reçoit du texte JSON.
 
-Toi = camp 0 (en bas), l'IA = camp 1. Les règles sont dans match.py, la vue de l'IA dans vue.py.
+Toi = camp 0 (en bas), l'IA = camp 1. Les règles sont dans match.py, l'IA dans moteur/src/recherche.rs.
 """
 
 import json
 import random
 
+import reflexion
 import vue
 from match import Match
 
@@ -47,14 +48,17 @@ def agir(texte):
     return etat()
 
 
-def vue_ia():
-    return json.dumps([vue.voir(m, 1), [i for i, ok in enumerate(vue.permises(m, 1)) if ok]])
+def situation():
+    """Ce que l'IA sait, en nombres, pour sa recherche en Rust."""
+    return json.dumps(reflexion.situation(m, 1))
 
 
-def jouer_ia(numero):
-    """Fait la décision de l'IA. Rend [prête ?, phrase]."""
-    texte = vue.phrase(m, 1, numero)
-    return json.dumps([vue.jouer(m, 1, numero), texte])
+def jouer_ia(texte):
+    """Joue la manche de l'IA avec la réponse de Rust. Rend ses plans, pour les montrer après le combat."""
+    etapes = reflexion.lire_etapes(json.loads(texte))
+    reflexion.appliquer(m, 1, etapes)
+    return json.dumps([{"chances": e["chances"], "phrases": [c["choix"] for c in reflexion.phrases(e, m.couts)],
+                        "compares": [[reflexion.achats(e["avant"], j), c] for j, c in e["compares"]]} for e in etapes])
 
 
 def combattre():

@@ -1,0 +1,461 @@
+//! L'IA réfléchit : elle essaie des façons de jouer dans le simulateur, comme un moteur d'échecs.
+//!
+//! 1. Elle imagine des équipes que l'adversaire pourrait poser, avec ce qu'elle a le droit de savoir.
+//! 2. Pour ses 3 cartes, elle passe en revue tous les achats possibles.
+//! 3. Elle améliore les meilleurs plans (cases, Gears, achats) en simulant les combats.
+//! 4. Elle compare avec ce qu'elle peut espérer en relançant ses cartes.
+
+use crate::jeu::*;
+use crate::reseau::{prefere, tirer, Cerveau};
+
+#[derive(Clone, Copy)]
+pub struct Reglages {
+    /// Équipes adverses imaginées.
+    pub adversaires: usize,
+    /// Plans essayés pour chaque main de cartes.
+    pub essais: usize,
+    /// Mains imaginées pour savoir si une relance vaut le coup.
+    pub mains: usize,
+}
+
+/// Une décision de la manche, dans l'ordre : le plan pour une main, puis relancer ou se dire prêt.
+pub struct Etape {
+    pub avant: Partie,
+    pub apres: Joueur,
+    pub relance: bool,
+    pub valeur: f32,
+    /// Les autres achats comparés, du meilleur au moins bon, avec leurs chances.
+    pub compares: Vec<(Joueur, f32)>,
+}
+
+#[derive(Clone)]
+struct Plan {
+    joueur: Joueur,
+    notes: Vec<f32>,
+}
+impl Plan {
+    fn moyenne(&self) -> f32 {
+        self.notes.iter().sum::<f32>() / self.notes.len() as f32
+    }
+}
+
+pub struct Recherche<'a> {
+    pub r: &'a Regles,
+    pub cerveau: &'a Cerveau,
+    pub reglages: Reglages,
+    pub combats: usize,
+    /// Le meilleur plan trouvé pour chaque achat différent, dans la dernière recherche.
+    vus: Vec<Plan>,
+}
+
+/// Joue une manche avec le réseau seul. sur : toujours son choix préféré.
+pub fn instinct(p: &mut Partie, r: &Regles, camp: usize, c: &Cerveau, h: &mut Hasard, sur: bool, relancer: bool) {
+    for _ in 0..40 {
+        let mut ok = p.permises(r, camp);
+        ok[RELANCER] &= relancer;
+        let parts = c.probabilites(&p.voir(r, camp), &ok);
+        let a = if sur { prefere(&parts) } else { tirer(&parts, h).unwrap_or(PRET) };
+        if p.jouer(r, camp, a, h) {
+            return;
+        }
+    }
+}
+
+/// Le match tel que ce camp le connaît : l'adversaire est reconstruit avec ce qu'on a vu de lui.
+pub fn sans_secret(p: &Partie, r: &Regles, camp: usize) -> Partie {
+    let mut m = p.clone();
+    let autre = 1 - camp;
+    m.joueurs[autre] = Joueur {
+        coeurs: p.joueurs[autre].coeurs,
+        energie: p.energie_adverse(r, camp),
+        relances: 3,                    // on ne sait pas combien il lui en reste
+        main: [VIDE; 3],
+        equipe: p.vus[autre],
+    };
+    m.deplacements[autre] = 0;
+    m.quittees[autre] = [0; 6];
+    m
+}
+
+fn au_sort(cases: u32, h: &mut Hasard) -> Option<u8> {
+    let n = cases.count_ones() as usize;
+    if n == 0 {
+        return None;
+    }
+    let mut reste = h.entier(n);
+    (0..20u8).find(|&c| {
+        let libre = cases >> c & 1 == 1;
+        if libre && reste == 0 {
+            return true;
+        }
+        reste -= libre as usize;
+        false
+    })
+}
+
+/// Change de case une unité arrivée dans la manche, ou en échange deux.
+pub fn bouger(p: &mut Partie, camp: usize, h: &mut Hasard) {
+    let libres = p.libres(camp);
+    let e = &mut p.joueurs[camp].equipe;
+    let mobiles: Vec<usize> = (0..e.nombre).filter(|&i| e.pieces[i].neuve).collect();
+    if mobiles.is_empty() {
+        return;
+    }
+    let i = mobiles[h.entier(mobiles.len())];
+    let k = mobiles[h.entier(mobiles.len())];
+    if k != i && h.entier(3) == 0 {
+        let c = e.pieces[i].case;
+        e.pieces[i].case = e.pieces[k].case;
+        e.pieces[k].case = c;
+    } else if let Some(c) = au_sort(libres, h) {
+        e.pieces[i].case = c;
+    }
+}
+
+/// Pose, retire ou change de place un Gear de la manche.
+pub fn changer_gear(j: &mut Joueur, h: &mut Hasard) {
+    let e = &mut j.equipe;
+    if h.entier(3) > 0 {
+        let poses: Vec<usize> = (0..e.nombre).filter(|&i| e.pieces[i].gear > 0 && e.pieces[i].gear_neuf).collect();
+        if !poses.is_empty() {
+            e.pieces[poses[h.entier(poses.len())]].gear = 0;
+        }
+    }
+    let (gears, e) = (j.gears(), &mut j.equipe);
+    let nus: Vec<usize> = (0..e.nombre).filter(|&i| e.pieces[i].gear == 0).collect();
+    if gears == 0 || nus.is_empty() || h.entier(6) == 0 {
+        return;
+    }
+    let g = if gears == 3 { h.entier(2) as u8 + 1 } else { gears };
+    let i = nus[h.entier(nus.len())];
+    e.pieces[i].gear = g;
+    e.pieces[i].gear_neuf = true;
+}
+
+/// Un achat : (place de la carte, amélioration). Amélioration 0 = poser l'unité.
+pub type Achats = Vec<(usize, u8)>;
+
+/// Tous les achats possibles avec les cartes en main, sans doublon.
+pub fn tous_les_achats(j: &Joueur, r: &Regles) -> Vec<Achats> {
+    fn suite(j: &Joueur, r: &Regles, place: usize, ici: &mut Achats, liste: &mut Vec<Achats>, vus: &mut Vec<Vec<(u8, u8)>>, main: &[u8; 3]) {
+        if place == 3 {
+            let mut cle: Vec<(u8, u8)> = ici.iter().map(|&(p, t)| (main[p], t)).collect();
+            cle.sort();
+            if !vus.contains(&cle) {
+                vus.push(cle);
+                liste.push(ici.clone());
+            }
+            return;
+        }
+        suite(j, r, place + 1, ici, liste, vus, main);
+        let nom = main[place];
+        if nom >= 6 || r.couts[nom as usize] > j.energie {
+            return;
+        }
+        let mut k = *j;
+        k.energie -= r.couts[nom as usize];
+        if let Some(i) = j.equipe.unite(nom) {
+            for t in j.tiers_possibles(i) {
+                let mut k = k;
+                k.equipe.pieces[i].tiers |= 1 << t;
+                ici.push((place, t));
+                suite(&k, r, place + 1, ici, liste, vus, main);
+                ici.pop();
+            }
+        } else {
+            k.equipe.pieces[k.equipe.nombre] = Piece { nom, neuve: true, ..Piece::default() };
+            k.equipe.nombre += 1;
+            ici.push((place, 0));
+            suite(&k, r, place + 1, ici, liste, vus, main);
+            ici.pop();
+        }
+    }
+    let (mut liste, mut vus) = (Vec::new(), Vec::new());
+    suite(j, r, 0, &mut Vec::new(), &mut liste, &mut vus, &j.main);
+    liste
+}
+
+impl<'a> Recherche<'a> {
+    pub fn new(r: &'a Regles, cerveau: &'a Cerveau, reglages: Reglages) -> Self {
+        Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new() }
+    }
+
+    /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que l'IA.
+    fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<(Joueur, u8)> {
+        let (autre, styles) = (1 - camp, self.cerveau.adversaires());
+        (0..self.reglages.adversaires).map(|n| {
+            let mut m = base.clone();
+            m.remplir(autre, h);
+            if n % 4 == 3 {
+                let achats = tous_les_achats(&m.joueurs[autre], self.r);
+                let choix = &achats[h.entier(achats.len())];
+                self.acheter(&mut m, autre, choix, None, h);
+                bouger(&mut m, autre, h);
+            }
+            instinct(&mut m, self.r, autre, styles[n % styles.len()], h, false, true);
+            (m.joueurs[autre], (n / 2 % 2) as u8)
+        }).collect()
+    }
+
+    /// Fait des achats. Les cases : celles d'un plan déjà essayé, sinon celles que l'instinct propose.
+    pub fn acheter(&self, m: &mut Partie, camp: usize, achats: &Achats, modele: Option<&Joueur>, h: &mut Hasard) {
+        for &(place, tier) in achats {
+            if tier > 0 {
+                m.ameliorer(self.r, camp, place, tier);
+                continue;
+            }
+            let nom = m.joueurs[camp].main[place];
+            let libres = m.libres(camp);
+            let deja = modele.and_then(|j| j.equipe.unite(nom).map(|i| j.equipe.pieces[i].case)).filter(|&c| libres >> c & 1 == 1);
+            let case = deja.or_else(|| {
+                if h.entier(4) == 0 {
+                    return au_sort(libres, h);
+                }
+                let parts = self.cerveau.probabilites(&m.voir(self.r, camp), &m.permises(self.r, camp));
+                let debut = ACHETER + nom as usize * 20;
+                tirer(&parts[debut..debut + 20], h).map(|c| c as u8)
+            }).or_else(|| au_sort(libres, h));
+            if let Some(case) = case {
+                m.acheter(self.r, camp, place, case);
+            }
+        }
+    }
+
+    /// Simule le combat contre des équipes imaginées, et estime la suite du match.
+    fn noter(&mut self, base: &Partie, camp: usize, plan: &mut Plan, adversaires: &[(Joueur, u8)], jusqua: usize) {
+        for (adversaire, premier) in &adversaires[plan.notes.len()..jusqua] {
+            let mut m = base.clone();
+            m.joueurs[camp] = plan.joueur;
+            m.joueurs[1 - camp] = *adversaire;
+            let (gagnant, reste) = m.combat(self.r, *premier);
+            m.finir_manche(gagnant);
+            let suite = if m.finie() { m.note(camp) } else { self.cerveau.apres_combat(&m.voir(self.r, camp)) };
+            let marge = if gagnant == camp as i8 { reste } else { -reste };
+            plan.notes.push(suite + 0.03 * marge);
+            self.combats += 1;
+        }
+    }
+
+    /// La meilleure façon trouvée de jouer les cartes en main.
+    fn chercher(&mut self, base: &Partie, camp: usize, adversaires: &[(Joueur, u8)], essais: usize, h: &mut Hasard) -> Plan {
+        let total = adversaires.len();
+        let court = (total / 4).max(2).min(total);
+        let achats = tous_les_achats(&base.joueurs[camp], self.r);
+        let plan = |joueur| Plan { joueur, notes: Vec::with_capacity(total) };
+        let mut plans = vec![plan(base.joueurs[camp])];
+        // Chaque achat possible, avec les cases que l'instinct propose, et l'instinct tout seul.
+        for a in &achats {
+            let mut m = base.clone();
+            self.acheter(&mut m, camp, a, None, h);
+            instinct(&mut m, self.r, camp, self.cerveau, h, false, false);
+            plans.push(plan(m.joueurs[camp]));
+        }
+        while plans.len() < essais / 4 {
+            let mut m = base.clone();
+            instinct(&mut m, self.r, camp, self.cerveau, h, false, false);
+            plans.push(plan(m.joueurs[camp]));
+        }
+        let fait = plans.len();
+        for p in &mut plans {
+            self.noter(base, camp, p, adversaires, court);
+        }
+        let trier = |l: &mut Vec<Plan>| l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+        trier(&mut plans);
+        self.vus.clear();
+        for p in &plans {
+            if !self.vus.iter().any(|v| memes_achats(&v.joueur, &p.joueur)) {
+                self.vus.push(p.clone());
+            }
+        }
+        self.vus.truncate(5);
+        plans.truncate(4);
+        for p in &mut plans {
+            self.noter(base, camp, p, adversaires, total);
+        }
+        trier(&mut plans);
+        plans.truncate(2);
+        // On améliore les deux meilleurs, à petits pas.
+        for n in fait..essais.max(fait) {
+            let k = (n % 4 == 0 && plans.len() > 1) as usize;
+            let mut m = base.clone();
+            m.joueurs[camp] = plans[k].joueur;
+            for _ in 0..1 + h.entier(2) {
+                match h.entier(10) {
+                    0 | 1 => {
+                        // D'autres achats, en gardant les cases déjà trouvées.
+                        let garde = m.joueurs[camp];
+                        m = base.clone();
+                        self.acheter(&mut m, camp, &achats[h.entier(achats.len())], Some(&garde), h);
+                        for p in m.joueurs[camp].equipe.liste_mut() {
+                            if let Some(i) = garde.equipe.unite(p.nom) {
+                                let g = &garde.equipe.pieces[i];
+                                if p.neuve {
+                                    p.case = g.case;
+                                }
+                                if p.gear == 0 || p.gear_neuf {
+                                    (p.gear, p.gear_neuf) = (g.gear, g.gear_neuf);
+                                }
+                            }
+                        }
+                        if !coherent(&m.joueurs[camp]) {
+                            m.joueurs[camp] = garde;
+                        }
+                    }
+                    2 | 3 => changer_gear(&mut m.joueurs[camp], h),
+                    _ => bouger(&mut m, camp, h),
+                }
+            }
+            if m.joueurs[camp] == plans[k].joueur {
+                continue;
+            }
+            let mut essai = plan(m.joueurs[camp]);
+            self.noter(base, camp, &mut essai, adversaires, court);
+            let avant: f32 = plans[k].notes[..court].iter().sum();
+            if essai.notes.iter().sum::<f32>() < avant - 0.12 * court as f32 {
+                continue;
+            }
+            self.noter(base, camp, &mut essai, adversaires, total);
+            if essai.moyenne() > plans[k].moyenne() {
+                plans[k] = essai;
+                trier(&mut plans);
+            }
+        }
+        plans.swap_remove(0)
+    }
+
+    /// Toute la manche. Joue vraiment dans p, et rend les étapes.
+    pub fn tour(&mut self, p: &mut Partie, camp: usize, h: &mut Hasard) -> Vec<Etape> {
+        let mut etapes = Vec::new();
+        let base = sans_secret(p, self.r, camp);
+        let adversaires = self.imaginer(&base, camp, h);
+        loop {
+            let mut base = sans_secret(p, self.r, camp);
+            base.deplacements = [0; 2];
+            base.quittees = [[0; 6]; 2];
+            let meilleur = self.chercher(&base, camp, &adversaires, self.reglages.essais, h);
+            // Pour montrer ce qu'elle a comparé : les mêmes équipes adverses pour chaque plan.
+            let mut compares = vec![(meilleur.joueur, meilleur.moyenne())];
+            for mut v in std::mem::take(&mut self.vus) {
+                if !memes_achats(&v.joueur, &meilleur.joueur) {
+                    self.noter(&base, camp, &mut v, &adversaires, adversaires.len());
+                    compares.push((v.joueur, v.moyenne()));
+                }
+            }
+            compares[1..].sort_by(|a, b| b.1.total_cmp(&a.1));
+            compares.truncate(4);
+            let valeur = meilleur.moyenne();
+            let (mut choix, mut relance, mut gain) = (meilleur.joueur, false, valeur);
+            if p.joueurs[camp].relances > 0 && self.reglages.mains > 0 {
+                // Relancer tout de suite, ou après avoir fait ses achats.
+                let mut avant = vec![base.joueurs[camp]];
+                if meilleur.joueur.energie != base.joueurs[camp].energie {
+                    avant.push(meilleur.joueur);
+                }
+                let quelques = &adversaires[..(adversaires.len() / 2).max(2).min(adversaires.len())];
+                let ici = meilleur.notes[..quelques.len()].iter().sum::<f32>() / quelques.len() as f32;
+                for j in avant {
+                    if j.energie < 2 {
+                        continue;
+                    }
+                    let mut espoir = 0.0;
+                    for _ in 0..self.reglages.mains {
+                        let mut m = base.clone();
+                        m.joueurs[camp] = j;
+                        m.relancer(camp, h);
+                        espoir += self.chercher(&m, camp, quelques, self.reglages.essais / 5, h).moyenne();
+                    }
+                    espoir = espoir / self.reglages.mains as f32 - ici + valeur;
+                    if espoir > gain + 0.005 {
+                        (choix, relance, gain) = (j, true, espoir);
+                    }
+                }
+            }
+            etapes.push(Etape { avant: base, apres: choix, relance, valeur: gain, compares });
+            p.joueurs[camp] = choix;
+            if !relance {
+                return etapes;
+            }
+            p.relancer(camp, h);
+        }
+    }
+}
+
+/// Mêmes unités et mêmes améliorations, peu importe les cases et les Gears.
+pub fn memes_achats(a: &Joueur, b: &Joueur) -> bool {
+    a.equipe.nombre == b.equipe.nombre
+        && a.equipe.liste().iter().all(|p| b.equipe.unite(p.nom).is_some_and(|i| b.equipe.pieces[i].tiers == p.tiers))
+}
+
+/// Vrai si aucune case ni aucun Gear n'est utilisé deux fois.
+fn coherent(j: &Joueur) -> bool {
+    let (mut cases, mut gears) = (0u32, 0u8);
+    for p in j.equipe.liste() {
+        let g = if p.gear > 0 { 1 << p.gear } else { 0 };
+        if cases >> p.case & 1 == 1 || gears & g != 0 {
+            return false;
+        }
+        cases |= 1 << p.case;
+        gears |= g;
+    }
+    true
+}
+
+impl Etape {
+    /// Les petites décisions qui mènent au plan, pour que le réseau apprenne à faire pareil :
+    /// déplacer, acheter, améliorer, mettre les Gears, puis relancer ou se dire prêt.
+    pub fn decisions(&self, r: &Regles, camp: usize) -> Vec<(Partie, usize)> {
+        let mut m = self.avant.clone();
+        let mut h = Hasard(0);
+        let mut liste = Vec::new();
+        let mut faire = |m: &mut Partie, a: usize| {
+            if m.permises(r, camp)[a] {
+                liste.push((m.clone(), a));
+                m.jouer(r, camp, a, &mut h);
+                true
+            } else {
+                false
+            }
+        };
+        let but = self.apres.equipe;
+        // Un Gear posé plus tôt dans la manche a pu être repris (le réseau n'a pas de décision pour ça).
+        for p in m.joueurs[camp].equipe.liste_mut() {
+            if p.gear_neuf && but.unite(p.nom).is_none_or(|i| but.pieces[i].gear != p.gear) {
+                p.gear = 0;
+            }
+        }
+        for _ in 0..3 {
+            for i in 0..m.joueurs[camp].equipe.nombre {
+                let p = m.joueurs[camp].equipe.pieces[i];
+                if let Some(k) = but.unite(p.nom) {
+                    if p.neuve && but.pieces[k].case != p.case {
+                        let debut = if p.offerte { DEPLACER } else { ACHETER };
+                        faire(&mut m, debut + p.nom as usize * 20 + but.pieces[k].case as usize);
+                    }
+                }
+            }
+        }
+        for p in but.liste() {
+            if m.joueurs[camp].equipe.unite(p.nom).is_none() {
+                faire(&mut m, ACHETER + p.nom as usize * 20 + p.case as usize);
+            }
+        }
+        for p in but.liste() {
+            if let Some(i) = m.joueurs[camp].equipe.unite(p.nom) {
+                for t in 1..4 {
+                    if (p.tiers & !m.joueurs[camp].equipe.pieces[i].tiers) >> t & 1 == 1 {
+                        faire(&mut m, AMELIORER + p.nom as usize * 3 + t - 1);
+                    }
+                }
+            }
+        }
+        for p in but.liste() {
+            if let Some(i) = m.joueurs[camp].equipe.unite(p.nom) {
+                if p.gear > 0 && m.joueurs[camp].equipe.pieces[i].gear == 0 {
+                    faire(&mut m, GEAR + (p.gear as usize - 1) * 6 + p.nom as usize);
+                }
+            }
+        }
+        faire(&mut m, if self.relance { RELANCER } else { PRET });
+        liste
+    }
+}

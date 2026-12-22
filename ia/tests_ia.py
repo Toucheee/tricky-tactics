@@ -1,4 +1,4 @@
-"""Vérifications de l'IA, à lancer avec le Python du dossier tricky-ia : python tests_ia.py"""
+"""Vérifications de l'IA, à lancer avec le Python du dossier tricky-ia-gpu : python tests_ia.py"""
 
 import random
 import unittest
@@ -7,7 +7,6 @@ import numpy as np
 
 import monde    # en premier : il indique où se trouve le reste du projet
 import bots
-from duel import Duel
 from match import tourner
 
 
@@ -15,18 +14,20 @@ class TestMonde(unittest.TestCase):
     def test_tout_ce_qui_est_permis_marche(self):
         """Des matchs au hasard : une décision permise ne doit jamais être refusée."""
         g, vues = np.random.default_rng(1), set()
-        d = Duel(1)
-        for _ in range(150):
-            vue, _ = d.reset()
-            fini = False
-            while not fini:
-                self.assertTrue(np.isfinite(vue).all() and d.observation_space.contains(vue))
-                a = int(g.choice(np.flatnonzero(d.action_masks())))
-                vues.add(a)
-                vue, gain, fini, _, _ = d.step(a)
-                for j in d.match.joueurs:
-                    self.assertGreaterEqual(j.energie, 0)
-                    self.assertEqual(len({(u["x"], u["y"]) for u in j.unites}), len(j.unites))
+        for graine in range(75):
+            m = monde.nouveau_match(random.Random(graine).randrange)
+            while not m.fini():
+                for camp in (0, 1):
+                    prete = False
+                    while not prete:
+                        self.assertTrue(np.isfinite(monde.observer(m, camp)).all())
+                        a = int(g.choice(np.flatnonzero(monde.masque(m, camp))))
+                        vues.add(a)
+                        prete = monde.jouer(m, camp, a)
+                        j = m.joueurs[camp]
+                        self.assertGreaterEqual(j.energie, 0)
+                        self.assertEqual(len({(u["x"], u["y"]) for u in j.unites}), len(j.unites))
+                m.combattre()
         # 15 cases libres sur 20, et les 2 unités de départ ne s'achètent pas : 128 décisions jouables.
         self.assertGreater(len(vues), 110)
 
@@ -97,26 +98,31 @@ class TestMonde(unittest.TestCase):
         np.testing.assert_array_equal(monde.masque(m, 0), monde.masque(m, 1))
 
 
+class TestRust(unittest.TestCase):
+    def test_memes_matchs(self):
+        """Les règles du match et la vue de l'IA sont les mêmes en Rust et en Python."""
+        import comparer_match
+        for graine in range(900_000, 900_020):
+            self.assertIsInstance(comparer_match.un_match(graine), int)
+
+
 class TestCerveau(unittest.TestCase):
     def test_meme_reponse_que_pytorch(self):
         import tempfile
-        import torch
         from pathlib import Path
-        from sb3_contrib import MaskablePPO
-        import entrainer
+        import torch
+        import apprendre
         from reseau import Cerveau
-        d = Duel(5)
-        modele = MaskablePPO("MlpPolicy", d, n_steps=8, batch_size=8, device="cpu",
-                             policy_kwargs={"net_arch": {"pi": [256, 256], "vf": [256, 256]}})
+        r = apprendre.Reseau(256)
         with tempfile.TemporaryDirectory() as dossier:
-            entrainer.enregistrer_cerveau(modele, Path(dossier) / "v.npz")
+            np.savez(Path(dossier) / "v.npz", **dict(zip(apprendre.CLES, r.tableaux())))
             c = Cerveau.ouvrir(Path(dossier) / "v.npz")
-        vue, _ = d.reset()
-        m = d.action_masks()
-        t = torch.as_tensor(vue[None])
-        p = modele.policy.get_distribution(t, action_masks=m[None]).distribution.probs[0].detach().numpy()
-        np.testing.assert_allclose(p, c.probabilites(vue, m), atol=1e-5)
-        self.assertAlmostEqual((float(modele.policy.predict_values(t)) + 1) / 2, c.chances(vue), 4)
+        m = monde.nouveau_match(random.Random(5).randrange)
+        vue, ok = monde.observer(m, 0), monde.masque(m, 0)
+        with torch.no_grad():
+            s = r.choix(torch.tensor(vue)).masked_fill(~torch.tensor(ok), -1e9)
+            np.testing.assert_allclose(torch.softmax(s, 0).numpy(), c.probabilites(vue, ok), atol=1e-5)
+            self.assertAlmostEqual((float(r.note(torch.tensor(vue))[0]) + 1) / 2, c.chances(vue), 4)
 
 
 if __name__ == "__main__":

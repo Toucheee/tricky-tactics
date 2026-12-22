@@ -10,6 +10,7 @@ from flask import Flask, Response, abort, redirect, render_template, request, ur
 from markupsafe import Markup, escape
 
 import combat
+import moteur as moteur_rapide
 import stockage
 from champs import (CHAMPS_TRICKSTER, GROUPES_TRICKSTER, SECTIONS, TERRAINS,
                     TRICKSTERS_MINIMUM)
@@ -153,8 +154,11 @@ def simulateur():
     return render_template("simulateur.html", page=page)
 
 
-# Les fichiers Python lus par le navigateur. Les deux derniers servent à jouer contre l'IA.
-POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py", "partie": "ia/partie.py"}
+# Combien l'IA réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
+REFLEXION = {"adversaires": 32, "essais": 160, "mains": 5}
+# Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre l'IA.
+POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",
+                   "reflexion": "ia/reflexion.py", "partie": "ia/partie.py"}
 
 
 @app.get("/<any(" + ", ".join(POUR_NAVIGATEUR) + "):nom>.py")
@@ -266,13 +270,13 @@ def doutes():
 # --- L'IA -----------------------------------------------------------------------------
 
 BASE_IA = Path(__file__).parent / "ia" / "resultats" / "matchs.db"
-PAQUET = 4000          # un point de la courbe = 4000 matchs
 
 
 def images_ia(donnees, noms):
     """Les images dont les pages de l'IA ont besoin."""
     return {"images": {nom: image("unites", nom) for nom in noms},
             "tiers": {nom: [image("effets", nom, f"-t{t}") for t in (1, 2, 3)] for nom in noms},
+            "portees": {nom: donnees["tricksters"][nom]["portee"] for nom in noms},
             "gears": {champ["cle"]: {"nom": champ["nom"], "image": image("gears-plats", champ["nom"])}
                       for champ in SECTIONS["gears"]["champs"]}}
 
@@ -306,6 +310,10 @@ def jouer_contre_ia():
             "couts": {nom: f["cout"] for nom, f in fiches.items()},
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
             "python": {nom: url_for("moteur", nom=nom) for nom in POUR_NAVIGATEUR},
+            "moteur": url_for("static", filename="ia/moteur.wasm"), "reflexion": REFLEXION,
+            "regles": moteur_rapide.regles(donnees["tricksters"], {nom: f["cout"] for nom, f in fiches.items()},
+                                           stockage.lire_json("cartes.json", {})[index["carte"]],
+                                           {"unites": index["deck"], "gears": index["gears"]}),
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
             "simulateur": url_for("simulateur"), **images_ia(donnees, index["deck"])}
     return render_template("jouer.html", ia=index, page=page)
@@ -321,24 +329,21 @@ def direct():
 
 @app.get("/ia/direct.json")
 def direct_json():
+    vide = {"matchs": 0, "versions": 0, "points": [], "en_cours": False, "heure": time.time()}
     if not BASE_IA.is_file():
-        return {"matchs": 0, "versions": 0, "points": [], "derniers": [], "en_cours": False, "heure": time.time()}
+        return vide
     base = sqlite3.connect(f"file:{BASE_IA.as_posix()}?mode=ro", uri=True)
     try:
-        points = []
-        for paquet, *scores in base.execute(
-                "select id / ?, avg(case adversaire when 'hasard' then resultat = 1 end),"
-                " avg(case adversaire when 'simple' then resultat = 1 end),"
-                " avg(case when adversaire not in ('hasard', 'simple') then resultat = 1 end)"
-                " from matchs where genre = 'entrainement' group by 1 having count(*) > 1000", (PAQUET,)):
-            points.append(dict(zip(("hasard", "simple", "elle"), scores), x=(paquet + 1) * PAQUET))
-        derniers = [{"adversaire": a, "resultat": r, "manches": m, "equipe": json.loads(e), "equipe_adverse": json.loads(f)}
-                    for a, r, m, e, f in base.execute("select adversaire, resultat, manches, equipe, equipe_adverse"
-                                                      " from matchs where genre = 'entrainement' order by id desc limit 12")]
-        return {"matchs": base.execute("select count(*) from matchs").fetchone()[0],
-                "versions": base.execute("select count(*) from versions").fetchone()[0],
-                "points": points, "derniers": derniers, "heure": time.time(),
-                "en_cours": time.time() - BASE_IA.stat().st_mtime < 60}
+        # Une leçon = 4096 matchs. On les regroupe pour garder environ 150 points sur la courbe.
+        nombre, derniere = base.execute("select count(*), max(heure) from lecons").fetchone()
+        points = [dict(zip(("x", "elle", "hasard"), p)) for p in base.execute(
+            "select max(matchs), avg(contre_anciennes), avg(contre_hasard) from lecons group by id / ? order by 1",
+            (nombre // 150 + 1,))]
+        matchs, versions = base.execute("select max(matchs), count(*) from versions").fetchone()
+        return {"matchs": max([matchs or 0] + [p["x"] for p in points]), "versions": versions, "points": points,
+                "heure": time.time(), "en_cours": time.time() - (derniere or 0) < 60}
+    except sqlite3.OperationalError:          # base vide, ou d'avant l'entraînement en Rust
+        return vide
     finally:
         base.close()
 

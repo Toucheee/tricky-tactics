@@ -1,0 +1,168 @@
+//! Des milliers de matchs de l'IA contre elle-même, pour l'entraînement (ia/apprendre.py).
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+use crate::jeu::*;
+use crate::recherche::{bouger, changer_gear, instinct, tous_les_achats, Recherche, Reglages};
+use crate::reseau::{tirer, Cerveau};
+
+/// Octets par leçon : 34 nombres, 300 bits de plateau, 198 bits de décisions permises, la
+/// décision, puis l'avantage et le résultat (voir FORMAT dans ia/apprendre.py).
+pub const LECON: usize = 208;
+/// Part de l'écart passée d'une décision à la précédente (GAE).
+const LAMBDA: f32 = 0.95;
+
+pub fn ecrire(sortie: &mut Vec<u8>, vue: &[f32; VUE], permises: &[bool; ACTIONS], action: usize, a: f32, b: f32) {
+    for v in &vue[..34] {
+        sortie.extend(v.to_le_bytes());
+    }
+    let mut bits = [0u8; 63];
+    for (i, v) in vue[34..].iter().enumerate() {
+        bits[i / 8] |= ((*v != 0.0) as u8) << (i % 8);
+    }
+    for (i, v) in permises.iter().enumerate() {
+        bits[38 + i / 8] |= (*v as u8) << (i % 8);
+    }
+    sortie.extend(bits);
+    sortie.push(action as u8);
+    sortie.extend(a.to_le_bytes());
+    sortie.extend(b.to_le_bytes());
+}
+
+struct Pas {
+    vue: [f32; VUE],
+    permises: [bool; ACTIONS],
+    action: usize,
+    valeur: f32,
+}
+
+/// Joue des matchs. adversaires[n] : le cerveau en face au match n (0 = le même, les deux côtés
+/// donnent alors des leçons). Rend les leçons et la note de chaque match.
+pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u64, fils: usize) -> (Vec<u8>, Vec<f32>) {
+    let suivant = AtomicUsize::new(0);
+    let tout = Mutex::new((Vec::new(), vec![0.0f32; adversaires.len()]));
+    std::thread::scope(|s| {
+        for _ in 0..fils {
+            s.spawn(|| {
+                let (mut octets, mut notes) = (Vec::new(), Vec::new());
+                loop {
+                    let n = suivant.fetch_add(1, Ordering::Relaxed);
+                    if n >= adversaires.len() {
+                        break;
+                    }
+                    let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64));
+                    h.0 = h.suivant();
+                    let eleve = n % 2;
+                    let mut p = Partie::nouvelle(r, &mut h);
+                    let mut pas: [Vec<Pas>; 2] = [Vec::new(), Vec::new()];
+                    while !p.finie() {
+                        for camp in 0..2 {
+                            let apprend = camp == eleve || adversaires[n] == 0;
+                            let c = &cerveaux[if apprend { 0 } else { adversaires[n] as usize }];
+                            for essai in 0.. {
+                                let (vue, permises) = (p.voir(r, camp), p.permises(r, camp));
+                                // Jamais plus de 60 décisions : au-delà, elle se dit prête.
+                                let action = if essai == 60 { PRET } else { tirer(&c.probabilites(&vue, &permises), &mut h).unwrap_or(PRET) };
+                                if apprend {
+                                    pas[camp].push(Pas { vue, permises, action, valeur: c.valeur(&vue) });
+                                }
+                                if p.jouer(r, camp, action, &mut h) {
+                                    break;
+                                }
+                            }
+                        }
+                        let (gagnant, _) = p.combat(r, h.entier(2) as u8);
+                        p.finir_manche(gagnant);
+                        p.remplir(0, &mut h);
+                        p.remplir(1, &mut h);
+                    }
+                    for camp in 0..2 {
+                        let (mut avantage, mut apres) = (0.0, p.note(camp));
+                        let mut a = vec![0.0; pas[camp].len()];
+                        for (i, e) in pas[camp].iter().enumerate().rev() {
+                            avantage = apres - e.valeur + LAMBDA * avantage;
+                            a[i] = avantage;
+                            apres = e.valeur;
+                        }
+                        for (e, a) in pas[camp].iter().zip(a) {
+                            ecrire(&mut octets, &e.vue, &e.permises, e.action, a, a + e.valeur);
+                        }
+                    }
+                    notes.push((n, p.note(eleve)));
+                }
+                let mut t = tout.lock().unwrap();
+                t.0.extend(octets);
+                for (n, v) in notes {
+                    t.1[n] = v;
+                }
+            });
+        }
+    });
+    tout.into_inner().unwrap()
+}
+
+/// Des leçons pour le juge : la situation juste après chaque combat, avant les nouvelles cartes, et le
+/// résultat final du match. Une manche sur trois est jouée autrement que l'instinct, car la réflexion
+/// a besoin d'estimer aussi ces situations-là.
+pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils: usize) -> Vec<u8> {
+    let suivant = AtomicUsize::new(0);
+    let tout = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..fils {
+            s.spawn(|| {
+                let recherche = Recherche::new(r, cerveau, Reglages { adversaires: 0, essais: 0, mains: 0 });
+                let mut octets = Vec::new();
+                loop {
+                    let n = suivant.fetch_add(1, Ordering::Relaxed);
+                    if n >= matchs {
+                        break;
+                    }
+                    let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64));
+                    h.0 = h.suivant();
+                    let mut p = Partie::nouvelle(r, &mut h);
+                    let mut vues: Vec<(usize, [f32; VUE])> = Vec::new();
+                    while !p.finie() {
+                        for camp in 0..2 {
+                            if h.entier(3) > 0 {
+                                instinct(&mut p, r, camp, cerveau, &mut h, false, true);
+                                continue;
+                            }
+                            for _ in 0..h.entier(3) {
+                                if p.joueurs[camp].relances > 0 {
+                                    p.relancer(camp, &mut h);
+                                }
+                            }
+                            let achats = tous_les_achats(&p.joueurs[camp], r);
+                            recherche.acheter(&mut p, camp, &achats[h.entier(achats.len())], None, &mut h);
+                            for _ in 0..h.entier(4) {
+                                bouger(&mut p, camp, &mut h);
+                            }
+                            for _ in 0..h.entier(3) {
+                                changer_gear(&mut p.joueurs[camp], &mut h);
+                            }
+                            if h.entier(2) == 0 {
+                                instinct(&mut p, r, camp, cerveau, &mut h, false, false);
+                            }
+                            p.deplacements[camp] = 0;
+                            p.quittees[camp] = [0; 6];
+                        }
+                        let (gagnant, _) = p.combat(r, h.entier(2) as u8);
+                        p.finir_manche(gagnant);
+                        if !p.finie() {
+                            vues.push((0, p.voir(r, 0)));
+                            vues.push((1, p.voir(r, 1)));
+                        }
+                        p.remplir(0, &mut h);
+                        p.remplir(1, &mut h);
+                    }
+                    for (camp, vue) in &vues {
+                        ecrire(&mut octets, vue, &[false; ACTIONS], 0, 0.0, p.note(*camp));
+                    }
+                }
+                tout.lock().unwrap().extend(octets);
+            });
+        }
+    });
+    tout.into_inner().unwrap()
+}

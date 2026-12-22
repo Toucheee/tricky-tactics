@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block titre %}Entraînement en direct{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
+{% include "ia_menu.html" %}
+<div class="partie">
 <h1>Entraînement en direct</h1>
 <p id="etat" role="status">Lecture de la base...</p>
 <ul class="scores" id="chiffres"></ul>
 <h2>Matchs gagnés</h2>
+<p class="aide">Contre ses anciennes versions, au-dessus de 50 % veut dire qu'elle progresse encore.</p>
 <div id="courbe"></div>
-<h2>Derniers matchs terminés</h2>
-<p class="aide">Les deux équipes à la fin du match, avec les améliorations choisies.</p>
-<div class="defile"><table class="liste" id="derniers"><tbody></tbody></table></div>
+<p class="aide">Pour la lancer : double-clic sur ia/entrainer.bat. Pour mettre la meilleure version sur le site : ia/evaluer.bat.</p>
+</div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='courbe.js') }}"></script>
 <script src="{{ url_for('static', filename='direct.js') }}"></script>

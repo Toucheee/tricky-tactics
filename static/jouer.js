@@ -25,13 +25,15 @@
 
   function message(texte, erreur) {
     el("message").textContent = texte;
-    el("message").className = erreur ? "erreur" : "aide";
+    el("message").className = erreur ? "erreur" : "";
   }
   async function agir(...action) {
     if (occupe) return;
     occupe = true;
     // Après un déplacement, l'unité reste prise : on peut la bouger autant qu'on veut.
-    try { e = await demander("agir", { action }); if (action[0] !== "deplacer") geste = null; }
+    try { e = await demander("agir", { action }); if (action[0] === "acheter") {
+      geste = { genre: "unite", nom: e.unites[e.unites.length - 1].nom };      // on voit tout de suite ce qu'elle atteint
+    } else if (action[0] !== "deplacer") geste = null; }
     catch (erreur) { message("Ce n'est pas possible.", true); console.error(erreur); occupe = false; return; }
     occupe = false;
     montrer();
@@ -48,6 +50,21 @@
     return p;
   }
 
+  // La portée et les effets de ce que tu tiens. survol : la case où tu passes la souris.
+  function voirPortees(survol) {
+    const toutes = [...e.unites.map((u) => ({ ...u, camp: 0 })), ...e.adverses.map((u) => ({ ...u, camp: 1 }))];
+    let u = null;
+    if (geste && geste.genre === "unite") u = toutes.find((v) => v.camp === 0 && v.nom === geste.nom);
+    if (geste && geste.genre === "adverse") u = toutes.find((v) => v.camp === 1 && v.nom === geste.nom);
+    if (geste && geste.genre === "carte") {
+      const nom = e.main[geste.place];
+      u = toutes.find((v) => v.camp === 0 && v.nom === nom) || (survol && { nom, camp: 0, tiers: [], gear: null });
+    }
+    if (u && survol) u = { ...u, x: survol[0], y: survol[1] };
+    const zones = u ? portees(u, PAGE.carte, PAGE.portees[u.nom], toutes.filter((v) => v.nom !== u.nom || v.camp !== u.camp)) : [];
+    montrerPortees((x, y) => el("vu").rows[y].cells[x], el("legende-portees"), zones, u ? u.nom : "");
+  }
+
   function plateau() {
     const tenue = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
     const poser = geste && (geste.genre === "carte" ? !maUnite(e.main[geste.place]) : tenue && tenue.neuve);
@@ -60,32 +77,54 @@
       if (mienne) b.append(pion(mienne, false));
       if (adverse) b.append(pion(adverse, true));
       const libre = e.libres.some(([a, d]) => a === x && d === y);
-      b.disabled = !mienne && !(poser && libre);
-      if (poser && libre) td.className = "libre";
-      if (mienne && geste && (geste.genre === "gear" ? !mienne.gear : geste.nom === mienne.nom)) td.className = "libre";
-      b.setAttribute("aria-label", mienne ? mienne.nom : nomCase(x, y));
+      b.disabled = !mienne && !adverse && !(poser && libre);
+      if (poser && libre) {
+        td.className = "libre";
+        b.onpointerenter = () => voirPortees([x, y]);
+        b.onpointerleave = () => voirPortees();
+      }
+      if (mienne && geste && (geste.genre === "gear" ? !mienne.gear : geste.genre === "unite" && geste.nom === mienne.nom)) td.className = "libre";
+      b.setAttribute("aria-label", mienne ? mienne.nom : adverse ? `${adverse.nom} adverse` : nomCase(x, y));
       td.append(b);
       return td;
     }))));
+    voirPortees();
   }
 
   function cliquer(x, y) {
     const u = e.unites.find((v) => v.x === x && v.y === y);
     if (u && geste && geste.genre === "gear") { u.gear ? message("Cette unité a déjà un Gear.", true) : agir("poser_gear", geste.gear, u.nom); return; }
-    if (u) { geste = geste && geste.nom === u.nom ? null : { genre: "unite", nom: u.nom }; montrer(); return; }
+    if (u) { geste = geste && geste.genre === "unite" && geste.nom === u.nom ? null : { genre: "unite", nom: u.nom }; montrer(); return; }
+    const adverse = e.adverses.find((v) => v.x === x && v.y === y);
+    if (adverse) { geste = geste && geste.genre === "adverse" && geste.nom === adverse.nom ? null : { genre: "adverse", nom: adverse.nom }; montrer(); return; }
     if (geste && geste.genre === "carte") agir("acheter", geste.place, x, y);
     if (geste && geste.genre === "unite") agir("deplacer", geste.nom, x, y);
   }
 
-  function coeurs(n) { return "♥".repeat(Math.max(0, n)) + "♡".repeat(3 - Math.max(0, n)); }
+  function coeurs(boite, n) {
+    boite.replaceChildren(...[0, 1, 2].map((i) => creer("i", { className: i < n ? "" : "perdu-coeur" }, "♥")));
+    boite.setAttribute("aria-label", `${Math.max(0, n)} cœurs`);
+  }
+  function bandeaux() {
+    coeurs(el("coeurs-toi"), e.coeurs);
+    coeurs(el("coeurs-adverse"), e.coeurs_adverses);
+    el("energie-toi").textContent = e.energie;
+    el("energie-adverse").textContent = e.energie_adverse;
+    el("manches").replaceChildren(...[0, 1, 2, 3, 4].map((i) => {
+      const jouee = i < e.resultats.length, g = e.resultats[i];
+      return creer("li", { className: jouee ? (g === 0 ? "gagne" : "perdu") : !e.fini && i === e.manche - 1 ? "ici" : "" },
+        jouee ? (g === 0 ? "Gagnée" : g === 1 ? "Perdue" : "Égalité") : `Manche ${i + 1}`);
+    }));
+  }
 
   function montrer() {
     el("film").hidden = true;
     el("vu").hidden = false;
     el("achats").hidden = false;
     el("apres").hidden = true;
-    el("info-toi").textContent = `${coeurs(e.coeurs)}  ${e.energie} énergie`;
-    el("info-adverse").textContent = `${coeurs(e.coeurs_adverses)}  ${e.energie_adverse} énergie, ${e.manche > 1 ? "équipe du dernier combat" : "équipe encore cachée"}`;
+    bandeaux();
+    el("info-toi").textContent = "";
+    el("info-adverse").textContent = e.manche > 1 ? "équipe du dernier combat" : "équipe encore cachée";
     plateau();
 
     el("main").replaceChildren(...e.main.map((nom, place) => {
@@ -114,7 +153,8 @@
 
     el("relancer").textContent = `Relancer les cartes (${e.relances})`;
     el("relancer").disabled = !e.relances;
-    message(!geste ? `Manche ${e.manche}. Choisis une carte, un Gear ou une de tes unités.` + (e.manche === 1 ? " Tu peux bouger tes deux unités de départ autant que tu veux avant le combat." : "")
+    message(!geste ? `Choisis une carte, un Gear ou une de tes unités.` + (e.manche === 1 ? " Tu peux bouger tes deux unités de départ autant que tu veux avant le combat." : "")
+      : geste.genre === "adverse" ? `Ce que le ${geste.nom} adverse peut atteindre, comme au dernier combat.`
       : geste.genre === "gear" ? "Clique sur l'unité qui le portera."
       : carte ? (maUnite(carte) ? "Choisis l'amélioration." : "Clique sur une case jaune pour la poser.")
       : u.neuve ? "Clique sur une case jaune pour la déplacer, autant de fois que tu veux avant le combat." : "Elle ne peut plus bouger : elle a déjà combattu.");
@@ -133,7 +173,7 @@
     if (occupe) return;
     occupe = true;
     el("achats").hidden = true;
-    message("L'IA fait ses choix...");
+    message("L'IA réfléchit : elle essaie des milliers de combats...");
     let r;
     try { r = await demander("combattre"); }
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
@@ -153,15 +193,20 @@
     const r = manches[manches.length - 1], n = manches.length;
     const pourcent = (v) => Math.round(v * 100) + " %";
     const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
+    const { plans } = r.pensee, { compares } = plans[plans.length - 1];
     el("historique").prepend(creer("details", { open: true },
       creer("summary", {}, `Manche ${n} ${fin} : ce que l'IA a fait`),
-      creer("p", { className: "aide" }, `Avant ce combat, elle pensait avoir ${pourcent(r.decisions[r.decisions.length - 1].chances)} de chances de gagner le match.`),
-      creer("ol", {}, ...r.decisions.map((d) => creer("li", {}, d.phrase + " ", creer("span", { className: "aide" }, `sûre à ${pourcent(d.confiance)}`))))));
+      creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après elle avant ce combat. ",
+        creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
+      creer("ol", {}, ...plans.flatMap((p) => p.phrases.map((texte) => creer("li", {}, texte)))),
+      ...(compares.length > 1 ? [creer("p", { className: "aide" }, "Les achats qu'elle a comparés avec ses dernières cartes :"),
+        creer("table", { className: "liste compares" }, ...compares.map(([texte, c], i) => creer("tr", { className: i ? "" : "choisi" },
+          creer("td", {}, texte), creer("td", {}, pourcent(c)))))] : [])));
     [...el("historique").children].slice(1).forEach((d) => { d.open = false; });
     occupe = false;
     if (!e.fini) { montrer(); return; }
-    el("info-toi").textContent = coeurs(e.coeurs);
-    el("info-adverse").textContent = coeurs(e.coeurs_adverses);
+    bandeaux();
+    el("info-adverse").textContent = "";
     message("");
     el("apres").replaceChildren(
       creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "L'IA gagne le match." : "Match nul."),
@@ -181,7 +226,7 @@
   el("relancer").onclick = () => agir("relancer");
   const adresse = (a) => new URL(a, location.href).href;
   preparerFilm();
-  demander("charger", { cerveau: adresse(PAGE.cerveau), python: Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)])) })
+  demander("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles, reflexion: PAGE.reflexion, python: Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)])) })
     .then(commencer)
     .catch((erreur) => { message("L'IA n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); });
 })();

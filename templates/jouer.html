@@ -1,18 +1,23 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% block titre %}Jouer contre l'IA{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
+{% include "ia_menu.html" %}
+<div class="partie">
+<div class="titre-partie"><h1>Jouer contre elle</h1><p class="aide">Même carte ({{ ia.carte }}) et même deck pour les deux. Le premier qui perd ses 3 cœurs a perdu.</p></div>
 <div id="partie">
   <section aria-label="Plateau">
-    <h1>Jouer contre l'IA</h1>
-    <p class="camp adverse"><b>L'IA</b> <span id="info-adverse"></span></p>
+    <div class="bandeau rouge"><b>L'IA</b><span id="coeurs-adverse" class="coeurs"></span><span class="energie" id="energie-adverse" title="Son énergie"></span><span id="info-adverse"></span></div>
     <div id="scene">
       <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
       <iframe id="film" title="Le combat" hidden></iframe>
     </div>
-    <p class="camp toi"><b>Toi</b> <span id="info-toi"></span></p>
+    <div class="bandeau"><b>Toi</b><span id="coeurs-toi" class="coeurs"></span><span class="energie" id="energie-toi" title="Ton énergie"></span><span id="info-toi"></span></div>
+    <div id="legende-portees" class="legende-portees"></div>
   </section>
   <section id="commandes" aria-label="Tes choix">
+    <ol id="manches" aria-label="Manches"></ol>
     <p id="message" role="status">Chargement...</p>
     <div id="achats" hidden>
       <h2>Tes cartes</h2>
@@ -35,7 +40,9 @@
     </details>
   </section>
 </div>
+</div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
+<script src="{{ url_for('static', filename='portees.js') }}"></script>
 <script src="{{ url_for('static', filename='jouer.js') }}"></script>
 {% endblock %}

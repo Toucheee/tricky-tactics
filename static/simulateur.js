@@ -175,16 +175,8 @@
   }
 
   function montrerPortee() {
-    boutonsCases.forEach((b) => b.classList.remove("portee"));
-    if (!choisie || combat) return;
-    // Même règle que a_portee dans combat.py.
-    let portee = PAGE.stats[choisie.nom].portee;
-    if (["Archer", "Slinger"].includes(choisie.nom) && choisie.tiers.includes(2)) portee += 3;
-    if (choisie.nom === "Lobber" && choisie.tiers.includes(1)) portee = 99;
-    for (const b of boutonsCases) {
-      const dx = Math.abs(b.dataset.x - choisie.x), dy = Math.abs(b.dataset.y - choisie.y);
-      if (dx + dy && (portee === 1 ? Math.max(dx, dy) === 1 : dx + dy <= portee)) b.classList.add("portee");
-    }
+    const zones = choisie && !combat ? portees(choisie, lignes(), PAGE.stats[choisie.nom].portee, equipes) : [];
+    montrerPortees(caseEn, el("legende-portees"), zones, choisie ? choisie.nom : "");
   }
 
   // La fiche de l'unité choisie : améliorations et Gear.

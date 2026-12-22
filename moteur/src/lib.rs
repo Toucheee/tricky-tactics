@@ -1,0 +1,246 @@
+//! La porte d'entrée du moteur, pour Python (moteur.py) et pour le navigateur (moteur.js).
+//! Tout passe par des tableaux de nombres : pas besoin d'autre bibliothèque.
+
+pub mod combat;
+pub mod entrainement;
+pub mod jeu;
+pub mod recherche;
+pub mod reseau;
+
+use combat::{Combat, Fiche, Pion, CASES, NOMS};
+
+/// Nombres par unité dans le tableau des fiches et dans celui des équipes.
+pub const PAR_FICHE: usize = 8;
+pub const PAR_PION: usize = 6;
+/// Nombres par unité dans le bilan : camp, PV, PV max, infligé, reçu, soigné, éliminations.
+pub const PAR_BILAN: usize = 7;
+
+pub fn lire_fiches(f: &[f64]) -> Vec<Fiche> {
+    f.chunks_exact(PAR_FICHE)
+        .map(|f| Fiche {
+            vie: f[0] as i64, amelioration_vie: f[1] as i64, degats: f[2], intervalle_attaque: f[3],
+            portee: f[4] as i32, mana_depart: f[5] as i64, mana_max: f[6] as i64, intervalle_deplacement: f[7],
+        })
+        .collect()
+}
+
+pub fn lire_pions(p: &[i32]) -> Vec<Pion> {
+    p.chunks_exact(PAR_PION)
+        .map(|p| Pion { nom: p[0] as u8, camp: p[1] as u8, x: p[2], y: p[3], tiers: p[4] as u8, gear: p[5] as u8 })
+        .collect()
+}
+
+/// Un combat. Écrit dans bilan : gagnant (-1 = égalité), durée, nombre d'événements, nombre
+/// d'unités, puis PAR_BILAN nombres par unité. Rend le gagnant.
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn combattre(
+    fiches: *const f64, pions: *const i32, nombre: i32, carte: *const u8, cote: i32, premier: i32,
+    bilan: *mut i32, place: i32,
+) -> i32 {
+    let fiches = lire_fiches(std::slice::from_raw_parts(fiches, NOMS.len() * PAR_FICHE));
+    let pions = lire_pions(std::slice::from_raw_parts(pions, nombre as usize * PAR_PION));
+    let carte = std::slice::from_raw_parts(carte, CASES);
+    let mut c = Combat::new(&fiches, &pions, carte, cote, premier as u8);
+    let gagnant = c.jouer().map_or(-1, |g| g as i32);
+    let mut lignes = vec![gagnant, c.t as i32, c.ordre as i32, c.unites.len() as i32];
+    for u in &c.unites {
+        lignes.extend([u.camp as i32, u.pv.max(0) as i32, u.pv_max as i32, u.inflige as i32,
+                       u.recu as i32, u.soigne as i32, u.eliminations as i32]);
+    }
+    let bilan = std::slice::from_raw_parts_mut(bilan, place as usize);
+    for (case, valeur) in bilan.iter_mut().zip(lignes) {
+        *case = valeur;
+    }
+    gagnant
+}
+
+/// Les règles d'un match : 26 fiches, 40 lettres de la carte, 6 unités, 6 coûts, 2 Gears.
+pub fn lire_regles(n: &[f64]) -> jeu::Regles {
+    let (fiches, suite) = n.split_at(NOMS.len() * PAR_FICHE);
+    let (carte, suite) = suite.split_at(CASES);
+    jeu::Regles {
+        fiches: lire_fiches(fiches),
+        carte: carte.iter().map(|&l| l as u8).collect(),
+        noms: std::array::from_fn(|i| suite[i] as u8),
+        couts: std::array::from_fn(|i| suite[6 + i] as i32),
+        gears: std::array::from_fn(|i| suite[12 + i] as u8),
+    }
+}
+
+/// Pour les tests : rejoue un match dont Python donne les décisions et les cartes tirées.
+/// ordres : [0, camp, décision], [1, camp, 3 cartes], [2, camp qui joue en premier] = combat,
+/// [3, camp] = écrire ce que ce camp voit et les décisions permises.
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn rejouer(regles: *const f64, taille: i32, ordres: *const i32, longueur: i32, sortie: *mut f32, place: i32) -> i32 {
+    let r = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
+    let o = std::slice::from_raw_parts(ordres, longueur as usize);
+    let sortie = std::slice::from_raw_parts_mut(sortie, place as usize);
+    let mut h = jeu::Hasard(0);
+    let mut p = jeu::Partie::nouvelle(&r, &mut h);
+    let (mut i, mut n) = (0, 0);
+    while i < o.len() {
+        match o[i] {
+            0 => {
+                p.jouer(&r, o[i + 1] as usize, o[i + 2] as usize, &mut h);
+                i += 3;
+            }
+            1 => {
+                p.joueurs[o[i + 1] as usize].main = [o[i + 2] as u8, o[i + 3] as u8, o[i + 4] as u8];
+                i += 5;
+            }
+            2 => {
+                let (g, _) = p.combat(&r, o[i + 1] as u8);
+                p.finir_manche(g);
+                i += 2;
+            }
+            _ => {
+                let camp = o[i + 1] as usize;
+                for v in p.voir(&r, camp).into_iter().chain(p.permises(&r, camp).map(|b| b as u8 as f32)) {
+                    sortie[n] = v;
+                    n += 1;
+                }
+                i += 2;
+            }
+        }
+    }
+    n as i32
+}
+
+/// Des matchs d'entraînement. cerveaux : plusieurs cerveaux de même taille, à la suite.
+/// Rend le nombre de leçons écrites (jamais plus que « place »).
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn generer(
+    regles: *const f64, taille: i32, cerveaux: *const f32, par_cerveau: i32, nombre: i32,
+    adversaires: *const i32, matchs: i32, graine: i64, fils: i32,
+    sortie: *mut u8, place: i32, notes: *mut f32,
+) -> i32 {
+    let r = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
+    let poids = std::slice::from_raw_parts(cerveaux, par_cerveau as usize * nombre as usize);
+    let cerveaux: Vec<_> = poids.chunks_exact(par_cerveau as usize).filter_map(reseau::Cerveau::lire).collect();
+    if cerveaux.len() != nombre as usize {
+        return -1;
+    }
+    let adversaires = std::slice::from_raw_parts(adversaires, matchs as usize);
+    let (octets, resultats) = entrainement::generer(&r, &cerveaux, adversaires, graine as u64, fils as usize);
+    std::slice::from_raw_parts_mut(notes, matchs as usize).copy_from_slice(&resultats);
+    let n = (octets.len() / entrainement::LECON).min(place as usize);
+    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * entrainement::LECON);
+    n as i32
+}
+
+/// Les leçons du juge (voir entrainement::apres_combats). Rend leur nombre.
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn generer_apres(
+    regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32, matchs: i32, graine: i64, fils: i32,
+    sortie: *mut u8, place: i32,
+) -> i32 {
+    let r = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
+    let Some(cerveau) = reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) else {
+        return -1;
+    };
+    let octets = entrainement::apres_combats(&r, &cerveau, matchs as usize, graine as u64, fils as usize);
+    let n = (octets.len() / entrainement::LECON).min(place as usize);
+    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * entrainement::LECON);
+    n as i32
+}
+
+/// Réserve de la mémoire. Le navigateur y écrit ses tableaux avant d'appeler les autres fonctions.
+#[no_mangle]
+pub extern "C" fn reserver(octets: usize) -> *mut u8 {
+    Box::leak(vec![0u64; octets.div_ceil(8)].into_boxed_slice()).as_mut_ptr() as *mut u8
+}
+
+/// Garde les règles et le cerveau en mémoire. À rendre à « reflechir ».
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn preparer(regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32) -> *mut Ia {
+    let regles = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
+    match reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) {
+        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau })),
+        None => std::ptr::null_mut(),
+    }
+}
+
+pub struct Ia {
+    regles: jeu::Regles,
+    cerveau: reseau::Cerveau,
+}
+
+/// L'IA joue une manche. situation : voir « situation » dans ia/reflexion.py. L'IA est toujours le
+/// camp 0 ici, son plateau est vu de son côté. Écrit les étapes (voir « lire_etapes ») et rend leur taille.
+///
+/// # Safety
+/// ia vient de « preparer », et les tableaux ont la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn reflechir(
+    ia: *const Ia, situation: *const i32, longueur: i32, adversaires: i32, essais: i32, mains: i32, graine: i32,
+    sortie: *mut i32, place: i32,
+) -> i32 {
+    let ia = &*ia;
+    let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
+    let mut lire = || s.next().unwrap_or(0);
+    let mut h = jeu::Hasard(graine as u64);
+    h.0 = h.suivant();
+    let mut p = jeu::Partie::nouvelle(&ia.regles, &mut h);
+    p.manche = lire();
+    p.jouees = lire() as usize;
+    for i in 0..5 {
+        p.resultats[i] = lire() as i8;
+    }
+    let equipe = |lire: &mut dyn FnMut() -> i32| {
+        let mut e = jeu::Equipe { nombre: lire() as usize, ..Default::default() };
+        for u in e.liste_mut() {
+            *u = jeu::Piece {
+                nom: lire() as u8, case: lire() as u8, tiers: lire() as u8, gear: lire() as u8,
+                neuve: lire() != 0, offerte: lire() != 0, gear_neuf: lire() != 0,
+            };
+        }
+        e
+    };
+    let j = &mut p.joueurs[0];
+    (j.coeurs, j.energie, j.relances) = (lire(), lire(), lire());
+    j.main = [lire() as u8, lire() as u8, lire() as u8];
+    j.equipe = equipe(&mut lire);
+    p.joueurs[1].coeurs = lire();
+    p.vus[1] = equipe(&mut lire);
+    p.joueurs[1].equipe = p.vus[1];
+
+    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize };
+    let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages);
+    let etapes = c.tour(&mut p, 0, &mut h);
+    let mille = |v: f32| ((v.clamp(-1.0, 1.0) + 1.0) * 500.0) as i32;     // chances de gagner, sur 1000
+    let mut l = vec![c.combats as i32, etapes.len() as i32];
+    let joueur = |l: &mut Vec<i32>, j: &jeu::Joueur| {
+        l.extend([j.energie, j.relances, j.main[0] as i32, j.main[1] as i32, j.main[2] as i32, j.equipe.nombre as i32]);
+        for u in j.equipe.liste() {
+            l.extend([u.nom as i32, u.case as i32, u.tiers as i32, u.gear as i32, u.neuve as i32, u.offerte as i32, u.gear_neuf as i32]);
+        }
+    };
+    for e in &etapes {
+        l.extend([e.relance as i32, mille(e.valeur)]);
+        joueur(&mut l, &e.avant.joueurs[0]);
+        joueur(&mut l, &e.apres);
+        l.push(e.compares.len() as i32);
+        for (j, v) in &e.compares {
+            l.push(mille(*v));
+            joueur(&mut l, j);
+        }
+    }
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
+}

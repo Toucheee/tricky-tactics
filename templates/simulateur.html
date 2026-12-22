@@ -43,6 +43,7 @@
       </select>
     </div>
     <p id="message" role="status"></p>
+    <div id="legende-portees" class="legende-portees"></div>
   </section>
 
   <section id="cote-resultat" aria-label="Résultat">
@@ -70,5 +71,6 @@
 </div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
+<script src="{{ url_for('static', filename='portees.js') }}"></script>
 <script src="{{ url_for('static', filename='simulateur.js') }}"></script>
 {% endblock %}

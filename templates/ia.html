@@ -1,82 +1,104 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% block titre %}L'IA{% endblock %}
+{% macro pour_cent(v) %}{{ (v * 100)|round|int }} %{% endmacro %}
+{% macro milliers(n) %}{{ "{:,}".format(n).replace(",", " ") }}{% endmacro %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
-<h1>L'IA</h1>
-<p>Elle a appris seule, en jouant <b>{{ "{:,}".format(ia.base.matchs).replace(",", " ") }}</b> matchs dans le simulateur.
-  Pour l'instant, elle ne connaît qu'une carte ({{ ia.carte }}) et un deck, le même que son adversaire.</p>
-<ul class="scores">
-  {% for nom, texte in [("hasard", "le bot qui joue au hasard"), ("simple", "le bot qui suit un plan simple"), ("calcul", "le bot qui calcule des combats")] %}
-  <li><b>{{ (ia.notes[nom].victoires * 100)|round|int }} %</b> de victoires contre {{ texte }} <span class="aide">({{ ia.notes[nom].matchs }} matchs)</span></li>
-  {% endfor %}
-</ul>
-<p><a class="gros-bouton" href="{{ url_for('jouer_contre_ia') }}">Jouer contre elle</a>
-  {% if not version_web %}<a href="{{ url_for('direct') }}">Voir l'entraînement en direct</a>{% endif %}</p>
+{% include "ia_menu.html" %}
 
-<h2>Revoir ses matchs</h2>
-<div id="revoir">
-  <section aria-label="Matchs">
-    <div class="barre">
-      <select id="filtre" aria-label="Adversaire">
-        <option value="">Tous les adversaires</option>
-      </select>
+<section id="matchs" class="partie">
+  <div class="titre-partie"><h1>Ses matchs</h1>
+    <p class="aide">Suis un match coup par coup : ce qu'elle voit, ce qu'elle compare, ce qu'elle choisit.</p></div>
+  <div id="revoir">
+    <div id="choix-match">
+      <div class="barre">
+        <select id="filtre" aria-label="Adversaire"><option value="">Tous les adversaires</option></select>
+        <select id="filtre-resultat" aria-label="Résultat"><option value="">Gagnés et perdus</option><option value="1">Gagnés</option><option value="-1">Perdus</option></select>
+      </div>
+      <ul id="liste-matchs"></ul>
     </div>
-    <ul id="liste-matchs"></ul>
-  </section>
-  <section aria-label="Plateau">
-    <p class="camp adverse"><b>Adversaire</b> <span id="info-adverse"></span></p>
-    <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
-    <p class="camp toi"><b>L'IA</b> <span id="info-ia"></span></p>
-    <div class="barre">
-      <button type="button" id="avant" aria-label="Étape précédente">&#9664;&#xFE0E;</button>
-      <button type="button" id="apres" aria-label="Étape suivante">&#9654;&#xFE0E;</button>
-      <input type="range" id="etape" min="0" max="1" value="0" aria-label="Étape du match">
-      <span id="position"></span>
+    <div id="table-match">
+      <div class="bandeau rouge"><b id="nom-adverse"></b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
+      <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
+      <div class="bandeau"><b>L'IA</b><span id="coeurs-ia" class="coeurs"></span><span id="info-ia"></span></div>
+      <div id="legende-portees" class="legende-portees"></div>
+      <p class="aide" id="astuce-portees">Clique sur une unité pour voir sa portée et ses effets.</p>
     </div>
-    <p class="aide">Les flèches gauche et droite du clavier marchent aussi.</p>
-  </section>
-  <section id="pensee" aria-label="Ce qu'elle pense" aria-live="polite"></section>
-</div>
+    <div id="pensee">
+      <div class="barre" id="lecteur">
+        <button type="button" id="avant" aria-label="Coup précédent">&#9664;&#xFE0E;</button>
+        <button type="button" id="defiler">Lire le match</button>
+        <button type="button" id="apres" aria-label="Coup suivant">&#9654;&#xFE0E;</button>
+        <span id="position" class="aide"></span>
+      </div>
+      <div id="film-match" aria-label="Tous les coups du match"></div>
+      <div id="coup" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
 
-<h2>Ses progrès</h2>
-<p class="aide">Matchs gagnés pendant l'entraînement. Contre ses anciennes versions, au-dessus de 50 % veut dire qu'elle progresse encore.</p>
-<div id="courbe"></div>
-<details><summary>Tableau des versions</summary>
-  <p class="aide">Mesuré à part : 200 matchs contre hasard et simple, 100 contre calcul.</p>
-  <div class="defile"><table class="liste">
-    <tr><th>Version</th><th>Matchs joués</th><th>Temps</th><th>Contre hasard</th><th>Contre simple</th><th>Contre calcul</th></tr>
-    {% for v in ia.progres %}
-    <tr><td class="n">{{ v.version }}{% if v.version == ia.meilleure %} (la meilleure){% endif %}</td>
-      <td class="n">{{ "{:,}".format(v.matchs).replace(",", " ") }}</td><td class="n">{{ v.minutes|round|int }} min</td>
-      {% for bot in ("hasard", "simple", "calcul") %}<td class="n">{% if v[bot] is not none %}{{ (v[bot] * 100)|round|int }} %{% else %}pas mesuré{% endif %}</td>{% endfor %}</tr>
+<section id="habitudes" class="partie" hidden>
+  <div class="titre-partie"><h1>Ses habitudes</h1>
+    <p class="aide">Version {{ ia.meilleure }}, sur {{ ia.habitudes.matchs }} matchs. Les plateaux montrent où elle place chaque unité, de son côté.</p></div>
+  <div class="unites-ia">
+    {% for nom, h in ia.habitudes.unites.items() %}
+    <article>
+      <h2>{{ m.visage(nom, image("unites", nom), "mini") }}<a href="{{ url_for('trickster', nom=nom) }}">{{ nom }}</a></h2>
+      <div class="corps">
+        <table class="grille places" aria-label="Où elle place {{ nom }}">
+          {% for y in range(4) %}<tr>{% for x in range(5) %}{% set c = h.cases[y * 5 + x] %}{% set lettre = page.carte[y + 4][x] %}
+            <td style="--part: {{ [c * 1.3, 1]|min }}" title="{{ 'abcde'[x] }}{{ y + 1 }} : {{ pour_cent(c) }}">
+              {%- if lettre != "." %}{{ m.icone("t-" ~ lettre, "terrain") }}{% elif c >= 0.05 %}<b>{{ (c * 100)|round|int }}</b>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+        </table>
+        <dl>
+          <dt>Arrive</dt><dd>{% if h.achat %}manche {{ h.achat|fr }} en moyenne{% else %}au départ{% endif %}</dd>
+          <dt>Sur le plateau à la fin</dt><dd>{{ pour_cent(h.presence) }} des matchs</dd>
+          <dt>Porte un Gear</dt><dd>{{ pour_cent(h.gear) }} du temps</dd>
+          <dt>Améliorations</dt><dd class="tiers-ia">{% for t in (1, 2, 3) %}<span title="Amélioration {{ t }}">{{ m.visage("T" ~ t, image("effets", nom, "-t" ~ t), "") }}{{ pour_cent(h.tiers[t - 1]) }}</span>{% endfor %}</dd>
+        </dl>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <h2>Manche par manche</h2>
+  <div class="defile"><table class="liste" id="par-manche">
+    <tr><th>Manche</th><th>Gagnées</th><th>Unités posées</th><th>Énergie gardée</th><th>Matchs arrivés là</th></tr>
+    {% for h in ia.habitudes.manches %}
+    <tr><td class="n">{{ h.manche }}</td><td class="n">{{ pour_cent(h.gagnees) }}</td><td class="n">{{ h.unites|fr }}</td><td class="n">{{ h.energie|fr }}</td><td class="n">{{ h.nombre }}</td></tr>
     {% endfor %}
   </table></div>
-</details>
+</section>
 
-<h2>Ses habitudes</h2>
-<p class="aide">Version {{ ia.meilleure }}, sur {{ ia.habitudes.matchs }} matchs. Le petit plateau montre où elle place l'unité : plus c'est clair, plus c'est souvent (le haut touche l'adversaire).</p>
-<div class="defile"><table class="liste" id="habitudes">
-  <tr><th>Unité</th><th>Présente à la fin</th><th>Matchs gagnés avec</th><th>Achetée vers la manche</th><th colspan="3">Améliorations choisies</th><th>Porte un Gear</th><th>Places</th></tr>
-  {% for nom, h in ia.habitudes.unites.items() %}
-  <tr><td class="qui"><a href="{{ url_for('trickster', nom=nom) }}">{{ m.visage(nom, image("unites", nom), "mini") }}{{ nom }}</a></td>
-    <td class="n">{{ (h.presence * 100)|round|int }} %</td>
-    <td class="n">{% if h.victoires is not none %}{{ (h.victoires * 100)|round|int }} %{% endif %}</td>
-    <td class="n">{% if h.achat %}{{ h.achat|fr }}{% else %}au départ{% endif %}</td>
-    {% for t in (1, 2, 3) %}<td class="effet"><div title="Amélioration {{ t }}">{{ m.visage("T" ~ t, image("effets", nom, "-t" ~ t), "") }}{{ (h.tiers[t - 1] * 100)|round|int }} %</div></td>{% endfor %}
-    <td class="n">{{ (h.gear * 100)|round|int }} %</td>
-    <td><div class="places" aria-hidden="true">{% for c in h.cases %}<i style="opacity: {{ [0.12 + c * 1.6, 1]|min }}" title="{{ (c * 100)|round|int }} %"></i>{% endfor %}</div></td></tr>
-  {% endfor %}
-</table></div>
-<div class="defile"><table class="liste" id="par-manche">
-  <tr><th>Manche</th><th>Gagnées</th><th>Unités posées</th><th>Énergie gardée</th><th>Matchs arrivés là</th></tr>
-  {% for h in ia.habitudes.manches %}
-  <tr><td class="n">{{ h.manche }}</td><td class="n">{{ (h.gagnees * 100)|round|int }} %</td><td class="n">{{ h.unites|fr }}</td><td class="n">{{ h.energie|fr }}</td><td class="n">{{ h.nombre }}</td></tr>
-  {% endfor %}
-</table></div>
-<p class="aide">La base complète reste sur le PC : {{ "{:,}".format(ia.base.matchs).replace(",", " ") }} matchs, dont {{ "{:,}".format(ia.base.details).replace(",", " ") }} notés décision par décision
-  ({{ "{:,}".format(ia.base.decisions).replace(",", " ") }} décisions). Cette page en montre {{ ia.matchs|length }}.</p>
+<section id="progres" class="partie" hidden>
+  <div class="titre-partie"><h1>Ses progrès</h1>
+    <p class="aide">Elle apprend seule, en jouant contre elle-même : {{ milliers(ia.progres[-1].matchs) }} matchs jusqu'ici, sur une seule carte ({{ ia.carte }}) et avec un seul deck, le même que son adversaire.</p></div>
+  <ul class="jauges">
+    {% for nom, texte in [("instinct", "Elle-même, sans réfléchir"), (ia.ancienne, "Sa version " ~ ia.ancienne ~ ", la première du site"), ("calcul", "Bot qui calcule"), ("simple", "Bot au plan simple"), ("hasard", "Bot au hasard")] if nom in ia.notes %}
+    <li><span>{{ texte }}</span><b>{{ pour_cent(ia.notes[nom].victoires) }}</b><div><i style="width: {{ ia.notes[nom].victoires * 100 }}%"></i></div><small>de victoires, sur {{ ia.notes[nom].matchs }} matchs</small></li>
+    {% endfor %}
+  </ul>
+  <h2>Comment elle joue</h2>
+  <ol class="etapes">
+    <li><b>L'instinct</b> : un réseau de neurones propose des coups et estime ses chances de gagner le match.</li>
+    <li><b>La réflexion</b> : elle imagine plusieurs équipes que tu pourrais poser, essaie des milliers de combats, et garde le plan qui marche le mieux contre toutes.</li>
+    <li><b>Les relances</b> : elle compare ce plan à ce qu'elle peut espérer avec de nouvelles cartes.</li>
+  </ol>
+  <h2>Le niveau de son instinct</h2>
+  <p class="aide">Comme aux échecs : 200 points de plus veut dire environ 76 % de victoires. Sa première version vaut 0. La réflexion n'est pas comptée ici.</p>
+  <div id="courbe"></div>
+  <details><summary>Toutes les versions</summary>
+  <div class="defile"><table class="liste">
+    <tr><th>Version</th><th>Niveau</th><th>Matchs joués</th><th>Temps d'entraînement</th></tr>
+    {% for v in ia.progres|reverse %}
+    <tr {% if v.version == ia.meilleure %}class="meilleure"{% endif %}><td class="n">{{ v.version }}{% if v.version == ia.meilleure %} (sur le site){% endif %}</td>
+      <td class="n">{{ v.niveau }}</td><td class="n">{{ milliers(v.matchs) }}</td><td class="n">{{ v.minutes|round|int }} min</td></tr>
+    {% endfor %}
+  </table></div></details>
+</section>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='courbe.js') }}"></script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
+<script src="{{ url_for('static', filename='portees.js') }}"></script>
 <script src="{{ url_for('static', filename='ia.js') }}"></script>
 {% endblock %}

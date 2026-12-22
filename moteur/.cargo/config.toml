@@ -1,0 +1,6 @@
+# Sur le PC : les instructions rapides du processeur (AVX2). Le navigateur a les siennes.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-cpu=x86-64-v3"]
+
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]
