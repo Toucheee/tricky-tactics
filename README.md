@@ -60,8 +60,10 @@ Comparé image par image aux vidéos :
 
 - Farmer contre Batter, Farmer et Batter : mêmes coups, même ordre, à 0,15 s près ; le Farmer tombe à 5,4 s dans les deux cas.
 - Hunter contre Bucketeer : mêmes dégâts (2, 2, 4, 4), aux mêmes moments pour le Hunter.
-- Trajets d'unités seules (Batter, Lobber, Hexcaster, Root Wizard) : identiques.
-- Trajets en foule : 9 sur 21 identiques. C'est le point le plus faible.
+- Trajets d'unités peu gênées (Batter, Lobber, Hexcaster, Root Wizard) : identiques.
+- Trajets en foule : 11 sur 21 identiques. C'est le point le plus faible.
+- Match filmé sur Lineup : le Slinger adverse contourne le rocher par le même chemin.
+- Exemple « 5 contre 5 » rejoué dans le jeu par le joueur : un seul écart, une unité passait par un buisson (règle ajoutée depuis, à confirmer dans le jeu).
 
 Deux règles sont inconnues (cible à égale distance, ordre au même instant). Le simulateur rejoue chaque
 combat avec les 4 combinaisons : « Solide » si le gagnant ne change jamais (80 % de 3 368 combats au hasard), « Fragile » sinon.
@@ -91,6 +93,7 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : Nugget n'est pas une unité, il est retiré du site.
 - 22/12/2026 : vitesses notées en secondes par case, mesurées en vidéo à 60 images par seconde.
 - 22/12/2026 : bonus de vitesse additionnés, puis temps = base ÷ (1 + bonus). Dégâts et soins arrondis au plus proche.
+- 22/12/2026 : une unité casse un obstacle si le tour ferait au moins 2 cases de plus (estimé).
 - 22/12/2026 : un seul moteur, en Python, pour le site, les tests et la future IA. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
 
 ## Images

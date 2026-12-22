@@ -213,6 +213,33 @@ class TestCombat(unittest.TestCase):
         c = self.jouer(self.unite("Batter", 0, 4, 7), self.unite("Lobber", 1, 0, 0, [1]))
         self.assertEqual(self.trajet(c, 0), [(4, 6), (4, 5), (3, 5), (3, 4), (2, 4), (2, 3), (1, 3), (1, 2), (1, 1)])
 
+    def test_obstacle_casse_si_le_tour_est_long(self):
+        # Le mur a un trou à droite. De la colonne 0, le tour est long : on casse la haie.
+        mur = [".....", ".....", ".....", "HHHH.", ".....", ".....", ".....", "....."]
+        c = self.jouer(self.unite("Farmer", 0, 0, 4), self.unite("Lobber", 1, 0, 0), carte=mur)
+        self.assertNotIn((0, 3), c.terrain)
+        # Avec un trou juste à côté du chemin, on passe par le trou.
+        mur[3] = "H.HHH"
+        c = self.jouer(self.unite("Farmer", 0, 0, 4), self.unite("Lobber", 1, 1, 0), carte=mur)
+        self.assertIn((0, 3), c.terrain)
+
+    def test_match_filme_sur_lineup(self):
+        """Le Slinger adverse contourne le rocher : droite, puis deux fois vers le bas."""
+        c = self.jouer(self.unite("Farmer", 0, 3, 5, [2]), self.unite("Lobber", 0, 4, 7, [1]),
+                       self.unite("Slinger", 1, 0, 0, gear="shell_sprout"), self.unite("Mossy Elk", 1, 3, 2),
+                       carte=stockage.lire_json("cartes.json", {})["Lineup"])
+        self.assertEqual(self.trajet(c, 2)[:3], [(1, 0), (1, 1), (1, 2)])
+
+    def test_woodcarver_abime_les_obstacles(self):
+        carte = [".....", ".....", ".....", ".H...", ".....", ".....", ".....", "....."]
+        c = self.jouer(self.unite("Woodcarver", 0, 2, 4), self.unite("Juggernut", 1, 2, 3), carte=carte)
+        self.assertNotIn((1, 3), c.terrain)
+
+    def test_tous_les_ennemis_invisibles(self):
+        c = combat.Combat(self.donnees["tricksters"], [self.unite("Farmer", 0, 2, 4), self.unite("Hunter", 1, 2, 0)])
+        c.ajouter_effet(c.unites[1], "invisible", 1, None)
+        self.assertFalse(c.recule(c.unites[0], (2, 5)))
+
     def test_fin_du_temps(self):
         # Deux unités séparées par de l'eau ne se touchent jamais : celle qui a le plus de PV gagne.
         carte = [".....", ".....", ".....", "EEEEE", "EEEEE", ".....", ".....", "....."]

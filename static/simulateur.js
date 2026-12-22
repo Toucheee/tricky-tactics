@@ -194,7 +194,7 @@
         const tier = Number(c.nom[1]);
         const mis = choisie && choisie.tiers.includes(tier);
         const bouton = c.nom[0] !== "T" ? `<span class="etiquette">${c.nom}</span>`
-          : `<button type="button" class="tier" data-tier="${tier}" aria-pressed="${Boolean(mis)}" ${!choisie || (plein && !mis) ? "disabled" : ""}>${c.nom}</button>`;
+          : `<button type="button" class="tier" data-tier="${tier}" aria-pressed="${Boolean(mis)}" ${!choisie || (plein && !mis) ? "disabled" : ""} title="Touche ${tier}">${c.nom}</button>`;
         return `<div class="ligne-capacite">${bouton}${image(c.image)}<span>${c.texte}</span></div>`;
       }).join("") +
       (choisie ? `<div id="choix-gear">${Object.entries(PAGE.gears).map(([cle, g]) =>
@@ -209,14 +209,31 @@
     const unite = choisie, repere = b.dataset.tier ? `[data-tier="${b.dataset.tier}"]` : `[data-gear="${b.dataset.gear}"]`;
     changer(() => {
       if (b.id === "retirer") return retirer(unite);
-      if (b.dataset.tier) {
-        const n = Number(b.dataset.tier);
-        unite.tiers = unite.tiers.includes(n) ? unite.tiers.filter((m) => m !== n) : [...unite.tiers, n].sort();
-      }
+      if (b.dataset.tier) basculerTier(unite, Number(b.dataset.tier));
       if (b.dataset.gear) unite.gear = unite.gear === b.dataset.gear ? null : b.dataset.gear;
     });
     const memeBouton = el("choisie").querySelector(repere);
     if (memeBouton) memeBouton.focus();
+  });
+
+  function basculerTier(unite, n) {
+    unite.tiers = unite.tiers.includes(n) ? unite.tiers.filter((m) => m !== n) : [...unite.tiers, n].sort();
+  }
+
+  // Raccourcis : 1, 2, 3 (ou & é ") pour les améliorations de l'unité choisie.
+  // e.code désigne la touche du clavier, quel que soit le caractère écrit dessus.
+  document.addEventListener("keydown", (e) => {
+    const touche = /^(?:Digit|Numpad)([123])$/.exec(e.code);
+    if (!touche || !choisie || combat || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.closest("input, select, textarea")) return;
+    const n = Number(touche[1]);
+    e.preventDefault();
+    if (choisie.tiers.length >= 2 && !choisie.tiers.includes(n)) {
+      message(`Deux améliorations au maximum : enlève T${choisie.tiers[0]} ou T${choisie.tiers[1]} d'abord.`);
+      return;
+    }
+    message("");
+    changer(() => basculerTier(choisie, n));
   });
 
   function retirer(unite) {
@@ -594,11 +611,11 @@
     ctx.fillStyle = a.camp ? "#ff4a5e" : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
     ctx.fillStyle = "#fff"; ctx.fillRect(bx + l * a.pv / plein, by, l * a.bouclier / plein, h);
     if (a.mana_max) { ctx.fillStyle = "#26c9dc"; ctx.fillRect(bx, by + h + 1, l * a.mana / a.mana_max, h * 0.6); }
-    // Améliorations à gauche, Gear à droite.
-    if (a.tiers.length) ecrire(a.tiers.map((n) => "T" + n).join(" "), cx - C * 0.2, cy + C * 0.4, C * 0.17, "#ffd04a");
+    // Première amélioration en bas à gauche, deuxième en bas à droite. Gear à gauche, comme dans le jeu.
+    a.tiers.forEach((n, i) => ecrire("T" + n, cx + (i ? C * 0.33 : -C * 0.33), cy + C * 0.4, C * 0.18, "#ffd04a"));
     if (a.gear) {
       const g = photo(PAGE.gears[a.gear].image);
-      if (g) { const cg = C * 0.3; ctx.drawImage(g, cx + C * 0.16, cy + C * 0.18, cg, cg * g.naturalHeight / g.naturalWidth); }
+      if (g) { const cg = C * 0.3; ctx.drawImage(g, cx - C * 0.48, cy - C * 0.22, cg, cg * g.naturalHeight / g.naturalWidth); }
     }
     if (combat && a.mort === null) {
       const actifs = [...new Set(Object.keys(a.effets).filter((n) => a.effets[n] > t).map((n) => ICONES[n]))];

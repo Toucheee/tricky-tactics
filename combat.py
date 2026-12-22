@@ -44,6 +44,9 @@ NEGATIFS = ("etourdi", "enracine", "provoque", "desarme", "sans_soin", "lent", "
 BLOQUE_PASSAGE = "HREJX"   # haie, rocher, eau, barils
 BLOQUE_VUE = "HR"
 PV_TERRAIN = {"H": 10, "R": 25, "J": 8, "X": 8}
+# Estimé : casser un obstacle « coûte » 1,5 case de plus dans le choix du chemin.
+# Une unité le casse donc seulement si ça lui évite un détour d'au moins 2 cases.
+COUT_OBSTACLE = 1.5
 
 # Les unités invoquées pendant le combat (la marche est estimée).
 INVOCATIONS = {
@@ -169,7 +172,6 @@ class Combat:
         self.cases = {}       # (x, y) -> unité
         self.quittees = {}    # (x, y) -> moment où le saut de départ sera fini
         self.zones = []
-        self.postes = {}      # résultats gardés de cases_de_tir()
         carte = carte or ["." * COLONNES] * LIGNES
         self.terrain = {(x, y): carte[y][x] for y in range(LIGNES) for x in range(COLONNES)
                         if carte[y][x] != "."}
@@ -630,7 +632,6 @@ class Combat:
             return
         del self.pv_terrain[case]
         lettre = self.terrain.pop(case)
-        self.postes = {}      # le terrain a changé : tout est à recalculer
         self.vue_libre = not any([l in BLOQUE_VUE for l in self.terrain.values()])
         if lettre in "JX":
             self.prevoir(1000, self.baril, case, lettre)
@@ -673,18 +674,6 @@ class Combat:
         # Les flèches du Hunter traversent tout, le Lobber tire par-dessus.
         return u.portee == 1 or u.nom in ("Hunter", "Lobber") or self.voit(depuis, e.pos)
 
-    def cases_de_tir(self, u, e):
-        """Toutes les cases d'où u peut toucher e, sans regarder si elles sont occupées.
-
-        Le calcul est long et revient souvent : on garde le résultat.
-        """
-        cle = (e.x, e.y, u.portee, u.nom in ("Hunter", "Lobber"))
-        if cle not in self.postes:
-            self.postes[cle] = [(x, y) for x in range(COLONNES) for y in range(LIGNES)
-                                if self.terrain.get((x, y), ".") not in BLOQUE_PASSAGE
-                                and self.peut_toucher(u, (x, y), e)]
-        return self.postes[cle]
-
     def choisir_cible(self, u):
         """L'ennemi à attaquer maintenant, ou None s'il faut avancer."""
         for e in u.effets:
@@ -701,43 +690,49 @@ class Combat:
             return u.cible        # une unité garde sa cible
         return self.par_distance(u, a_portee_maintenant)[0]
 
-    def distances(self, arrivees, depart, mode):
-        """Nombre de pas jusqu'à l'arrivée la plus proche, pour chaque case.
+    def cout(self, case):
+        """Le prix d'une case dans le calcul du chemin : plus cher si un obstacle est à casser."""
+        return 1 + COUT_OBSTACLE if case in self.pv_terrain else 1
 
-        mode 0 : les unités et le terrain bloquent ; mode 1 : seulement le terrain ;
-        mode 2 : seulement l'eau (on cassera les haies et les rochers).
+    def distances(self, arrivees, depart, contourner):
+        """Le coût du meilleur chemin jusqu'à l'arrivée la plus proche, pour chaque case.
+
+        contourner : vrai si les autres unités barrent la route. L'eau la barre toujours.
         """
-        pas = {c: 0 for c in arrivees}
-        file = list(arrivees)
-        i = 0
-        while i < len(file):
-            x, y = file[i]
-            i += 1
+        couts = {}
+        file = [(0, c) for c in arrivees]
+        heapq.heapify(file)
+        while file:
+            total, case = heapq.heappop(file)      # toujours la case la moins chère d'abord
+            if case in couts:
+                continue
+            couts[case] = total
+            x, y = case
+            total += self.cout(case)
             for c in ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)):
-                if c in pas or not (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES):
+                if c in couts or not (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES):
                     continue
-                lettre = self.terrain.get(c, ".")
-                if lettre == "E" or (mode < 2 and lettre in BLOQUE_PASSAGE):
+                if self.terrain.get(c, ".") == "E" or (contourner and c in self.cases and c != depart):
                     continue
-                if mode == 0 and c in self.cases and c != depart:
-                    continue
-                pas[c] = pas[file[i - 1]] + 1
-                file.append(c)
-        return pas
+                heapq.heappush(file, (total, c))
+        return couts
 
     def prochain_pas(self, u):
-        """La case voisine à rejoindre pour s'approcher, ou None."""
+        """La case voisine à rejoindre (ou l'obstacle à casser) pour s'approcher, ou None."""
         ennemis = self.par_distance(u, self.ennemis(u))
         provocateurs = [e[3] for e in u.effets if e[0] == "provoque" and e[2] > self.t and e[3].vivant]
         ennemis = provocateurs + ennemis
         if not ennemis:
             return None
-        for mode in (0, 1, 2):
-            for but in (ennemis if mode == 0 else ennemis[:1]):
-                arrivees = [c for c in self.cases_de_tir(u, but)
-                            if mode or c == u.pos or c not in self.cases]
-                pas = self.distances(arrivees, u.pos, mode)
-                if u.pos not in pas:
+        for contourner in (True, False):
+            for but in (ennemis if contourner else ennemis[:1]):
+                # On marche vers le contact, même avec une longue portée : l'unité s'arrête
+                # en route dès qu'elle peut tirer. C'est ce qui colle le mieux aux vidéos.
+                arrivees = [c for c in carre(but.x, but.y)
+                            if c != but.pos and self.terrain.get(c, ".") != "E"
+                            and (not contourner or c == u.pos or c not in self.cases)]
+                couts = self.distances(arrivees, u.pos, contourner)
+                if u.pos not in couts:
                     continue
                 dx, dy = but.x - u.x, but.y - u.y
                 # Règle vue en vidéo : on avance d'abord en ligne droite, puis en escalier.
@@ -745,7 +740,8 @@ class Combat:
                 choix = []
                 for sx, sy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
                     c = (u.x + sx, u.y + sy)
-                    if pas.get(c, 99) == pas[u.pos] - 1 and self.quittees.get(c, 0) <= self.t:
+                    if (c in couts and couts[c] + self.cout(c) == couts[u.pos]
+                            and self.quittees.get(c, 0) <= self.t):
                         bon_axe = (sx != 0) == cote_dabord
                         bon_sens = sx == signe(dx) if sx else sy == signe(dy)
                         choix.append((not bon_axe, not bon_sens, sx != self.cote, c))
@@ -755,7 +751,10 @@ class Combat:
 
     def recule(self, u, case):
         """Vrai si ce pas éloigne de l'ennemi le plus proche."""
-        but = self.par_distance(u, self.ennemis(u))[0]
+        visibles = self.par_distance(u, self.ennemis(u))
+        if not visibles:
+            return False      # tous invisibles
+        but = visibles[0]
         return ecart(case, but.pos) > ecart(u.pos, but.pos)
 
     # --- Le tour d'une unité ------------------------------------------------------------
@@ -848,6 +847,8 @@ class Combat:
             for e in self.ennemis(u, True):
                 if max(abs(e.x - u.x), abs(e.y - u.y)) == 1:
                     self.blesser(e, degats, u)
+            # Vu dans le match filmé : son attaque abîme aussi les haies et les rochers autour.
+            self.abimer_zone(carre(u.x, u.y), arrondi(degats), u)
         elif u.nom == "Lobber":
             for n in range(2 if u.a(2) else 1):
                 self.noter("tir", u.id, u.x, u.y, cible.x, cible.y, VOL_LOBBER + n * 120, "cloche")

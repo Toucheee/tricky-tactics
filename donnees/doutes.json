@@ -452,10 +452,22 @@
     "resolu": false
   },
   {
+    "id": "casser-obstacle",
+    "categorie": "Simulateur",
+    "titre": "Quand une unité casse un obstacle",
+    "constat": "Tu m'as dit qu'une unité casse un obstacle si ça raccourcit son chemin. Dans ton match filmé sur Lineup, le Slinger adverse contourne pourtant un rocher, car le tour n'est pas plus long.",
+    "supposition": "Elle casse l'obstacle quand le tour ferait au moins 2 cases de plus. Je ne compte pas le temps qu'il faut pour le casser, et je traite la haie et le rocher pareil.",
+    "verifier": "Dans ton essai, quelle unité est passée par le buisson, et sur quelle case était-elle ? Ensuite, même essai avec un rocher à la place d'une haie : le casse-t-elle aussi ?",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "Seule, une unité suit exactement le chemin du simulateur (vérifié avec Batter, Lobber, Hexcaster et Root Wizard). Avec 10 ou 11 unités serrées, 12 trajets sur 21 diffèrent un peu : certaines font un pas de côté là où le simulateur attend, ou l'inverse.",
+    "constat": "Seule, une unité suit exactement le chemin du simulateur (vérifié avec Batter, Lobber, Hexcaster et Root Wizard). Avec 10 ou 11 unités serrées, 10 trajets sur 21 diffèrent un peu : certaines font un pas de côté là où le simulateur attend, ou l'inverse.",
     "supposition": "Le chemin le plus court en contournant les autres unités.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],

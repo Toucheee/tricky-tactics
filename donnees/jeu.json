@@ -19,7 +19,7 @@
   "comportement": {
     "ciblage": "L'ennemi le plus proche : écart en colonnes + écart en lignes. Celui juste devant passe donc avant celui en diagonale (vu avec le Farmer).\nException : le Lobber vise le plus éloigné.",
     "changement_cible": "Une unité garde sa cible, même si un autre ennemi arrive plus près (vu avec le Farmer).",
-    "deplacement": "Case par case, en sautant, jamais en diagonale.\nTemps par case : 0,7 s pour la plupart ; 0,75 s pour Bucketeer, Mossy Elk, Scarecrow, Vagabond et Frog Witch ; 0,95 s pour Juggernut et Hunter.",
+    "deplacement": "Case par case, en sautant, jamais en diagonale.\nUne unité préfère casser un obstacle quand ça raccourcit son chemin (dit par le joueur).\nTemps par case : 0,7 s pour la plupart ; 0,75 s pour Bucketeer, Mossy Elk, Scarecrow, Vagabond et Frog Witch ; 0,95 s pour Juggernut et Hunter.",
     "mana": "+1 à chaque coup donné. Mossy Elk et Juggernut gagnent aussi +1 à chaque coup reçu.\nQuand le mana est plein, l'unité le dépense en entier pour son SPECIAL!.",
     "bonus_vitesse": "Les bonus s'additionnent, puis temps = temps de base ÷ (1 + bonus).\nVérifié sur le Batter : 1,3 s, puis 1,14, 1,02, 0,92... et 0,49 s après 12 attaques (+168 %).\nSpeed et Slow changent l'attaque et la marche. Attack Speed ne change que l'attaque.",
     "arrondis": "Dégâts et soins sont arrondis au nombre entier le plus proche (0,75 donne 1, et 7,68 donne 8).\nLes soins en % se calculent sur les PV maximum."
