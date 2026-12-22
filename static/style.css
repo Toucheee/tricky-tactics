@@ -248,7 +248,6 @@ button:disabled:hover { background: var(--bleu); }
 #glisse img { width: 100%; }
 #lancer { min-width: 116px; padding: 7px 12px; font: 17px "Lilita One", Verdana, sans-serif; background: #2f8a45; }
 #lancer:hover:enabled { background: #3aa856; }
-#lecture { flex-wrap: nowrap; }
 #lecture button { white-space: nowrap; }
 #temps { flex: 1; min-width: 40px; padding: 0; accent-color: var(--jaune); }
 #message { min-height: 1.5em; margin: 6px 0; }
