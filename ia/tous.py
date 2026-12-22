@@ -1,5 +1,6 @@
-"""Entraîne l'IA « toutes unités » : 24 unités, 11 Gears, des decks tirés au hasard à chaque match.
+"""Entraîne l'IA « toutes unités » : 24 unités, 11 Gears, 23 cartes. À chaque match, tout est tiré au hasard.
 
+    python tous.py nuit 480     s'entraîne 480 minutes, puis son juge ; se relance seule en cas de panne
     python tous.py 60           s'entraîne 60 minutes, en reprenant là où elle en était
     python tous.py juge 5       entraîne le juge de la dernière version pendant 5 minutes
 
@@ -13,7 +14,9 @@ import subprocess
 import os
 import json
 import random
+import shutil
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -31,14 +34,15 @@ DOSSIER = Path(__file__).parent / "resultats" / "tous"
 UNITES, GEARS = moteur.NOMS[:24], moteur.GEARS[1:]
 PAR_UNITE = 24 + 24 * 3 + 11 + 20 + 7
 COMMUN = 48
-LECTEUR, CACHE = 96, 192        # la taille du réseau
+PLATEAU, TERRAINS = 40, 6       # les cases de la carte, et ce qu'il peut y avoir dessus
+LECTEUR, CACHE = 96, 256        # la taille du réseau
 MATCHS = 4096
 PAQUET = 16384
 PASSAGES = 3
 LECONS_PAR_VERSION = 50
 ENTROPIE = (0.012, 0.004)
 VITESSE = (5e-4, 1e-4)
-FORMAT = np.dtype([("unites", "u1", (12, 8)), ("commun", "<f4", COMMUN), ("permises", "u1", 25),
+FORMAT = np.dtype([("unites", "u1", (12, 8)), ("commun", "<f4", COMMUN), ("carte", "u1", PLATEAU), ("permises", "u1", 25),
                    ("action", "u1"), ("avantage", "<f4"), ("resultat", "<f4")])
 
 
@@ -52,16 +56,21 @@ class Tronc(nn.Module):
         super().__init__()
         self.miennes = nn.ModuleList([nn.Linear(PAR_UNITE, e), nn.Linear(e, e)])
         self.siennes = nn.ModuleList([nn.Linear(PAR_UNITE, e), nn.Linear(e, e)])
-        self.communes = nn.ModuleList([nn.Linear(2 * e + COMMUN, c), nn.Linear(c, c)])
+        self.communes = nn.ModuleList([nn.Linear(2 * e + COMMUN + PLATEAU * TERRAINS, c), nn.Linear(c, c)])
 
-    def forward(self, unites, commun):
+    def forward(self, unites, commun, carte):
         a = plier(self.miennes[1](plier(lire_unites(self.miennes[0], unites[:, :6]))))
         b = plier(self.siennes[1](plier(lire_unites(self.siennes[0], unites[:, 6:]))))
         b = b * (unites[:, 6:, :1] < 24)            # les places vides ne comptent pas
         y = torch.cat([a.sum(1), b.sum(1), commun], 1)
-        for couche in self.communes:
-            y = plier(couche(y))
-        return a, y
+        # La première couche commune, puis la carte : seules les cases occupées par un terrain comptent.
+        premiere, n = self.communes[0], y.shape[1]
+        cases = torch.arange(PLATEAU, device=carte.device) * TERRAINS + carte.int() - 1
+        terrains = nn.functional.embedding_bag(torch.where(carte > 0, cases, PLATEAU * TERRAINS),
+                                               nn.functional.pad(premiere.weight[:, n:].t(), (0, 0, 0, 1)),
+                                               mode="sum", padding_idx=PLATEAU * TERRAINS)
+        y = plier(nn.functional.linear(y, premiere.weight[:, :n], premiere.bias) + terrains)
+        return a, plier(self.communes[1](y))
 
 
 def lire_unites(couche, u):
@@ -86,8 +95,8 @@ class Note(nn.Module):
         super().__init__()
         self.tronc, self.sortie = Tronc(e, c), nn.Linear(c, 1)
 
-    def forward(self, unites, commun):
-        return self.sortie(self.tronc(unites, commun)[1])[:, 0]
+    def forward(self, unites, commun, carte):
+        return self.sortie(self.tronc(unites, commun, carte)[1])[:, 0]
 
 
 class Reseau(nn.Module):
@@ -110,8 +119,8 @@ class Reseau(nn.Module):
                 couche.weight.mul_(0.05)
                 couche.bias.zero_()
 
-    def choix(self, unites, commun):
-        cartes, y = self.tronc(unites, commun)
+    def choix(self, unites, commun, carte):
+        cartes, y = self.tronc(unites, commun, carte)
         # Même calcul que carte[0]([cartes, y]), mais la part du match n'est calculée qu'une fois pour les 6 cartes.
         poids, biais = self.carte[0].weight, self.carte[0].bias
         x = nn.functional.linear(cartes, poids[:, :self.e]) + nn.functional.linear(y, poids[:, self.e:], biais).unsqueeze(1)
@@ -129,9 +138,11 @@ def a_plat(reseau, juge=None):
 
 
 def regles():
-    """Les règles d'un deck, puis les coûts des 24 unités : Rust tire alors des decks au hasard."""
+    """Les règles d'un deck, puis les coûts des 24 unités et toutes les cartes : Rust tire tout au hasard."""
     return np.array(moteur.regles(monde.STATS, monde.COUTS, monde.PLATEAU, vue.DECK)
-                    + [monde.COUTS[nom] for nom in UNITES], np.float64)
+                    + [monde.COUTS[nom] for nom in UNITES]
+                    + [ord(lettre) for carte in monde.stockage.lire_json("cartes.json", {}).values() for ligne in carte for lettre in ligne],
+                    np.float64)
 
 
 def ptr(t):
@@ -140,13 +151,15 @@ def ptr(t):
 
 def charger(carte="cpu"):
     """La dernière version. Rend aussi son numéro et le nombre de matchs joués."""
-    fichiers = sorted(DOSSIER.glob("version-*.pt"))
-    if not fichiers:
-        return Reseau().to(carte), 0, 0
-    f = torch.load(fichiers[-1], map_location=carte, weights_only=True)
-    reseau = Reseau(f["lecteur"], f["cache"]).to(carte)
-    reseau.load_state_dict(f["poids"])
-    return reseau, int(fichiers[-1].stem[8:]), f["matchs"]
+    for fichier in sorted(DOSSIER.glob("version-*.pt"), reverse=True):
+        try:
+            f = torch.load(fichier, map_location=carte, weights_only=True)
+            reseau = Reseau(f["lecteur"], f["cache"]).to(carte)
+            reseau.load_state_dict(f["poids"])
+            return reseau, int(fichier.stem[8:]), f["matchs"]
+        except Exception as erreur:                # fichier abîmé, par exemple par une coupure de courant
+            print(f"{fichier.name} illisible, je prends la version d'avant : {erreur}", flush=True)
+    return Reseau().to(carte), 0, 0
 
 
 def envoyer(lecons, carte):
@@ -164,7 +177,7 @@ def etudier(reseau, optimiseur, d, entropie):
 
     def lire(i):
         with torch.autocast(carte.type, torch.bfloat16):          # nombres courts : deux fois plus vite
-            s = reseau.choix(d["unites"][i], d["commun"][i])
+            s = reseau.choix(d["unites"][i], d["commun"][i], d["carte"][i])
         s = s.float().masked_fill(~d["permises"][i], -1e9)
         return torch.log_softmax(s, 1)
 
@@ -183,7 +196,7 @@ def etudier(reseau, optimiseur, d, entropie):
             gain = torch.min(r * avantage[i], r.clamp(0.8, 1.2) * avantage[i]).mean()
             melange = -(log.exp() * log.clamp(min=-50)).sum(1).mean()
             with torch.autocast(carte.type, torch.bfloat16):
-                note = reseau.note(d["unites"][i], d["commun"][i])
+                note = reseau.note(d["unites"][i], d["commun"][i], d["carte"][i])
             erreur = (note.float() - d["resultat"][i]).square().mean()
             optimiseur.zero_grad(set_to_none=True)
             (-gain - entropie * melange + 0.5 * erreur).backward()
@@ -196,7 +209,8 @@ def etudier(reseau, optimiseur, d, entropie):
     return torch.stack(suivi).mean(0).tolist()
 
 
-def entrainer(minutes, matchs_max=None):
+def entrainer(minutes, deja=0.0):
+    """deja : les minutes déjà faites avant une panne (voir nuit)."""
     ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)   # sous la normale
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)      # pas de mise en veille pendant l'entraînement
     carte = "cuda" if torch.cuda.is_available() else "cpu"
@@ -204,10 +218,9 @@ def entrainer(minutes, matchs_max=None):
     DOSSIER.mkdir(parents=True, exist_ok=True)
     reseau, version, matchs = charger(carte)
     optimiseur = torch.optim.Adam(reseau.parameters(), lr=VITESSE[0], eps=1e-5)
-    anciennes = []
-    for f in sorted(DOSSIER.glob("version-*.bin"))[-20:]:
-        anciennes.append(np.fromfile(f, "<f4"))
     hasard = a_plat(Reseau())
+    anciennes = [np.fromfile(f, "<f4") for f in sorted(DOSSIER.glob("version-*.bin"))[-20:]]
+    anciennes = [poids for poids in anciennes if len(poids) == len(hasard)]
     r = regles()
 
     def jouer(cerveau, lecons):
@@ -227,7 +240,7 @@ def entrainer(minutes, matchs_max=None):
     # Les matchs de la leçon suivante se jouent pendant qu'elle étudie la précédente.
     pages = [np.zeros(MATCHS * 200, FORMAT) for _ in range(2)]
     assistant = ThreadPoolExecutor(1)
-    debut, lecon, contre = time.time(), 0, []
+    debut, lecon, contre = time.time() - deja * 60, 0, []
     print(f"depart : version {version}, {carte}", flush=True)
     suivante = assistant.submit(jouer, a_plat(reseau), pages[0])
     while (part := (time.time() - debut) / (minutes * 60)) < 1:
@@ -240,7 +253,7 @@ def entrainer(minutes, matchs_max=None):
         matchs += MATCHS
         suivi = etudier(reseau, optimiseur, envoyer(lecons, carte), ENTROPIE[0] + (ENTROPIE[1] - ENTROPIE[0]) * part)
         if lecon == 10:
-            print(f"{(time.time() - debut) / 10:.1f} s par leçon de {MATCHS} matchs, {len(lecons)} décisions", flush=True)
+            print(f"{(time.time() - debut - deja * 60) / 10:.1f} s par leçon de {MATCHS} matchs, {len(lecons)} décisions", flush=True)
         if lecon % LECONS_PAR_VERSION == 0:
             version += 1
             enregistrer(reseau, version, matchs)
@@ -269,9 +282,14 @@ def contre_specialiste(version):
 
 
 def enregistrer(reseau, version, matchs):
-    a_plat(reseau).tofile(DOSSIER / f"version-{version:04d}.bin")
-    torch.save({"poids": reseau.state_dict(), "lecteur": reseau.e, "cache": reseau.c, "matchs": matchs},
-               DOSSIER / f"version-{version:04d}.pt")
+    """D'abord dans un fichier provisoire : une coupure ne peut pas laisser une version à moitié écrite."""
+    poids, provisoire = a_plat(reseau), DOSSIER / "provisoire"
+    if not np.isfinite(poids).all():
+        raise RuntimeError("poids abîmés : cette version n'est pas enregistrée")
+    poids.tofile(provisoire)
+    os.replace(provisoire, DOSSIER / f"version-{version:04d}.bin")
+    torch.save({"poids": reseau.state_dict(), "lecteur": reseau.e, "cache": reseau.c, "matchs": matchs}, provisoire)
+    os.replace(provisoire, DOSSIER / f"version-{version:04d}.pt")
 
 
 def entrainer_juge(minutes):
@@ -292,7 +310,7 @@ def entrainer_juge(minutes):
     temoin = nouvelles(1)
     def erreur():
         with torch.no_grad():
-            return float((juge(temoin["unites"], temoin["commun"]) - temoin["resultat"]).square().mean())
+            return float((juge(temoin["unites"], temoin["commun"], temoin["carte"]) - temoin["resultat"]).square().mean())
     print(f"version {version} | erreur au départ {erreur():.4f} | sans rien savoir {float(temoin['resultat'].var()):.4f}", flush=True)
     debut = time.time()
     while (part := (time.time() - debut) / (minutes * 60)) < 1:
@@ -301,17 +319,83 @@ def entrainer_juge(minutes):
         d = nouvelles(random.getrandbits(60))
         for _ in range(2):
             for i in torch.randperm(len(d["resultat"]), device=carte).split(4096):
-                perte = (juge(d["unites"][i], d["commun"][i]) - d["resultat"][i]).square().mean()
+                perte = (juge(d["unites"][i], d["commun"][i], d["carte"][i]) - d["resultat"][i]).square().mean()
                 optimiseur.zero_grad(set_to_none=True)
                 perte.backward()
                 optimiseur.step()
     origine, _, _ = charger("cpu")
-    a_plat(origine, juge).tofile(DOSSIER / "cerveau.bin")
+    a_plat(origine, juge).tofile(DOSSIER / "provisoire")
+    os.replace(DOSSIER / "provisoire", DOSSIER / "cerveau.bin")
     print(f"juge de la version {version} | erreur {erreur():.4f}")
+
+
+SILENCE = 15 * 60          # sans aucune nouvelle pendant ce temps (en secondes), le programme est bloqué
+
+
+def lancer(arguments, dire):
+    """Lance tous.py à part et recopie ce qu'il écrit. Rend son code de fin : 0 = tout va bien."""
+    p = subprocess.Popen([sys.executable, "-u", __file__, *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace")
+    nouvelles = [time.time()]
+
+    def ecouter():
+        for ligne in p.stdout:
+            nouvelles[0] = time.time()
+            dire(ligne.rstrip())
+    oreille = threading.Thread(target=ecouter, daemon=True)
+    oreille.start()
+    try:
+        while p.poll() is None:
+            time.sleep(1)
+            if time.time() - nouvelles[0] > SILENCE:
+                dire("plus de nouvelles : je l'arrête")
+                p.kill()
+    finally:
+        if p.poll() is None:
+            p.kill()
+    oreille.join(10)
+    return p.returncode
+
+
+def nuit(minutes):
+    """Surveille l'entraînement : s'il tombe en panne, il repart de la dernière version enregistrée."""
+    noyau = ctypes.WinDLL("kernel32", use_last_error=True)
+    verrou = noyau.CreateMutexW(None, False, "tricky-tactics-entrainement")
+    if not verrou or ctypes.get_last_error() == 183:              # 183 : ce nom existe déjà
+        sys.exit("Un entraînement tourne déjà.")
+    if not noyau.SetThreadExecutionState(0x80000001):
+        print("Attention : impossible d'empêcher la mise en veille.")
+    # Sans ça, un simple clic dans la fenêtre met tout en pause (mode « édition rapide » de Windows).
+    entree, mode = noyau.GetStdHandle(-10), ctypes.c_uint32()
+    if noyau.GetConsoleMode(ctypes.c_void_p(entree), ctypes.byref(mode)):
+        noyau.SetConsoleMode(ctypes.c_void_p(entree), (mode.value | 0x80) & ~0x40)
+    DOSSIER.mkdir(parents=True, exist_ok=True)
+    debut, pannes = time.time(), 0
+    with open(DOSSIER / "journal.txt", "a", encoding="utf-8") as journal:
+        def dire(texte):
+            print(texte, flush=True)
+            journal.write(time.strftime("%d/%m %H:%M:%S ") + texte + "\n")
+            journal.flush()
+        dire(f"=== nuit de {minutes:.0f} minutes")
+        while (deja := (time.time() - debut) / 60) < minutes - 0.5:
+            if shutil.disk_usage(DOSSIER).free < 2e9:
+                dire("moins de 2 Go libres sur le disque : j'arrête")
+                break
+            if lancer([str(minutes), str(deja)], dire) == 0:
+                break
+            pannes += 1
+            dire(f"panne numéro {pannes}")
+            if pannes == 30:
+                break
+            time.sleep(20)
+        code = lancer(["juge", str(min(5, minutes / 20))], dire)
+        dire(f"=== terminé, {pannes} panne(s), juge {'fait' if code == 0 else 'pas fait'}")
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["juge"]:
         entrainer_juge(float(sys.argv[2]))
+    elif sys.argv[1:2] == ["nuit"]:
+        nuit(float(sys.argv[2]))
     else:
-        entrainer(float(sys.argv[1]) if len(sys.argv) > 1 else 60)
+        entrainer(*[float(x) for x in sys.argv[1:3]] or [60])

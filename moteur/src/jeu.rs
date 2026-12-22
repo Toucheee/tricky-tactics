@@ -53,6 +53,8 @@ pub struct Regles {
     pub deck_cache: bool,
     /// Le coût des 24 unités, quand les decks sont tirés au hasard à chaque match (vide sinon).
     pub tarifs: Vec<i32>,
+    /// Les cartes possibles, quand chaque match tire la sienne au hasard (vide sinon).
+    pub cartes: Vec<Vec<u8>>,
 }
 
 impl Regles {

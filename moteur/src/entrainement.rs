@@ -32,7 +32,7 @@ pub fn ecrire(sortie: &mut Vec<u8>, vue: &[f32; VUE], permises: &[bool; ACTIONS]
 }
 
 /// Pareil pour le cerveau « toutes unités » (voir FORMAT dans ia/tous.py).
-pub const LECON_GENERALE: usize = 12 * 8 + tous::COMMUN * 4 + 34;
+pub const LECON_GENERALE: usize = 12 * 8 + tous::COMMUN * 4 + tous::PLATEAU + 34;
 
 /// Une leçon, telle que ce genre de cerveau voit le match.
 pub fn lecon(sortie: &mut Vec<u8>, general: bool, p: &Partie, r: &Regles, camp: usize, permises: &[bool; ACTIONS], action: usize, a: f32, b: f32) {
@@ -42,6 +42,7 @@ pub fn lecon(sortie: &mut Vec<u8>, general: bool, p: &Partie, r: &Regles, camp: 
     let v = tous::voir(p, r, camp);
     sortie.extend(v.unites.as_flattened());
     v.commun.iter().for_each(|x| sortie.extend(x.to_le_bytes()));
+    sortie.extend(v.carte);
     let mut bits = [0u8; 25];
     for (i, v) in permises.iter().enumerate() {
         bits[i / 8] |= (*v as u8) << (i % 8);

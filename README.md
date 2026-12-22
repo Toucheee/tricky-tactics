@@ -89,7 +89,7 @@ Ce qu'on peut faire :
 | `ia/vue.py` | Ce qu'elle voit et les décisions possibles (198 numéros, dont 128 jouables sur Lineup) |
 | `ia/apprendre.py` | L'entraînement de l'instinct (PPO, sur la carte graphique) |
 | `ia/juger.py` | L'entraînement du juge |
-| `ia/tous.py`, `moteur/src/tous.rs` | La future IA : les 24 unités et les 11 Gears, avec des decks tirés au hasard. Double-clic sur `ia/entrainer-toutes.bat` |
+| `ia/tous.py`, `moteur/src/tous.rs` | La future IA : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
 | `moteur/src/recherche.rs` | La réflexion |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
 | `ia/reseau.py` | L'instinct sans PyTorch |

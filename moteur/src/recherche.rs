@@ -47,16 +47,15 @@ struct Adverse {
     regles: Option<Regles>,
 }
 
-/// Les règles d'un nouveau match : des decks neufs s'ils sont tirés au hasard, sinon toujours les mêmes.
-/// Même avec des decks au hasard, un match sur cinq se joue avec celui du joueur, connu des deux côtés.
+/// Les règles d'un nouveau match : une carte et des decks neufs s'ils sont tirés au hasard, sinon toujours
+/// les mêmes.
 pub fn regles_du_match(r: &Regles, h: &mut Hasard) -> Regles {
     let mut r = r.clone();
     if !r.tarifs.is_empty() {
-        if h.entier(5) == 0 {
-            r.deck_cache = false;
-        } else {
-            crate::tous::deck_au_hasard(&mut r, 0, h);
-            crate::tous::deck_au_hasard(&mut r, 1, h);
+        crate::tous::deck_au_hasard(&mut r, 0, h);
+        crate::tous::deck_au_hasard(&mut r, 1, h);
+        if !r.cartes.is_empty() {
+            r.carte = r.cartes[h.entier(r.cartes.len())].clone();
         }
     }
     r

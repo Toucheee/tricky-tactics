@@ -13,6 +13,9 @@ const GEARS: usize = 11;
 pub const PAR_UNITE: usize = UNITES + UNITES * 3 + GEARS + 20 + 7;
 /// Pour tout le match : manche, cœurs, énergies, relances, déplacements, résultats, Gears du deck.
 pub const COMMUN: usize = 5 + 3 + 3 + 3 + 1 + 1 + 10 + 2 * GEARS;
+/// Les cases de la carte, et ce qu'il peut y avoir dessus : haie, rocher, eau, etc.
+pub const PLATEAU: usize = 40;
+const TERRAINS: &[u8] = b"HREJXP";
 /// Notes par carte du deck : 20 cases, 3 améliorations, 2 Gears, jeter.
 const PAR_CARTE: usize = 26;
 /// Premier nombre d'un fichier de ce genre, pour le reconnaître.
@@ -27,13 +30,19 @@ pub type Brute = [u8; 8];
 pub struct Vue {
     pub unites: [Brute; 12],
     pub commun: [f32; COMMUN],
+    /// La carte vue de son côté : 0 = case vide, sinon le numéro du terrain dans TERRAINS, plus un.
+    pub carte: [u8; PLATEAU],
 }
 
 const RIEN: Brute = [255, 0, 0, 255, 0, 0, 0, 0];
 
 pub fn voir(p: &Partie, r: &Regles, camp: usize) -> Vue {
     let (j, autre) = (&p.joueurs[camp], 1 - camp);
-    let mut v = Vue { unites: [RIEN; 12], commun: [0.0; COMMUN] };
+    let mut v = Vue { unites: [RIEN; 12], commun: [0.0; COMMUN], carte: [0; PLATEAU] };
+    for (n, t) in v.carte.iter_mut().enumerate() {
+        let l = r.carte[if camp == 0 { n } else { PLATEAU - 1 - n }];
+        *t = TERRAINS.iter().position(|&x| x == l).map_or(0, |i| i as u8 + 1);
+    }
     for i in 0..6 {
         let u = &mut v.unites[i];
         u[0] = r.noms[camp][i];
@@ -135,7 +144,7 @@ impl Tronc {
         Some(Tronc {
             e, c,
             lecteurs: [[Couche::lire(n, PAR_UNITE, e)?, Couche::lire(n, e, e)?], [Couche::lire(n, PAR_UNITE, e)?, Couche::lire(n, e, e)?]],
-            communes: [Couche::lire(n, 2 * e + COMMUN, c)?, Couche::lire(n, c, c)?],
+            communes: [Couche::lire(n, 2 * e + COMMUN + PLATEAU * TERRAINS.len(), c)?, Couche::lire(n, c, c)?],
         })
     }
     /// Rend le résumé de chaque carte du deck, et le résumé du match.
@@ -188,6 +197,9 @@ impl Tronc {
         let mut x = self.communes[0].biais.clone();
         self.communes[0].cumuler(&somme, 0, &mut x);
         self.communes[0].cumuler(&v.commun, 2 * e, &mut x);
+        for (n, &t) in v.carte.iter().enumerate().filter(|(_, &t)| t > 0) {
+            self.communes[0].ajouter(&mut x, 2 * e + COMMUN + n * TERRAINS.len() + t as usize - 1, 1.0);
+        }
         plier(&mut x);
         let mut y = self.communes[1].biais.clone();
         self.communes[1].cumuler(&x, 0, &mut y);

@@ -59,7 +59,8 @@ pub unsafe extern "C" fn combattre(
 }
 
 /// Les règles d'un match : 26 fiches, 40 lettres de la carte, 6 unités, 6 coûts, 2 Gears (le même deck
-/// pour les deux). Ensuite, au choix : les coûts des 24 unités, et chaque match tire ses decks au hasard.
+/// pour les deux). Ensuite, au choix : les coûts des 24 unités, puis des cartes de 40 lettres. Chaque match
+/// tire alors sa carte et ses decks au hasard.
 pub fn lire_regles(n: &[f64]) -> jeu::Regles {
     let (fiches, suite) = n.split_at(NOMS.len() * PAR_FICHE);
     let (carte, suite) = suite.split_at(CASES);
@@ -70,7 +71,9 @@ pub fn lire_regles(n: &[f64]) -> jeu::Regles {
         couts: [std::array::from_fn(|i| suite[6 + i] as i32); 2],
         gears: [std::array::from_fn(|i| suite[12 + i] as u8); 2],
         deck_cache: suite.len() > 14,
-        tarifs: suite[14..].iter().map(|&v| v as i32).collect(),
+        tarifs: suite[14..].iter().take(tous::UNITES).map(|&v| v as i32).collect(),
+        cartes: suite.get(14 + tous::UNITES..).unwrap_or(&[]).chunks_exact(CASES)
+            .map(|c| c.iter().map(|&l| l as u8).collect()).collect(),
     }
 }
 
