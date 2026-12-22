@@ -164,9 +164,17 @@
     dessiner();
   }
 
+  // Un bouton avec une icône : son nom reste écrit dans la bulle et pour les lecteurs d'écran.
+  function icone(bouton, dessin, nom) {
+    if (bouton.title === nom) return;
+    bouton.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#b-${dessin}"/></svg>`;
+    bouton.title = nom;
+    bouton.setAttribute("aria-label", nom);
+  }
+
   function boutons() {
     const pret = moteurPret && equipes.some((e) => e.camp === 0) && equipes.some((e) => e.camp === 1);
-    if (moteurPret) el("lancer").textContent = !combat ? "▶\uFE0E Lancer" : joue ? "❚❚ Pause" : t >= combat.duree ? "▶\uFE0E Revoir" : "▶\uFE0E Reprendre";
+    if (moteurPret) icone(el("lancer"), ...(!combat ? ["lire", "Lancer"] : joue ? ["pause", "Pause"] : t >= combat.duree ? ["relancer", "Revoir"] : ["lire", "Reprendre"]));
     el("lancer").disabled = !pret;
     el("chercher").disabled = !pret;
     el("retour").disabled = !combat;
@@ -190,7 +198,7 @@
     const f = PAGE.unites[nom], s = PAGE.stats[nom];
     const image = (src) => (src ? `<img src="${src}" alt="">` : '<span class="sans-image"></span>');
     const plein = choisie && choisie.tiers.length >= 2;
-    boite.innerHTML = `<h3><a href="${f.lien}">${nom}</a> ${choisie ? `<span class="aide">coût ${cout(choisie)}</span> <button type="button" id="retirer">Retirer</button>` : ""}</h3>
+    boite.innerHTML = `<h3><a href="${f.lien}">${nom}</a> ${choisie ? `<span class="aide">coût ${cout(choisie)}</span> <button type="button" id="retirer" class="bouton-ico" title="Retirer" aria-label="Retirer"><svg class="ico" aria-hidden="true"><use href="#b-corbeille"/></svg></button>` : ""}</h3>
       <p class="aide">${s.vie} PV (+${s.amelioration_vie} par amélioration), ${s.degats} dégâts, ${nombre(s.intervalle_attaque)} s, portée ${s.portee}</p>` +
       f.capacites.map((c) => {
         const tier = Number(c.nom[1]);

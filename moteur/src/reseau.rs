@@ -1,7 +1,8 @@
 //! Le cerveau de l'IA : de petits réseaux. Un pour choisir, un pour estimer ses chances pendant les
 //! achats, et un « juge » (facultatif) pour estimer ses chances juste après un combat.
 
-use crate::jeu::{Hasard, ACTIONS, VUE};
+use crate::jeu::{Hasard, Partie, Regles, ACTIONS, VUE};
+use crate::tous::{self, General};
 
 #[derive(Clone)]
 struct Couche {
@@ -27,17 +28,32 @@ impl Couche {
     }
 }
 
+/// Deux genres : le « spécialiste » d'un seul deck, et le « général », qui connaît toutes les unités.
+#[derive(Clone)]
+pub enum Reseaux {
+    Specialiste(Box<Specialiste>),
+    General(Box<General>),
+}
+
 pub struct Cerveau {
+    pub reseaux: Reseaux,
+    /// D'autres joueurs, pour imaginer l'adversaire. Leur « note » ne sert pas.
+    pub autres: Vec<Cerveau>,
+}
+
+#[derive(Clone)]
+pub struct Specialiste {
     choix: [Couche; 3],
     note: [Couche; 3],
     juge: Option<[Couche; 3]>,
-    /// D'autres joueurs, pour imaginer l'adversaire. Leur « note » ne sert pas.
-    pub autres: Vec<Cerveau>,
 }
 
 impl Cerveau {
     /// nombres : le fichier cerveau.bin (poids puis biais de chaque couche, choix, note, puis juge).
     pub fn lire(nombres: &[f32]) -> Option<Cerveau> {
+        if nombres.first() == Some(&tous::MARQUE) {
+            return General::lire(nombres).map(|g| Cerveau { reseaux: Reseaux::General(Box::new(g)), autres: Vec::new() });
+        }
         let taille = |c: usize, s: usize| (VUE + 1) * c + (c + 1) * c + (c + 1) * s;
         let base = |c: usize| taille(c, ACTIONS) + taille(c, 1);
         // Après le juge, il peut y avoir le « choix » d'autres joueurs, pour imaginer des styles différents.
@@ -61,17 +77,22 @@ impl Cerveau {
             ici += sorties;
             Couche { entrees, sorties, poids, biais }
         };
-        let mut c = Cerveau {
+        let s = Specialiste {
             choix: [couche(VUE, cache), couche(cache, cache), couche(cache, ACTIONS)],
             note: [couche(VUE, cache), couche(cache, cache), couche(cache, 1)],
             juge: avec_juge.then(|| [couche(VUE, cache), couche(cache, cache), couche(cache, 1)]),
-            autres: Vec::new(),
         };
+        let mut c = Cerveau { reseaux: Reseaux::Specialiste(Box::new(s.clone())), autres: Vec::new() };
         for _ in 0..autres {
             let choix = [couche(VUE, cache), couche(cache, cache), couche(cache, ACTIONS)];
-            c.autres.push(Cerveau { choix, note: c.note.clone(), juge: None, autres: Vec::new() });
+            let s = Specialiste { choix, note: s.note.clone(), juge: None };
+            c.autres.push(Cerveau { reseaux: Reseaux::Specialiste(Box::new(s)), autres: Vec::new() });
         }
         Some(c)
+    }
+
+    pub fn general(&self) -> bool {
+        matches!(self.reseaux, Reseaux::General(_))
     }
 
     /// Les joueurs qu'elle imagine en face : elle-même une fois sur deux, sinon un autre style.
@@ -90,18 +111,27 @@ impl Cerveau {
     }
 
     /// Ses chances, de -1 (perdu) à 1 (gagné).
-    pub fn valeur(&self, vue: &[f32]) -> f32 {
-        Self::passer(&self.note, vue)[0].clamp(-1.0, 1.0)
+    pub fn valeur(&self, p: &Partie, r: &Regles, camp: usize) -> f32 {
+        match &self.reseaux {
+            Reseaux::Specialiste(s) => Self::passer(&s.note, &p.voir(r, camp))[0].clamp(-1.0, 1.0),
+            Reseaux::General(g) => g.note.valeur(&tous::voir(p, r, camp)),
+        }
     }
 
     /// Pareil, juste après un combat, quand les nouvelles cartes ne sont pas encore tirées.
-    pub fn apres_combat(&self, vue: &[f32]) -> f32 {
-        Self::passer(self.juge.as_ref().unwrap_or(&self.note), vue)[0].clamp(-1.0, 1.0)
+    pub fn apres_combat(&self, p: &Partie, r: &Regles, camp: usize) -> f32 {
+        match &self.reseaux {
+            Reseaux::Specialiste(s) => Self::passer(s.juge.as_ref().unwrap_or(&s.note), &p.voir(r, camp))[0].clamp(-1.0, 1.0),
+            Reseaux::General(g) => g.juge.as_ref().unwrap_or(&g.note).valeur(&tous::voir(p, r, camp)),
+        }
     }
 
     /// La part de confiance donnée à chaque décision permise.
-    pub fn probabilites(&self, vue: &[f32], permises: &[bool]) -> Vec<f32> {
-        let mut s = Self::passer(&self.choix, vue);
+    pub fn probabilites(&self, p: &Partie, r: &Regles, camp: usize, permises: &[bool]) -> Vec<f32> {
+        let mut s = match &self.reseaux {
+            Reseaux::Specialiste(s) => Self::passer(&s.choix, &p.voir(r, camp)),
+            Reseaux::General(g) => g.notes(&tous::voir(p, r, camp)),
+        };
         let max = s.iter().zip(permises).filter(|(_, &ok)| ok).fold(f32::MIN, |m, (&v, _)| m.max(v));
         let mut total = 0.0;
         for (v, &ok) in s.iter_mut().zip(permises) {

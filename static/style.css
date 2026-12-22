@@ -203,6 +203,10 @@ summary { padding: 6px 9px; cursor: pointer; font-weight: bold; background: #2d3
 #simu h2 { margin: 18px 0 8px; }
 #simu section > h2:first-child { margin-top: 0; font-size: 24px; }
 #carte { flex: 1; min-width: 100px; }
+.ico { display: inline-block; width: 22px; height: 22px; vertical-align: middle; pointer-events: none; }
+.ico svg { display: block; width: 100%; height: 100%; }
+.bouton-ico { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 42px; height: 36px; padding: 0 9px; }
+.bouton-ico img { width: 26px; height: 26px; object-fit: contain; }
 .barre { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 button:disabled { opacity: .45; cursor: default; }
 button:disabled:hover { background: var(--bleu); }

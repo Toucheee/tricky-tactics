@@ -4,8 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use crate::jeu::*;
-use crate::recherche::{bouger, changer_gear, instinct, tous_les_achats, Recherche, Reglages};
+use crate::recherche::{bouger, changer_gear, instinct, regles_du_match, tous_les_achats, Recherche, Reglages};
 use crate::reseau::{tirer, Cerveau};
+use crate::tous;
 
 /// Octets par leçon : 34 nombres, 300 bits de plateau, 198 bits de décisions permises, la
 /// décision, puis l'avantage et le résultat (voir FORMAT dans ia/apprendre.py).
@@ -30,10 +31,30 @@ pub fn ecrire(sortie: &mut Vec<u8>, vue: &[f32; VUE], permises: &[bool; ACTIONS]
     sortie.extend(b.to_le_bytes());
 }
 
+/// Pareil pour le cerveau « toutes unités » (voir FORMAT dans ia/tous.py).
+pub const LECON_GENERALE: usize = 12 * 8 + tous::COMMUN * 4 + 34;
+
+/// Une leçon, telle que ce genre de cerveau voit le match.
+pub fn lecon(sortie: &mut Vec<u8>, general: bool, p: &Partie, r: &Regles, camp: usize, permises: &[bool; ACTIONS], action: usize, a: f32, b: f32) {
+    if !general {
+        return ecrire(sortie, &p.voir(r, camp), permises, action, a, b);
+    }
+    let v = tous::voir(p, r, camp);
+    sortie.extend(v.unites.as_flattened());
+    v.commun.iter().for_each(|x| sortie.extend(x.to_le_bytes()));
+    let mut bits = [0u8; 25];
+    for (i, v) in permises.iter().enumerate() {
+        bits[i / 8] |= (*v as u8) << (i % 8);
+    }
+    sortie.extend(bits);
+    sortie.push(action as u8);
+    sortie.extend(a.to_le_bytes());
+    sortie.extend(b.to_le_bytes());
+}
+
 struct Pas {
-    vue: [f32; VUE],
-    permises: [bool; ACTIONS],
-    action: usize,
+    /// La leçon déjà écrite ; ses 8 derniers octets (avantage, résultat) sont remplis à la fin du match.
+    octets: Vec<u8>,
     valeur: f32,
 }
 
@@ -54,6 +75,7 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                     let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64));
                     h.0 = h.suivant();
                     let eleve = n % 2;
+                    let r = &regles_du_match(r, &mut h);
                     let mut p = Partie::nouvelle(r, &mut h);
                     let mut pas: [Vec<Pas>; 2] = [Vec::new(), Vec::new()];
                     while !p.finie() {
@@ -61,11 +83,13 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                             let apprend = camp == eleve || adversaires[n] == 0;
                             let c = &cerveaux[if apprend { 0 } else { adversaires[n] as usize }];
                             for essai in 0.. {
-                                let (vue, permises) = (p.voir(r, camp), p.permises(r, camp));
+                                let permises = p.permises(r, camp);
                                 // Jamais plus de 60 décisions : au-delà, elle se dit prête.
-                                let action = if essai == 60 { PRET } else { tirer(&c.probabilites(&vue, &permises), &mut h).unwrap_or(PRET) };
+                                let action = if essai == 60 { PRET } else { tirer(&c.probabilites(&p, r, camp, &permises), &mut h).unwrap_or(PRET) };
                                 if apprend {
-                                    pas[camp].push(Pas { vue, permises, action, valeur: c.valeur(&vue) });
+                                    let mut octets = Vec::with_capacity(LECON_GENERALE);
+                                    lecon(&mut octets, c.general(), &p, r, camp, &permises, action, 0.0, 0.0);
+                                    pas[camp].push(Pas { octets, valeur: c.valeur(&p, r, camp) });
                                 }
                                 if p.jouer(r, camp, action, &mut h) {
                                     break;
@@ -86,7 +110,9 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                             apres = e.valeur;
                         }
                         for (e, a) in pas[camp].iter().zip(a) {
-                            ecrire(&mut octets, &e.vue, &e.permises, e.action, a, a + e.valeur);
+                            octets.extend(&e.octets[..e.octets.len() - 8]);
+                            octets.extend(a.to_le_bytes());
+                            octets.extend((a + e.valeur).to_le_bytes());
                         }
                     }
                     notes.push((n, p.note(eleve)));
@@ -111,7 +137,6 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
     std::thread::scope(|s| {
         for _ in 0..fils {
             s.spawn(|| {
-                let recherche = Recherche::new(r, cerveau, Reglages { adversaires: 0, essais: 0, mains: 0 });
                 let mut octets = Vec::new();
                 loop {
                     let n = suivant.fetch_add(1, Ordering::Relaxed);
@@ -120,8 +145,10 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
                     }
                     let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64));
                     h.0 = h.suivant();
+                    let r = &regles_du_match(r, &mut h);
                     let mut p = Partie::nouvelle(r, &mut h);
-                    let mut vues: Vec<(usize, [f32; VUE])> = Vec::new();
+                    let recherche = Recherche::new(r, cerveau, Reglages { adversaires: 0, essais: 0, mains: 0 });
+                    let mut vues: Vec<Partie> = Vec::new();
                     while !p.finie() {
                         for camp in 0..2 {
                             if h.entier(3) > 0 {
@@ -133,7 +160,7 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
                                     p.relancer(camp, &mut h);
                                 }
                             }
-                            let achats = tous_les_achats(&p.joueurs[camp], r);
+                            let achats = tous_les_achats(&p.joueurs[camp], &r.couts[camp]);
                             recherche.acheter(&mut p, camp, &achats[h.entier(achats.len())], None, &mut h);
                             for _ in 0..h.entier(4) {
                                 bouger(&mut p, camp, &mut h);
@@ -150,14 +177,15 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
                         let (gagnant, _) = p.combat(r, h.entier(2) as u8);
                         p.finir_manche(gagnant);
                         if !p.finie() {
-                            vues.push((0, p.voir(r, 0)));
-                            vues.push((1, p.voir(r, 1)));
+                            vues.push(p.clone());
                         }
                         p.remplir(0, &mut h);
                         p.remplir(1, &mut h);
                     }
-                    for (camp, vue) in &vues {
-                        ecrire(&mut octets, vue, &[false; ACTIONS], 0, 0.0, p.note(*camp));
+                    for vue in &vues {
+                        for camp in 0..2 {
+                            lecon(&mut octets, cerveau.general(), vue, r, camp, &[false; ACTIONS], 0, 0.0, p.note(camp));
+                        }
                     }
                 }
                 tout.lock().unwrap().extend(octets);

@@ -21,9 +21,9 @@
       <select id="carte" aria-label="Carte">
         {% for nom in page.cartes %}<option>{{ nom }}</option>{% endfor %}
       </select>
-      <button type="button" id="annuler" disabled>Annuler</button>
-      <button type="button" id="echanger" title="Échanger les deux camps">Échanger</button>
-      <button type="button" id="vider">Vider</button>
+      <button type="button" id="annuler" class="bouton-ico" title="Annuler" aria-label="Annuler" disabled><svg class="ico" aria-hidden="true"><use href="#b-annuler"/></svg></button>
+      <button type="button" id="echanger" class="bouton-ico" title="Échanger les deux camps" aria-label="Échanger les deux camps"><svg class="ico" aria-hidden="true"><use href="#b-echanger"/></svg></button>
+      <button type="button" id="vider" class="bouton-ico" title="Vider le plateau" aria-label="Vider le plateau"><svg class="ico" aria-hidden="true"><use href="#b-corbeille"/></svg></button>
     </div>
     <p class="camp adverse"><b>Adversaire</b> <span id="total-1"></span><span id="chrono"></span></p>
     <div id="cadre">
@@ -35,7 +35,7 @@
     <p class="camp toi"><b>Toi</b> <span id="total-0"></span></p>
     <div class="barre" id="lecture">
       <button type="button" id="lancer" disabled>Chargement...</button>
-      <button type="button" id="retour" title="Revenir au placement" disabled>&#9632;&#xFE0E; Placement</button>
+      <button type="button" id="retour" class="bouton-ico" title="Revenir au placement" aria-label="Revenir au placement" disabled><svg class="ico" aria-hidden="true"><use href="#b-stop"/></svg></button>
       <input type="range" id="temps" min="0" max="1" value="0" step="10" aria-label="Moment du combat" disabled>
       <select id="vitesse" aria-label="Vitesse">
         <option value="0.25">x0,25</option><option value="0.5">x0,5</option><option value="1" selected>x1</option>
@@ -55,15 +55,15 @@
     </table></div>
     <h2>S'entraîner</h2>
     <div class="barre">
-      <button type="button" id="hasard">Adversaire au hasard</button>
-      <button type="button" id="chercher" disabled>Chercher un meilleur placement</button>
+      <button type="button" id="hasard" class="bouton-ico" title="Adversaire au hasard" aria-label="Adversaire au hasard"><svg class="ico" aria-hidden="true"><use href="#b-des"/></svg></button>
+      <button type="button" id="chercher" class="bouton-ico" title="Chercher un meilleur placement" aria-label="Chercher un meilleur placement" disabled><svg class="ico" aria-hidden="true"><use href="#b-chercher"/></svg></button>
     </div>
-    <p class="aide">Au hasard : une équipe adverse du même coût que la tienne. Chercher : essaie d'autres places pour tes unités pendant 10 s.</p>
+    <p class="aide">Dé : une équipe adverse du même coût que la tienne. Loupe : essaie d'autres places pour tes unités pendant 10 s.</p>
     <h2>Mes combats</h2>
     <div class="barre">
       <input id="nom-combat" maxlength="40" placeholder="Nom du combat" aria-label="Nom du combat">
-      <button type="button" id="garder">Garder</button>
-      <button type="button" id="lien">Copier le lien</button>
+      <button type="button" id="garder" class="bouton-ico" title="Garder ce combat" aria-label="Garder ce combat"><svg class="ico" aria-hidden="true"><use href="#b-garder"/></svg></button>
+      <button type="button" id="lien" class="bouton-ico" title="Copier le lien" aria-label="Copier le lien"><svg class="ico" aria-hidden="true"><use href="#b-lien"/></svg></button>
     </div>
     <ul id="gardes"></ul>
     <details id="journal"><summary>Journal du combat</summary><ol></ol></details>

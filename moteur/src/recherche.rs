@@ -7,6 +7,7 @@
 
 use crate::jeu::*;
 use crate::reseau::{prefere, tirer, Cerveau};
+use crate::tous::UNITES;
 
 #[derive(Clone, Copy)]
 pub struct Reglages {
@@ -39,6 +40,56 @@ impl Plan {
     }
 }
 
+/// Un adversaire imaginé : ce qu'il a posé, qui agit en premier, et son deck s'il a fallu le deviner.
+struct Adverse {
+    joueur: Joueur,
+    premier: u8,
+    regles: Option<Regles>,
+}
+
+/// Les règles d'un nouveau match : des decks neufs s'ils sont tirés au hasard, sinon toujours les mêmes.
+/// Même avec des decks au hasard, un match sur cinq se joue avec celui du joueur, connu des deux côtés.
+pub fn regles_du_match(r: &Regles, h: &mut Hasard) -> Regles {
+    let mut r = r.clone();
+    if !r.tarifs.is_empty() {
+        if h.entier(5) == 0 {
+            r.deck_cache = false;
+        } else {
+            crate::tous::deck_au_hasard(&mut r, 0, h);
+            crate::tous::deck_au_hasard(&mut r, 1, h);
+        }
+    }
+    r
+}
+
+/// Les règles vues par un joueur qui ne connaît du deck d'en face que ce qui a été montré.
+fn imaginer_deck(r: &Regles, vue: &Equipe, camp: usize, h: &mut Hasard) -> Regles {
+    let mut r = r.clone();
+    let montres: Vec<u8> = vue.liste().iter().map(|p| p.nom).collect();
+    let gears: Vec<u8> = vue.liste().iter().filter(|p| p.gear > 0).map(|p| p.gear - 1).collect();
+    let mut noms: Vec<u8> = montres.iter().map(|&i| r.noms[camp][i as usize]).collect();
+    for i in (0..6).filter(|i| !montres.contains(i)) {
+        let nom = loop {
+            let n = h.entier(UNITES) as u8;
+            if !noms.contains(&n) {
+                break n;
+            }
+        };
+        noms.push(nom);
+        r.noms[camp][i as usize] = nom;
+        r.couts[camp][i as usize] = r.tarifs[nom as usize];
+    }
+    for g in (0..2u8).filter(|g| !gears.contains(g)) {
+        r.gears[camp][g as usize] = loop {
+            let n = h.entier(11) as u8 + 1;
+            if r.gears[camp][1 - g as usize] != n {
+                break n;
+            }
+        };
+    }
+    r
+}
+
 pub struct Recherche<'a> {
     pub r: &'a Regles,
     pub cerveau: &'a Cerveau,
@@ -53,7 +104,7 @@ pub fn instinct(p: &mut Partie, r: &Regles, camp: usize, c: &Cerveau, h: &mut Ha
     for _ in 0..40 {
         let mut ok = p.permises(r, camp);
         ok[RELANCER] &= relancer;
-        let parts = c.probabilites(&p.voir(r, camp), &ok);
+        let parts = c.probabilites(p, r, camp, &ok);
         let a = if sur { prefere(&parts) } else { tirer(&parts, h).unwrap_or(PRET) };
         if p.jouer(r, camp, a, h) {
             return;
@@ -136,8 +187,8 @@ pub fn changer_gear(j: &mut Joueur, h: &mut Hasard) {
 pub type Achats = Vec<(usize, u8)>;
 
 /// Tous les achats possibles avec les cartes en main, sans doublon.
-pub fn tous_les_achats(j: &Joueur, r: &Regles) -> Vec<Achats> {
-    fn suite(j: &Joueur, r: &Regles, place: usize, ici: &mut Achats, liste: &mut Vec<Achats>, vus: &mut Vec<Vec<(u8, u8)>>, main: &[u8; 3]) {
+pub fn tous_les_achats(j: &Joueur, couts: &[i32; 6]) -> Vec<Achats> {
+    fn suite(j: &Joueur, couts: &[i32; 6], place: usize, ici: &mut Achats, liste: &mut Vec<Achats>, vus: &mut Vec<Vec<(u8, u8)>>, main: &[u8; 3]) {
         if place == 3 {
             let mut cle: Vec<(u8, u8)> = ici.iter().map(|&(p, t)| (main[p], t)).collect();
             cle.sort();
@@ -147,31 +198,31 @@ pub fn tous_les_achats(j: &Joueur, r: &Regles) -> Vec<Achats> {
             }
             return;
         }
-        suite(j, r, place + 1, ici, liste, vus, main);
+        suite(j, couts, place + 1, ici, liste, vus, main);
         let nom = main[place];
-        if nom >= 6 || r.couts[nom as usize] > j.energie {
+        if nom >= 6 || couts[nom as usize] > j.energie {
             return;
         }
         let mut k = *j;
-        k.energie -= r.couts[nom as usize];
+        k.energie -= couts[nom as usize];
         if let Some(i) = j.equipe.unite(nom) {
             for t in j.tiers_possibles(i) {
                 let mut k = k;
                 k.equipe.pieces[i].tiers |= 1 << t;
                 ici.push((place, t));
-                suite(&k, r, place + 1, ici, liste, vus, main);
+                suite(&k, couts, place + 1, ici, liste, vus, main);
                 ici.pop();
             }
         } else {
             k.equipe.pieces[k.equipe.nombre] = Piece { nom, neuve: true, ..Piece::default() };
             k.equipe.nombre += 1;
             ici.push((place, 0));
-            suite(&k, r, place + 1, ici, liste, vus, main);
+            suite(&k, couts, place + 1, ici, liste, vus, main);
             ici.pop();
         }
     }
     let (mut liste, mut vus) = (Vec::new(), Vec::new());
-    suite(j, r, 0, &mut Vec::new(), &mut liste, &mut vus, &j.main);
+    suite(j, couts, 0, &mut Vec::new(), &mut liste, &mut vus, &j.main);
     liste
 }
 
@@ -181,19 +232,22 @@ impl<'a> Recherche<'a> {
     }
 
     /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que l'IA.
-    fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<(Joueur, u8)> {
+    /// Si son deck est caché, chaque équipe imaginée complète au hasard ce qu'il a déjà montré.
+    fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
         let (autre, styles) = (1 - camp, self.cerveau.adversaires());
         (0..self.reglages.adversaires).map(|n| {
+            let regles = self.r.deck_cache.then(|| imaginer_deck(self.r, &base.vus[autre], autre, h));
+            let r = regles.as_ref().unwrap_or(self.r);
             let mut m = base.clone();
             m.remplir(autre, h);
             if n % 4 == 3 {
-                let achats = tous_les_achats(&m.joueurs[autre], self.r);
+                let achats = tous_les_achats(&m.joueurs[autre], &r.couts[autre]);
                 let choix = &achats[h.entier(achats.len())];
-                self.acheter(&mut m, autre, choix, None, h);
+                Recherche::new(r, self.cerveau, self.reglages).acheter(&mut m, autre, choix, None, h);
                 bouger(&mut m, autre, h);
             }
-            instinct(&mut m, self.r, autre, styles[n % styles.len()], h, false, true);
-            (m.joueurs[autre], (n / 2 % 2) as u8)
+            instinct(&mut m, r, autre, styles[n % styles.len()], h, false, true);
+            Adverse { joueur: m.joueurs[autre], premier: (n / 2 % 2) as u8, regles }
         }).collect()
     }
 
@@ -211,7 +265,7 @@ impl<'a> Recherche<'a> {
                 if h.entier(4) == 0 {
                     return au_sort(libres, h);
                 }
-                let parts = self.cerveau.probabilites(&m.voir(self.r, camp), &m.permises(self.r, camp));
+                let parts = self.cerveau.probabilites(m, self.r, camp, &m.permises(self.r, camp));
                 let debut = ACHETER + nom as usize * 20;
                 tirer(&parts[debut..debut + 20], h).map(|c| c as u8)
             }).or_else(|| au_sort(libres, h));
@@ -222,14 +276,15 @@ impl<'a> Recherche<'a> {
     }
 
     /// Simule le combat contre des équipes imaginées, et estime la suite du match.
-    fn noter(&mut self, base: &Partie, camp: usize, plan: &mut Plan, adversaires: &[(Joueur, u8)], jusqua: usize) {
-        for (adversaire, premier) in &adversaires[plan.notes.len()..jusqua] {
+    fn noter(&mut self, base: &Partie, camp: usize, plan: &mut Plan, adversaires: &[Adverse], jusqua: usize) {
+        for Adverse { joueur: adversaire, premier, regles } in &adversaires[plan.notes.len()..jusqua] {
+            let r = regles.as_ref().unwrap_or(self.r);
             let mut m = base.clone();
             m.joueurs[camp] = plan.joueur;
             m.joueurs[1 - camp] = *adversaire;
-            let (gagnant, reste) = m.combat(self.r, *premier);
+            let (gagnant, reste) = m.combat(r, *premier);
             m.finir_manche(gagnant);
-            let suite = if m.finie() { m.note(camp) } else { self.cerveau.apres_combat(&m.voir(self.r, camp)) };
+            let suite = if m.finie() { m.note(camp) } else { self.cerveau.apres_combat(&m, r, camp) };
             let marge = if gagnant == camp as i8 { reste } else { -reste };
             plan.notes.push(suite + 0.03 * marge);
             self.combats += 1;
@@ -237,10 +292,10 @@ impl<'a> Recherche<'a> {
     }
 
     /// La meilleure façon trouvée de jouer les cartes en main.
-    fn chercher(&mut self, base: &Partie, camp: usize, adversaires: &[(Joueur, u8)], essais: usize, h: &mut Hasard) -> Plan {
+    fn chercher(&mut self, base: &Partie, camp: usize, adversaires: &[Adverse], essais: usize, h: &mut Hasard) -> Plan {
         let total = adversaires.len();
         let court = (total / 4).max(2).min(total);
-        let achats = tous_les_achats(&base.joueurs[camp], self.r);
+        let achats = tous_les_achats(&base.joueurs[camp], &self.r.couts[camp]);
         let plan = |joueur| Plan { joueur, notes: Vec::with_capacity(total) };
         let mut plans = vec![plan(base.joueurs[camp])];
         // Chaque achat possible, avec les cases que l'instinct propose, et l'instinct tout seul.

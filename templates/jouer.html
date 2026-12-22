@@ -8,7 +8,7 @@
 <div class="titre-partie"><h1>Jouer contre elle</h1><p class="aide">Même carte ({{ ia.carte }}) et même deck pour les deux. Le premier qui perd ses 3 cœurs a perdu.</p></div>
 <div id="partie">
   <section aria-label="Plateau">
-    <div class="bandeau rouge"><b>L'IA</b><span id="coeurs-adverse" class="coeurs"></span><span class="energie" id="energie-adverse" title="Son énergie"></span><span id="info-adverse"></span></div>
+    <div class="bandeau rouge"><b>L'IA</b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
     <div id="scene">
       <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
       <iframe id="film" title="Le combat" hidden></iframe>
@@ -27,7 +27,7 @@
       <div id="tes-gears" class="barre"></div>
       <div id="unite"></div>
       <div class="barre fin-manche">
-        <button type="button" id="pret">Combat !</button>
+        <button type="button" id="pret" title="Combat !" aria-label="Combat !"><svg class="ico" aria-hidden="true"><use href="#b-combat"/></svg></button>
         <button type="button" id="relancer"></button>
       </div>
     </div>

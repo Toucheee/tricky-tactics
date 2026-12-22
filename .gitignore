@@ -6,3 +6,5 @@ venv/
 *.mp4
 site/
 ia/resultats/
+# Les outils pour filmer le bac à sable (numéro du téléphone dedans)
+outils-films/

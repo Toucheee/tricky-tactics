@@ -6,6 +6,7 @@ pub mod entrainement;
 pub mod jeu;
 pub mod recherche;
 pub mod reseau;
+pub mod tous;
 
 use combat::{Combat, Fiche, Pion, CASES, NOMS};
 
@@ -57,16 +58,19 @@ pub unsafe extern "C" fn combattre(
     gagnant
 }
 
-/// Les règles d'un match : 26 fiches, 40 lettres de la carte, 6 unités, 6 coûts, 2 Gears.
+/// Les règles d'un match : 26 fiches, 40 lettres de la carte, 6 unités, 6 coûts, 2 Gears (le même deck
+/// pour les deux). Ensuite, au choix : les coûts des 24 unités, et chaque match tire ses decks au hasard.
 pub fn lire_regles(n: &[f64]) -> jeu::Regles {
     let (fiches, suite) = n.split_at(NOMS.len() * PAR_FICHE);
     let (carte, suite) = suite.split_at(CASES);
     jeu::Regles {
         fiches: lire_fiches(fiches),
         carte: carte.iter().map(|&l| l as u8).collect(),
-        noms: std::array::from_fn(|i| suite[i] as u8),
-        couts: std::array::from_fn(|i| suite[6 + i] as i32),
-        gears: std::array::from_fn(|i| suite[12 + i] as u8),
+        noms: [std::array::from_fn(|i| suite[i] as u8); 2],
+        couts: [std::array::from_fn(|i| suite[6 + i] as i32); 2],
+        gears: [std::array::from_fn(|i| suite[12 + i] as u8); 2],
+        deck_cache: suite.len() > 14,
+        tarifs: suite[14..].iter().map(|&v| v as i32).collect(),
     }
 }
 
@@ -129,11 +133,13 @@ pub unsafe extern "C" fn generer(
     if cerveaux.len() != nombre as usize {
         return -1;
     }
+    let general = cerveaux[0].general();
     let adversaires = std::slice::from_raw_parts(adversaires, matchs as usize);
     let (octets, resultats) = entrainement::generer(&r, &cerveaux, adversaires, graine as u64, fils as usize);
     std::slice::from_raw_parts_mut(notes, matchs as usize).copy_from_slice(&resultats);
-    let n = (octets.len() / entrainement::LECON).min(place as usize);
-    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * entrainement::LECON);
+    let taille = if general { entrainement::LECON_GENERALE } else { entrainement::LECON };
+    let n = (octets.len() / taille).min(place as usize);
+    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * taille);
     n as i32
 }
 
@@ -150,9 +156,11 @@ pub unsafe extern "C" fn generer_apres(
     let Some(cerveau) = reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) else {
         return -1;
     };
+    let general = cerveau.general();
     let octets = entrainement::apres_combats(&r, &cerveau, matchs as usize, graine as u64, fils as usize);
-    let n = (octets.len() / entrainement::LECON).min(place as usize);
-    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * entrainement::LECON);
+    let taille = if general { entrainement::LECON_GENERALE } else { entrainement::LECON };
+    let n = (octets.len() / taille).min(place as usize);
+    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * taille);
     n as i32
 }
 

@@ -26,8 +26,7 @@
   window.portees = function (u, carte, portee, unites) {
     const ici = [u.x, u.y], devant = u.camp ? 1 : -1, droite = u.camp ? -1 : 1, t = (n) => u.tiers.includes(n);
     const zones = [], ajouter = (genre, texte, cases) => { cases = cases.filter(dedans); if (cases.length) zones.push({ genre, texte, cases }); };
-    let poussees = [];                               // les unités que sa roulade a déplacées
-    const occupee = ([x, y]) => poussees.some((c) => c[0] === x && c[1] === y) || unites.some((v) => v.x === x && v.y === y && !(v.x === u.x && v.y === u.y));
+    const occupee = ([x, y]) => unites.some((v) => v.x === x && v.y === y && !(v.x === u.x && v.y === u.y));
     const pleine = ([x, y]) => PLEIN.includes(carte[y][x]);
     const poussee = ([x, y]) => [[x, y + devant], [x + droite, y + devant], [x - droite, y + devant], [x + droite, y], [x - droite, y]].find((c) => dedans(c) && !occupee(c) && !pleine(c));
 
@@ -36,9 +35,10 @@
     ajouter("portee", portee === 1 ? "Portée : les cases autour" : portee > 12 ? "Portée : tout le plateau" : `Portée : ${portee} cases`,
       toutes.filter((c) => (portee === 1 ? autour(ici, c) === 1 : ecart(ici, c) > 0 && ecart(ici, c) <= portee && (u.nom === "Lobber" || voit(carte, ici, c)))));
 
-    let depart = ici;                                // d'où part le Frog Charm
+    const saute = u.gear === "frog_charm";           // il annule la roulade, le chapeau et le miel (filmé)
     if (u.nom === "Haymaker" && carte[u.y][u.x] === "P") ajouter("racines", "Sur des ronces : il ne roule pas", [ici]);
-    else if (u.nom === "Haymaker") {
+    else if (u.nom === "Haymaker" && !saute) {
+      let depart = ici;
       const chemin = [1, 2, 3].map((n) => [u.x, u.y + n * devant]).filter(dedans);
       ajouter("passage", "Traverse et blesse (5 dégâts)", chemin);
       for (const c of [...chemin].reverse()) {
@@ -46,7 +46,6 @@
         const libre = poussee(c);
         if (libre) {
           depart = pleine(c) ? libre : c;
-          if (depart === c) poussees = [libre];
           break;
         }
       }
@@ -58,12 +57,12 @@
       ajouter("racines", `Racines : 6 dégâts et ${t(1) ? 5 : 3} s sur place`, [[u.x, u.y + 4 * devant]]);
       if (t(3)) ajouter("bouclier", "Alliés à côté : +10 de bouclier", [[u.x - 1, u.y], [u.x + 1, u.y]]);
     }
-    if (u.nom === "Garden Gnome") {
+    if (u.nom === "Garden Gnome" && !saute) {
       const ligne = [];
       for (let y = u.y + devant; y >= 0 && y < 8; y += devant) { ligne.push([u.x, y]); if (CACHE_VUE.includes(carte[y][u.x])) break; }
       ajouter("bombe", `Chapeau : ${t(1) ? 20 : 12} dégâts au premier ennemi de la ligne`, ligne);
     }
-    if (u.nom === "Beekeeper") ajouter("miel", `Miel : soigne ${t(1) ? 3 : 2} PV par seconde`, toutes.filter((c) => autour(ici, c) <= 1));
+    if (u.nom === "Beekeeper" && !saute) ajouter("miel", `Miel : soigne ${t(1) ? 3 : 2} PV par seconde`, toutes.filter((c) => autour(ici, c) <= 1));
     if (u.nom === "Juggernut") ajouter("bombe", `SPECIAL! : ${t(2) ? 10 : 4} dégâts et étourdit`, toutes.filter((c) => ecart(ici, c) <= (t(1) ? 3 : 2)));
     if (u.nom === "Seedling") ajouter("bombe", `Explose en mourant : ${t(1) ? 15 : 10} dégâts et étourdit`, toutes.filter((c) => ecart(ici, c) <= (t(2) ? 3 : 2)));
     if (u.nom === "Frog Witch") ajouter("arrivee", "SPECIAL! : ses squelettes sortent ici",
@@ -74,11 +73,12 @@
       const [x, y] = [u.x, u.y + 3 * devant];
       ajouter("bombe", "Acorn Bomb : 6 dégâts", [[x, y], [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]);
     }
-    if (u.gear === "frog_charm") {
-      const c = [1, 2, 3].map((n) => [depart[0], depart[1] + n * devant]);
+    if (saute) {
+      const c = [1, 2, 3].map((n) => [u.x, u.y + n * devant]);
       const libre = (k) => dedans(k) && !occupee(k) && !pleine(k);
       const saut = libre(c[2]) ? c[2] : (dedans(c[2]) && poussee(c[2])) || (libre(c[1]) && c[1]) || (libre(c[0]) && c[0]);
-      if (saut) ajouter("arrivee", "Frog Charm : elle saute ici", [saut]);
+      const perdu = { "Haymaker": " (sans rouler)", "Garden Gnome": " (sans lancer son chapeau)", "Beekeeper": " (sans poser son miel)" }[u.nom] || "";
+      if (saut) ajouter("arrivee", "Frog Charm : elle saute ici" + perdu, [saut]);
     }
     return zones;
   };

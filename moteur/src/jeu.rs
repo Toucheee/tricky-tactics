@@ -40,14 +40,19 @@ impl Hasard {
     }
 }
 
-/// Ce qui ne change pas pendant un match : la carte, le deck et les chiffres des unités.
+/// Ce qui ne change pas pendant un match : la carte, le deck de chacun et les chiffres des unités.
+#[derive(Clone)]
 pub struct Regles {
     pub fiches: Vec<Fiche>,
     pub carte: Vec<u8>,
     /// Pour chaque unité du deck : son numéro dans combat::NOMS, et son coût.
-    pub noms: [u8; 6],
-    pub couts: [i32; 6],
-    pub gears: [u8; 2],
+    pub noms: [[u8; 6]; 2],
+    pub couts: [[i32; 6]; 2],
+    pub gears: [[u8; 2]; 2],
+    /// Vrai si personne ne connaît le deck d'en face : seulement ce qu'il a déjà montré.
+    pub deck_cache: bool,
+    /// Le coût des 24 unités, quand les decks sont tirés au hasard à chaque match (vide sinon).
+    pub tarifs: Vec<i32>,
 }
 
 impl Regles {
@@ -142,7 +147,7 @@ impl Partie {
                 e.pieces[e.nombre] = Piece { nom, case, neuve: true, offerte: true, ..Piece::default() };
                 e.nombre += 1;
             }
-            Joueur { coeurs: 3, energie: 7 - r.couts[0] - r.couts[1], relances: 3, main: [VIDE; 3], equipe: e }
+            Joueur { coeurs: 3, energie: 7 - r.couts[camp][0] - r.couts[camp][1], relances: 3, main: [VIDE; 3], equipe: e }
         };
         let mut p = Partie {
             joueurs: [joueur(0), joueur(1)], vus: [Equipe::default(); 2], manche: 1, resultats: [0; 8],
@@ -169,7 +174,7 @@ impl Partie {
     pub fn acheter(&mut self, r: &Regles, camp: usize, place: usize, case: u8) {
         let j = &mut self.joueurs[camp];
         let nom = j.main[place];
-        j.energie -= r.couts[nom as usize];
+        j.energie -= r.couts[camp][nom as usize];
         j.main[place] = VIDE;
         j.equipe.pieces[j.equipe.nombre] = Piece { nom, case, neuve: true, ..Piece::default() };
         j.equipe.nombre += 1;
@@ -178,7 +183,7 @@ impl Partie {
     pub fn ameliorer(&mut self, r: &Regles, camp: usize, place: usize, tier: u8) {
         let j = &mut self.joueurs[camp];
         let nom = j.main[place];
-        j.energie -= r.couts[nom as usize];
+        j.energie -= r.couts[camp][nom as usize];
         j.main[place] = VIDE;
         let i = j.equipe.unite(nom).unwrap();
         j.equipe.pieces[i].tiers |= 1 << tier;
@@ -198,8 +203,8 @@ impl Partie {
                 let (x, y) = (p.case as i32 % 5, p.case as i32 / 5 + 4);
                 let (x, y) = if camp == 1 { (4 - x, 7 - y) } else { (x, y) };
                 l.push(Pion {
-                    nom: r.noms[p.nom as usize], camp: camp as u8, x, y, tiers: p.tiers,
-                    gear: if p.gear == 0 { 0 } else { r.gears[p.gear as usize - 1] },
+                    nom: r.noms[camp][p.nom as usize], camp: camp as u8, x, y, tiers: p.tiers,
+                    gear: if p.gear == 0 { 0 } else { r.gears[camp][p.gear as usize - 1] },
                 });
             }
         }
@@ -257,7 +262,7 @@ impl Partie {
     pub fn energie_adverse(&self, r: &Regles, camp: usize) -> i32 {
         let autre = 1 - camp;
         let recu: i32 = 7 + self.resultats[..self.jouees].iter().map(|&g| 7 + (g != autre as i8) as i32).sum::<i32>();
-        recu - self.vus[autre].liste().iter().map(|p| r.couts[p.nom as usize] * (1 + p.tiers.count_ones() as i32)).sum::<i32>()
+        recu - self.vus[autre].liste().iter().map(|p| r.couts[autre][p.nom as usize] * (1 + p.tiers.count_ones() as i32)).sum::<i32>()
     }
 
     // --- Ce que l'IA voit et peut faire (vue.py)
@@ -313,7 +318,7 @@ impl Partie {
         let libres = self.libres(camp);
         for nom in 0..6 {
             let u = j.equipe.unite(nom as u8);
-            if j.main.contains(&(nom as u8)) && r.couts[nom] <= j.energie {
+            if j.main.contains(&(nom as u8)) && r.couts[camp][nom] <= j.energie {
                 if let Some(i) = u {
                     for t in j.tiers_possibles(i) {
                         m[AMELIORER + nom * 3 + t as usize - 1] = true;

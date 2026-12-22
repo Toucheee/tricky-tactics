@@ -642,6 +642,84 @@ class TestCombat(unittest.TestCase):
                        carte=stockage.lire_json("cartes.json", {})["Marsh"])
         self.assertEqual([k[2:5] for k in c.journal if k[1] == "roule"], [[0, 1, 3]])
 
+    def test_frog_charm_annule_les_go_lents(self):
+        """Filmé : ils sautent en même temps que les autres, sans chapeau, ni roulade, ni miel."""
+        c = self.jouer(self.unite("Haymaker", 0, 0, 5, gear="frog_charm"), self.unite("Farmer", 1, 2, 0),
+                       self.unite("Garden Gnome", 0, 2, 5, gear="frog_charm"),
+                       self.unite("Beekeeper", 0, 4, 5, gear="frog_charm"))
+        debut = [k for k in c.journal if k[0] < 1500]
+        self.assertEqual([k for k in debut if k[1] in ("roule", "tir")], [])
+        self.assertEqual([k for k in debut if k[1] == "zone" and k[2] == "miel"], [])
+        sauts = [k for k in debut if k[1] == "saut"]
+        self.assertEqual(sorted(k[2:5] for k in sauts), [[0, 0, 2], [2, 2, 2], [3, 4, 2]])
+        self.assertEqual(len({k[0] for k in sauts}), 1)
+
+    def test_chapeau_contre_un_haymaker_qui_roule(self):
+        """Filmé dans les deux sens : collés, le chapeau le rate ; avec 1 ou 3 cases d'écart, il le touche."""
+        for ligne, touche in ((4, False), (5, True), (7, True)):
+            c = self.jouer(self.unite("Garden Gnome", 0, 1, ligne), self.unite("Haymaker", 1, 1, 3))
+            self.assertEqual([d for t, d in self.coups(c, 1) if t < 1500], [12] if touche else [], ligne)
+            c = self.jouer(self.unite("Haymaker", 0, 3, 4), self.unite("Garden Gnome", 1, 3, 7 - ligne))
+            self.assertEqual([d for t, d in self.coups(c, 0) if t < 1500], [12] if touche else [], ligne)
+
+    def test_desarmer_turtle_charm(self):
+        """Filmé : désarmé par un Root Wizard T2, il perd aussi la Defense déjà donnée."""
+        c = self.jouer(self.unite("Root Wizard", 0, 2, 5, [2]), self.unite("Farmer", 1, 2, 1, gear="turtle_charm"))
+        self.assertEqual([d for _, d in self.coups(c, 1)[:3]], [6, 3, 3])
+        self.assertEqual(c.gagnant, 0)
+
+    def test_piranha_n_est_pas_triple(self):
+        """Filmé : Slinger T3 + Piranha contre un bouclier, 14 dégâts (3 x 3 + 5), puis 3."""
+        c = self.jouer(self.unite("Slinger", 0, 2, 6, [3], gear="piranha"),
+                       self.unite("Farmer", 1, 2, 3, gear="shell_sprout"))
+        self.assertEqual([d for _, d in self.coups(c, 1)[:2]], [14, 3])
+
+    def test_case_prise_pendant_le_vol(self):
+        """Filmé : le Juggernut poussé garde sa case. Le Mossy Elk contourne par d1, lui revient en 1c."""
+        c = self.jouer(self.unite("Mossy Elk", 0, 2, 4, [1, 2]), self.unite("Juggernut", 1, 2, 3),
+                       self.unite("Lobber", 1, 2, 1))
+        trajets = [tuple(e[1:5]) for e in c.journal if e[1] in ("saut", "recule")]
+        self.assertEqual(trajets[:3], [("recule", 1, 2, 2), ("saut", 0, 3, 4), ("saut", 1, 2, 3)])
+
+    def test_deux_provocations(self):
+        """Filmé 5 fois : le Batter attaque toujours le Scarecrow posé en dernier, même plus loin."""
+        for a, b in (((1, 4), (3, 4)), ((3, 4), (1, 4)), ((3, 4), (2, 4)), ((2, 4), (3, 4)), ((2, 4), (1, 5))):
+            c = self.jouer(self.unite("Scarecrow", 0, *a), self.unite("Scarecrow", 0, *b), self.unite("Batter", 1, 2, 2))
+            premier = self.coups(c, 1)[0][0]
+            self.assertLess(premier, 3700, (a, b))      # au dernier film : 0,7 s plus tôt dans le jeu
+            self.assertFalse([t for t, _ in self.coups(c, 0) if t < premier], (a, b))
+
+    def test_squelette_a_cote_d_une_haie(self):
+        """Filmé sur Classic : la case de derrière est une haie, le trou s'ouvre en c3, du côté du Batter."""
+        carte = stockage.lire_json("cartes.json", {})["Classic"]
+        c = combat.Combat(self.donnees["tricksters"], [self.unite("Frog Witch", 0, 1, 5, [1, 3]), self.unite("Batter", 1, 4, 3)], carte)
+        c.jouer()
+        trous = [e[3] for e in c.journal if e[1] == "zone" and e[2] == "trou"][0]
+        self.assertEqual(sorted(map(tuple, trous)), [(0, 5), (1, 4), (2, 5), (2, 6)])
+
+    def test_enracine_on_ne_recule_pas(self):
+        """Filmé : enraciné, le Juggernut prend les 6 dégâts du Mossy Elk mais reste sur place."""
+        c = self.jouer(self.unite("Mossy Elk", 0, 2, 4, [2]), self.unite("Root Wizard", 0, 2, 6, [1]),
+                       self.unite("Juggernut", 1, 2, 2))
+        self.assertFalse([e for e in c.journal if e[1] == "recule"])
+        self.assertIn(6, [d for t, d in self.coups(c, 2) if t > 1000])
+
+    def test_deux_assassins_disparaissent_ensemble(self):
+        """Filmé : chacun arrive derrière la case que l'autre vient de quitter."""
+        c = self.jouer(self.unite("Assassin", 0, 2, 4, [1]), self.unite("Assassin", 1, 2, 3, [1]))
+        self.assertEqual([tuple(e[2:5]) for e in c.journal if e[1] == "teleporte"][:2], [(0, 1, 2), (1, 3, 5)])
+
+    def test_racines_avant_la_roulade_et_le_saut(self):
+        """Filmé : touché par un Root Wizard, même allié (T3), on ne roule pas et on ne saute pas."""
+        c = self.jouer(self.unite("Haymaker", 0, 0, 4), self.unite("Farmer", 0, 4, 6, gear="frog_charm"),
+                       self.unite("Haymaker", 1, 4, 3), self.unite("Root Wizard", 1, 0, 0))
+        self.assertEqual([k[2] for k in c.journal if k[1] == "roule"], [2])
+        self.assertEqual([k[2:5] for k in c.journal if k[1] == "saut"][0], [1, 4, 3])
+        c = self.jouer(self.unite("Haymaker", 0, 1, 5), self.unite("Farmer", 0, 4, 4, gear="frog_charm"),
+                       self.unite("Root Wizard", 0, 2, 5, [3]), self.unite("Batter", 1, 1, 2),
+                       self.unite("Root Wizard", 1, 4, 0, [1]))
+        self.assertEqual([k for k in c.journal if k[1] == "roule" or (k[1] == "saut" and k[0] < 1500)], [])
+
     def test_explosion_du_seedling(self):
         """Filmé avec T2 : un losange de 3 cases. Sans allié restant, rien n'explose."""
         def zones(c):

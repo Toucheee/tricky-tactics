@@ -175,6 +175,7 @@ class Unite:
         self.arrivee = 0
         self.brule = gear == "sun_dagger"    # Sun Dagger : elle brûle et reçoit moins de soins
         self.feu = 0            # change quand un Herbalist T3 éteint la brûlure
+        self.roulade = None      # le Haymaker qui roule : son début, sa ligne de départ, combien de cases
         self.fin_poussee = 0     # jusqu'à quand elle vole, poussée par un Mossy Elk
         self.cible_2 = None      # la deuxième cible du Lobber T2
         self.a_frappe = False    # son dernier geste était une attaque
@@ -191,6 +192,7 @@ class Unite:
         self.cumul = 0            # attaques cumulées (Batter, Slinger, Dart Thrower...)
         self.piranha = True       # la prochaine attaque a le bonus du Piranha
         self.coup_double = False  # Assassin T1
+        self.disparu = -1         # Assassin : l'instant de sa dernière téléportation
         self.epouvantails = 0
         self.zone = None          # le miel du Beekeeper
         self.inflige = self.recu = self.soigne = self.eliminations = 0
@@ -356,6 +358,8 @@ class Combat:
                 self.prevoir(int(duree), self.changer_rythme, u)
         if nom in NEGATIFS and u.nom == "Woodcarver" and u.a(3):
             self.ajouter_effet(u, "vitesse", 0.22, None, "colere", 3)
+        if nom == "desarme":      # filmé : la Defense de Turtle Charm part avec le Gear (revient-elle après ? estimé : non)
+            u.effets = [e for e in u.effets if e[3] != "tortue"]
         if nom == "inarretable":
             self.retirer(u, ("etourdi", "enracine", "provoque"))
         if nom == "invisible":
@@ -482,9 +486,14 @@ class Combat:
         self.noter("mot", u.id, mot)
 
     def go(self, u):
-        """Les capacités du début de combat."""
+        """Les capacités du début de combat.
+
+        Trois GO! mettent du temps à partir : le chapeau du Garden Gnome, la roulade du Haymaker et
+        le miel du Beekeeper. Le saut du Frog Charm les annule (filmé). Les autres sont immédiats.
+        """
         if not u.vivant:
             return
+        saute = self.gear(u) == "frog_charm"
         agit = True
         if u.nom == "Bucketeer":
             self.ajouter_effet(u, "defense", 0.75 if u.a(1) else 0.5, 6000 if u.a(2) else 4000)
@@ -494,9 +503,12 @@ class Combat:
             if u.a(3):
                 self.ajouter_effet(u, "vitesse_attaque", 0.5, 4000)
                 self.ajouter_effet(u, "degats", 1, 4000)
-            self.prevoir(ELAN[u.nom], self.chapeau, u)     # le même élan qu'une attaque (filmé)
+            if not saute:
+                self.prevoir(ELAN[u.nom], self.chapeau, u)     # le même élan qu'une attaque (filmé)
         elif u.nom == "Haymaker":
             pass                  # voir « roulades » : tous les Haymakers partent ensemble
+        elif u.nom == "Beekeeper" and saute:
+            pass
         elif u.nom == "Scarecrow":
             profondeur = 5 if u.a(2) else 3
             cases = [(u.x + dx, u.y + u.devant * n) for dx in (-1, 0, 1)
@@ -515,7 +527,7 @@ class Combat:
             u.zone = self.creer_miel(u.camp, carre(u.x, u.y), 3 if u.a(1) else 2,
                                      0.35 if u.a(2) else 0, u)
         elif u.nom == "Root Wizard":
-            self.prevoir(RETARD_GEAR, self.racines, u)     # filmé : après la Defense du Bucketeer
+            pass                  # voir « annonce » : juste après les autres effets immédiats
         else:
             agit = False
 
@@ -526,7 +538,7 @@ class Combat:
             self.noter("zone", "bombe", cases, 700)
             self.prevoir(1250, self.bombe, u, cases)        # filmé : elle explose juste avant le combat
         elif gear == "frog_charm":
-            self.prevoir(1000 if u.nom == "Haymaker" else RETARD_GEAR, self.avancer_de_3, u)
+            self.prevoir(RETARD_GEAR, self.avancer_de_3, u)
         elif gear == "shell_sprout":
             self.proteger(u, 2)
             self.prevoir(RETARD_GEAR + 1000, self.pousser_bouclier, u, 2)
@@ -647,10 +659,14 @@ class Combat:
         Filmé à Lineup : si une haie est devant, c'est elle qui prend les dégâts."""
         if not u.vivant:
             return
+        rouleur, dans = self.haymaker_en_face(u)
         y = u.y + u.devant
         while 0 <= y < LIGNES:
+            if rouleur and dans <= abs(y - u.y) * 125:
+                break                                  # il le croise avant cette case
             if self.terrain.get((u.x, y), ".") in BLOQUE_VUE:
                 self.prevoir(abs(y - u.y) * 125, self.abimer, (u.x, y), 20 if u.a(1) else 12, u)
+                rouleur = None
                 break
             e = self.cases.get((u.x, y))
             if e and e.camp != u.camp:
@@ -660,6 +676,30 @@ class Combat:
                 return
             y += u.devant
         self.noter("tir", u.id, u.x, u.y, u.x, y, int(abs(y - u.y) * 125), "chapeau")
+        if rouleur:
+            self.prevoir(dans, self.chapeau_touche, u, rouleur)
+
+    def haymaker_en_face(self, u):
+        """Le Haymaker qui roule vers ce Garden Gnome, et dans combien de ms le chapeau le croise.
+
+        Filmé : s'il était collé au Gnome, il est déjà passé derrière quand le chapeau part, et le
+        chapeau le rate. Avec une case d'écart ou plus, il est touché en pleine roulade.
+        """
+        choix = (None, 0)
+        for e in self.unites:
+            if not e.vivant or e.camp == u.camp or e.x != u.x or not e.roulade:
+                continue
+            depart, ligne, cases = e.roulade
+            reste = cases - (self.t - depart) / 300          # cases qu'il lui reste à rouler
+            loin = (ligne + e.devant * (cases - reste) - u.y) * u.devant
+            if loin <= 0:
+                continue
+            dans = loin / (1 / 125 + 1 / 300)
+            if dans > reste * 300:
+                dans = (loin - reste) * 125
+            if not choix[0] or dans < choix[1]:
+                choix = (e, dans)
+        return choix
 
     def chapeau_touche(self, u, e):
         if u.a(2):
@@ -681,12 +721,14 @@ class Combat:
     # rocher ou de l'eau. Chaque ennemi traversé prend 5 dégâts au moment du passage. S'il y a
     # quelqu'un sur la case d'arrivée, il prend sa place et le pousse d'une case. Si c'est de
     # l'eau ou un obstacle, c'est lui qui rebondit sur la case d'après (filmé 9 fois).
-    # Posé sur des ronces, il est enraciné et ne roule pas (filmé).
+    # Enraciné, par des ronces ou par un Root Wizard, il ne roule pas (filmé). Avec un Frog Charm,
+    # il saute avec les autres au lieu de rouler (filmé).
 
     def roulades(self):
         """Fait rouler tous les Haymakers en même temps."""
         rouleurs = [u for u in self.dans_l_ordre()
-                    if u.nom == "Haymaker" and not self.a_effet(u, "enracine")]
+                    if u.nom == "Haymaker" and not self.a_effet(u, "enracine")
+                    and self.gear(u) != "frog_charm"]
         for u in rouleurs:
             for e in self.unites:
                 devant = (e.y - u.y) * u.devant
@@ -699,6 +741,7 @@ class Combat:
         for u in rouleurs:
             chemin = [(u.x, u.y)] + self.sur_plateau([(u.x, u.y + n * u.devant) for n in (1, 2, 3)])
             del self.cases[u.pos]
+            u.roulade = (self.t, u.y, len(chemin) - 1)
             u.x, u.y = chemin[-1]
             duree = 300 * (len(chemin) - 1)
             self.noter("roule", u.id, u.x, u.y, duree)
@@ -715,6 +758,7 @@ class Combat:
 
     def arriver(self, u, chemin):
         """Fin de la roulade : prend la case, et pousse ce qui s'y trouve."""
+        u.roulade = None
         if not u.vivant:
             return
         while True:
@@ -756,8 +800,9 @@ class Combat:
 
         Pendant ce temps, personne ne peut la viser. Si la case est prise, ou si c'est de l'eau ou
         un obstacle, elle rebondit sur une case voisine, comme le Haymaker (filmé à Lineup).
+        Enracinée par un Root Wizard, même allié, elle ne saute pas et le Gear est perdu (filmé).
         """
-        if not u.vivant:
+        if not u.vivant or self.a_effet(u, "enracine"):
             return
         for n in (3, 2, 1):
             c = (u.x, u.y + n * u.devant)
@@ -899,11 +944,17 @@ class Combat:
         rang = self.par_distance(u, ennemis)
         return sorted(rang, key=lambda e: (-ecart(u.pos, e.pos), rang.index(e)))
 
+    def provocateur(self, u):
+        """Le Scarecrow que l'unité doit attaquer, ou None. S'il y en a plusieurs : le dernier posé,
+        même s'il est plus loin (filmé 5 fois)."""
+        attirent = [e[3] for e in u.effets if e[0] == "provoque" and e[2] > self.t and e[3].vivant]
+        return max(attirent, key=lambda e: e.id) if attirent else None
+
     def choisir_cible(self, u):
         """L'ennemi à attaquer maintenant, ou None s'il faut avancer."""
-        for e in u.effets:
-            if e[0] == "provoque" and e[2] > self.t and e[3].vivant:
-                return e[3] if self.peut_toucher(u, u.pos, e[3]) else None
+        attire = self.provocateur(u)
+        if attire:
+            return attire if self.peut_toucher(u, u.pos, attire) else None
         a_portee_maintenant = [e for e in self.ennemis(u) if self.peut_toucher(u, u.pos, e)]
         if not a_portee_maintenant:
             return None
@@ -935,7 +986,7 @@ class Combat:
             # Filmé avec le Root Wizard : un tireur ignore une case qu'on vient de quitter.
             if u.portee > 1 or self.quittees.get(case, 0) <= self.t:
                 return 0
-            immobile = self.t - self.departs[case] < PAS      # il part au même instant
+            immobile = self.t - self.departs[case] < PAS      # il part au même instant, ou il vole
         else:
             immobile = autre.fin_marche <= self.t
         if immobile and not autre and ecart(u.pos, case) <= 1:
@@ -995,9 +1046,9 @@ class Combat:
         La case renvoyée peut être occupée : l'unité attend alors qu'elle se libère.
         """
         buts = self.par_distance(u, self.ennemis(u), True)
-        for e in u.effets:
-            if e[0] == "provoque" and e[2] > self.t and e[3].vivant:
-                buts = [e[3]]
+        attire = self.provocateur(u)
+        if attire:
+            buts = [attire]
         degats = max(1, arrondi(self.puissance(u)))
         for but in buts:
             bx, by = self.vue(but)
@@ -1147,10 +1198,11 @@ class Combat:
         """Les bonus qui dépendent de l'ennemi visé."""
         if u.nom == "Archer" and max(abs(u.x - e.x), abs(u.y - e.y)) > 1:
             degats += 3 if u.a(1) else 2
+        # x3, mais sans tripler les +5 du Piranha : filmé avec le Slinger, 3 x 3 + 5 = 14.
         if u.nom == "Slinger" and u.a(3) and (e.bouclier or self.somme(e, "defense") > 0):
-            degats *= 3
+            degats += 2 * self.puissance(u)
         if u.nom == "Lobber" and u.a(3) and self.a_effet(e, "etourdi"):
-            degats *= 3
+            degats += 2 * self.puissance(u)
         if u.nom == "Vagabond" and u.a(3) and e.gear:
             degats += 2
         return degats
@@ -1375,7 +1427,8 @@ class Combat:
 
     def pousser(self, u, e, cases):
         """Recule l'ennemi, jusqu'au bord ou au premier obstacle."""
-        if self.a_effet(e, "inarretable"):
+        # Filmé : enraciné, un Juggernut prend les dégâts du Mossy Elk mais ne recule pas.
+        if self.a_effet(e, "inarretable") or self.a_effet(e, "enracine"):
             return
         sx, sy = signe(e.x - u.x), signe(e.y - u.y)      # vu en vidéo : en diagonale aussi
         arrivee = e.pos
@@ -1386,7 +1439,11 @@ class Combat:
                 break
             arrivee = c
         if arrivee != e.pos:
+            depart = e.pos
             self.deplacer_vers(e, arrivee, "recule", 600)
+            # Filmé : sa case reste prise pendant le vol. Le Mossy Elk contourne, et elle y revient.
+            self.quittees[depart] = self.t + POUSSEE
+            self.departs[depart] = self.quittees[depart]
             e.fin_poussee = self.t + POUSSEE + PAS
             e.jeton += 1                     # le geste en cours est annulé
             e.a_frappe = False
@@ -1411,9 +1468,28 @@ class Combat:
 
     def disparaitre(self, u, jeton):
         if u.vivant and jeton == u.jeton:
-            self.teleporter(u, self.par_distance(u, self.ennemis(u)))
+            # Filmé : deux Assassins face à face disparaissent ensemble, et chacun arrive derrière
+            # la case que l'autre vient de quitter.
+            ensemble = [e for e in self.ennemis(u, True) if e.disparu == self.t]
+            arrivees = [e.pos for e in ensemble]
+            for e in ensemble:
+                e.x, e.y = e.depart
+            vus = [e for e in self.ennemis(u, True) if e in ensemble or e in self.ennemis(u)]
+            choix = self.choisir_case(u, self.par_distance(u, vus))
+            for e, case in zip(ensemble, arrivees):
+                e.x, e.y = case
+            if choix:
+                self.teleporter(u, *choix)
 
-    def teleporter(self, u, ennemis):
+    def teleporter(self, u, e, case):
+        self.deplacer_vers(u, case, "teleporte", 200)
+        u.disparu = self.t
+        u.cible = e
+        self.ajouter_effet(u, "invisible", 1, 500)
+        u.coup_double = u.a(1)
+
+    def choisir_case(self, u, ennemis):
+        """Où l'Assassin réapparaît, et contre qui."""
         # Filmé 5 fois : il arrive toujours en diagonale de l'ennemi, dans son dos si possible, à
         # gauche d'abord. Si aucune diagonale n'est libre, il prend l'ennemi suivant. S'il n'y a
         # de diagonale libre nulle part : n'importe quelle case voisine (estimé).
@@ -1423,13 +1499,8 @@ class Combat:
                           if not diagonale or (c[0] != e.x and c[1] != e.y)]
                 if not libres:
                     continue
-                case = max(libres, key=lambda c: (u.devant * (c[1] - e.y), -self.droite(u) * c[0]))
-                self.deplacer_vers(u, case, "teleporte", 200)
-                u.cible = e
-                self.ajouter_effet(u, "invisible", 1, 500)
-                u.coup_double = u.a(1)
-                return True
-        return False
+                return e, max(libres, key=lambda c: (u.devant * (c[1] - e.y), -self.droite(u) * c[0]))
+        return None
 
     def squelettes(self, u):
         """Vu en vidéo : des trous s'ouvrent, et les squelettes en sortent 0,6 s plus tard."""
@@ -1470,9 +1541,9 @@ class Combat:
                     -self.droite(u) * c[0], c[1])
         x, y = prise
         if 0 <= x < 5 and 0 <= y < 8:
-            # Case occupée : juste derrière elle, sinon à côté d'elle.
+            # Case occupée : juste derrière elle, sinon à côté d'elle. Une haie : à côté (filmé sur Classic).
             derriere = (2 * x - u.x, 2 * y - u.y)
-            if self.case_libre(derriere):
+            if self.terrain.get(prise, ".") not in BLOQUE_PASSAGE and self.case_libre(derriere):
                 return derriere
             autour = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
             if not any([self.case_libre(c) for c in autour]):
@@ -1552,6 +1623,9 @@ class Combat:
             self.noter("terrain", case[0], case[1], 0, 0)
         for u in self.dans_l_ordre():
             self.go(u)
+        for u in self.dans_l_ordre():         # filmé : après la Defense du Bucketeer, avant les roulades
+            if u.nom == "Root Wizard":
+                self.racines(u)
         self.roulades()
 
     def dans_l_ordre(self):

@@ -89,6 +89,7 @@ Ce qu'on peut faire :
 | `ia/vue.py` | Ce qu'elle voit et les décisions possibles (198 numéros, dont 128 jouables sur Lineup) |
 | `ia/apprendre.py` | L'entraînement de l'instinct (PPO, sur la carte graphique) |
 | `ia/juger.py` | L'entraînement du juge |
+| `ia/tous.py`, `moteur/src/tous.rs` | La future IA : les 24 unités et les 11 Gears, avec des decks tirés au hasard. Double-clic sur `ia/entrainer-toutes.bat` |
 | `moteur/src/recherche.rs` | La réflexion |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
 | `ia/reseau.py` | L'instinct sans PyTorch |
@@ -133,6 +134,7 @@ Comparé image par image aux vidéos :
 - 6 combats de 8 unités tirés au hasard sur 6 autres cartes, résultat noté avant de filmer : 5 gagnants justes sur 6. Le sixième a servi à corriger le simulateur.
 - 3 autres combats tirés au hasard, filmés sur un vrai téléphone : 2 gagnants justes sur 3 avant correction. Total à l'aveugle : 7 sur 9.
 - Roulade du Haymaker filmée sur 9 cartes (eau, haies, rochers, barils, ronces) : même arrivée et même premier pas, 20 fois sur 20.
+- 41 interactions rares listées, une quarantaine de combats filmés le 22/12/2026 : 10 règles corrigées (« GO! », chapeau contre roulade, provocations, poussées, Assassins, Piranha...). Le détail est dans `interactions-a-filmer.md`.
 - Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 
 Au même instant, l'unité la plus proche du centre passe d'abord (filmé). À égalité parfaite, on ne sait pas quelle équipe commence.
@@ -166,6 +168,8 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : casser un obstacle compte comme 2 cases de marche par coup nécessaire (mesuré dans le Hub).
 - 22/12/2026 : les essais dans le jeu se font uniquement dans le Tactics Hub, jamais pendant un match en ligne.
 - 22/12/2026 : un seul moteur, en Python, pour le site, les tests et la future IA. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
+- 22/12/2026 : tous les « GO! » passent avant le reste. Seuls ceux du Haymaker, du Garden Gnome et du Beekeeper ont un délai, comme Acorn Bomb ; un Frog Charm les annule (règle du joueur, filmée).
+- 22/12/2026 : l'énergie de l'adversaire n'est plus affichée, ses deux troupes de départ le sont.
 - 22/12/2026 : l'IA peut bouger ses unités de la manche autant qu'elle veut avant le combat (erreur signalée par le joueur). Avant la version 7, elle ne pouvait bouger chaque unité de départ qu'une fois.
 
 ## Images

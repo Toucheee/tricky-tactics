@@ -31,13 +31,13 @@ def etat():
     adverse = m.vue_adverse(0)
     return json.dumps({
         "manche": m.manche, "resultats": m.resultats, "coeurs": j.coeurs, "coeurs_adverses": adverse["coeurs"],
-        "energie": j.energie, "energie_adverse": adverse["energie"], "relances": j.relances,
+        "energie": j.energie, "relances": j.relances,
         "main": j.main, "gears": j.gears, "libres": m.cases_libres(0),
         "unites": [{"nom": u["nom"], "x": u["x"], "y": u["y"], "tiers": u["tiers"], "gear": u["gear"],
                     "neuve": u["manche"] == m.manche, "offerte": u["offerte"],
                     "gear_neuf": bool(u["gear"]) and u.get("gear_manche") == m.manche} for u in j.unites],
         "possibles": {nom: m.tiers_possibles(j, nom) for nom in j.main if nom},
-        "adverses": adverse["equipe"] if m.manche > 1 else [],
+        "adverses": adverse["equipe"],
         "fini": m.fini(), "gagnant": m.gagnant()})
 
 

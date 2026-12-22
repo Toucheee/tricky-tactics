@@ -159,7 +159,9 @@
 .fin-manche { margin-top: 22px; }
 #pret, #suite { padding: 10px 26px; font: 21px "Lilita One", Verdana, sans-serif; background: #2f8a45; }
 #pret:hover, #suite:hover { background: #3aa856; }
-#relancer { padding: 11px 14px; }
+#relancer { display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; font: 21px "Lilita One", Verdana, sans-serif; }
+#pret, #suite, #relancer { height: 50px; }
+#pret .ico, #suite .ico, #relancer .ico { width: 28px; height: 28px; }
 #apres { margin-top: 14px; }
 .issue { margin: 14px 0; font: 30px/1.2 "Lilita One", Verdana, sans-serif; }
 #historique details { margin-top: 14px; }

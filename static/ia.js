@@ -186,7 +186,7 @@
     if (e.combat) {
       const m = e.combat;
       plateau(m.equipe, m.equipe_adverse, null);
-      el("info-adverse").textContent = `${m.energie_adverse} énergie gardée`;
+      el("info-adverse").textContent = "équipe du combat";
       el("info-ia").textContent = `${m.energie} énergie gardée`;
       const lien = "#" + [PAGE.ia.carte,
         ...m.equipe.map(([nom, x, y, tiers, gear]) => [nom, x, y, tiers.join(""), gear || ""].join(".")),
@@ -202,8 +202,9 @@
     }
 
     const d = e.d;
-    plateau(d.equipe, avant ? avant.equipe_adverse : [], d);
-    el("info-adverse").textContent = avant ? "son équipe au dernier combat" : "équipe encore cachée";
+    // À la manche 1, on voit les deux troupes de départ de chacun : les mêmes, car les decks sont les mêmes.
+    plateau(d.equipe, avant ? avant.equipe_adverse : match.decisions[0].equipe, d);
+    el("info-adverse").textContent = avant ? "son équipe au dernier combat" : "au départ";
     el("info-ia").textContent = `${d.energie} énergie, ${d.relances} relance${d.relances > 1 ? "s" : ""}`;
     boite.replaceChildren(
       creer("h2", {}, icone(d.choix), d.choix === "Prêt" ? "Elle lance le combat" : d.choix),
@@ -223,15 +224,21 @@
     ici = Math.max(0, Math.min(etapes.length - 1, n));
     montrer();
   }
+  function iconeLecture(dessin, nom) {
+    const b = el("defiler");
+    b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#b-${dessin}"/></svg>`;
+    b.title = nom;
+    b.setAttribute("aria-label", nom);
+  }
   function arreter() {
     clearInterval(lecture);
     lecture = null;
-    el("defiler").textContent = "Lire le match";
+    iconeLecture("lire", "Lire le match");
   }
   el("defiler").onclick = () => {
     if (lecture) { arreter(); return; }
     if (ici === etapes.length - 1) aller(0);
-    el("defiler").textContent = "Pause";
+    iconeLecture("pause", "Pause");
     lecture = setInterval(() => { aller(ici + 1); if (ici === etapes.length - 1) arreter(); }, 1300);
   };
   el("avant").onclick = () => { arreter(); aller(ici - 1); };

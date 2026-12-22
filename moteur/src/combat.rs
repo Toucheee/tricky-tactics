@@ -261,6 +261,8 @@ pub struct Unite {
     brule: bool,
     feu: u32,
     fin_poussee: i64,
+    /// Pendant la roulade du Haymaker : son début, sa ligne de départ, le nombre de cases.
+    roulade: Option<(i64, i32, i32)>,
     cible_2: Option<usize>,
     a_frappe: bool,
     fin_marche: f64,
@@ -275,6 +277,8 @@ pub struct Unite {
     patience: u32,
     piranha: bool,
     coup_double: bool,
+    /// Assassin : l'instant de sa dernière téléportation.
+    disparu: i64,
     epouvantails: u32,
     zone: Option<usize>,
     pub inflige: i64,
@@ -295,7 +299,7 @@ impl Unite {
             portee: f.portee, mana: f.mana_depart, mana_max: f.mana_max,
             bouclier: 0, effets: Vec::new(), cible: None, depart: None, arrivee: 0,
             brule: p.gear == SUN_DAGGER,
-            feu: 0, fin_poussee: 0, cible_2: None, a_frappe: false, fin_marche: 0.0, vu: 0,
+            feu: 0, fin_poussee: 0, roulade: None, disparu: -1, cible_2: None, a_frappe: false, fin_marche: 0.0, vu: 0,
             vise: None, heure_coup: 0, geste: None, jeton: 0, vivant: true, blesse: false,
             attaques: 0, patience: 0, piranha: true, coup_double: false, epouvantails: 0,
             zone: None, inflige: 0, recu: 0, soigne: 0, eliminations: 0,
@@ -375,7 +379,6 @@ enum Suite {
     AvancerDe3(usize),
     Bombe(usize, [i8; 5]),
     PousserBouclier(usize, i32),
-    Racines(usize),
     SoinMiel(usize),
     Exploser(usize),
     /// qui, sur qui, quel SPECIAL!, jeton
@@ -620,6 +623,9 @@ impl<'a> Combat<'a> {
         if NEGATIFS >> nom & 1 == 1 && self.unites[u].nom == WOODCARVER && self.unites[u].a(3) {
             self.ajouter_effet(u, VITESSE, 0.22, None, COLERE, 3);
         }
+        if nom == DESARME {
+            self.unites[u].effets.retain(|e| e.source != TORTUE);
+        }
         if nom == INARRETABLE {
             self.retirer(u, IMMOBILISE);
         }
@@ -774,6 +780,7 @@ impl<'a> Combat<'a> {
         let v = &self.unites[u];
         let (nom, camp, pos, devant) = (v.nom, v.camp, v.pos(), v.devant());
         let (t1, t2, t3) = (v.a(1), v.a(2), v.a(3));
+        let saute = self.gear(u) == FROG_CHARM; // il annule le chapeau, la roulade et le miel (filmé)
         match nom {
             BUCKETEER => {
                 self.effet(u, DEFENSE, if t1 { 0.75 } else { 0.5 }, if t2 { 6000.0 } else { 4000.0 });
@@ -786,7 +793,9 @@ impl<'a> Combat<'a> {
                     self.effet(u, VITESSE_ATTAQUE, 0.5, 4000.0);
                     self.effet(u, DEGATS, 1.0, 4000.0);
                 }
-                self.prevoir(ELAN[nom as usize], Suite::Chapeau(u));
+                if !saute {
+                    self.prevoir(ELAN[nom as usize], Suite::Chapeau(u));
+                }
             }
             SCARECROW => {
                 let profondeur = if t2 { 5 } else { 3 };
@@ -804,11 +813,10 @@ impl<'a> Combat<'a> {
                 let manque = self.unites[u].mana_max - self.unites[u].mana;
                 self.mana_progressif(u, manque, 2000.0);
             }
-            BEEKEEPER => {
+            BEEKEEPER if !saute => {
                 let z = self.creer_miel(Some(camp), carre(pos), if t1 { 3.0 } else { 2.0 }, if t2 { 0.35 } else { 0.0 }, Some(u));
                 self.unites[u].zone = Some(z);
             }
-            ROOT_WIZARD => self.prevoir(RETARD_GEAR, Suite::Racines(u)),
             _ => {}
         }
         match self.gear(u) {
@@ -822,7 +830,7 @@ impl<'a> Combat<'a> {
                 }
                 self.prevoir(1250.0, Suite::Bombe(u, cases));
             }
-            FROG_CHARM => self.prevoir(if nom == HAYMAKER { 1000.0 } else { RETARD_GEAR }, Suite::AvancerDe3(u)),
+            FROG_CHARM => self.prevoir(RETARD_GEAR, Suite::AvancerDe3(u)),
             SHELL_SPROUT => {
                 self.proteger(u, 2);
                 self.prevoir(RETARD_GEAR + 1000.0, Suite::PousserBouclier(u, 2));
@@ -962,12 +970,16 @@ impl<'a> Combat<'a> {
         }
         let (x, depart, devant, camp) = (v.x, v.y, v.devant(), v.camp);
         let degats = if v.a(1) { 20 } else { 12 };
+        let rouleur = self.haymaker_en_face(u);
         let mut y = depart + devant;
         while (0..LIGNES).contains(&y) {
             let cases = (y - depart).abs() as f64;
+            if rouleur.is_some_and(|(_, dans)| dans <= cases * 125.0) {
+                break;
+            }
             if bloque_vue(self.terrain[num((x, y))]) {
                 self.prevoir(cases * 125.0, Suite::Abimer(num((x, y)), degats));
-                break;
+                return;
             }
             if let Some(e) = self.occupant((x, y)) {
                 if self.unites[e].camp != camp {
@@ -977,6 +989,34 @@ impl<'a> Combat<'a> {
             }
             y += devant;
         }
+        if let Some((e, dans)) = rouleur {
+            self.prevoir(dans, Suite::ChapeauTouche(u, e));
+        }
+    }
+
+    /// Le Haymaker qui roule vers ce Garden Gnome, et dans combien de ms le chapeau le croise.
+    fn haymaker_en_face(&self, u: usize) -> Option<(usize, f64)> {
+        let v = &self.unites[u];
+        let mut choix: Option<(usize, f64)> = None;
+        for (i, e) in self.unites.iter().enumerate() {
+            let Some((depart, ligne, cases)) = e.roulade else { continue };
+            if !e.vivant || e.camp == v.camp || e.x != v.x {
+                continue;
+            }
+            let reste = cases as f64 - (self.t - depart) as f64 / 300.0;
+            let loin = (ligne as f64 + e.devant() as f64 * (cases as f64 - reste) - v.y as f64) * v.devant() as f64;
+            if loin <= 0.0 {
+                continue;
+            }
+            let mut dans = loin / (1.0 / 125.0 + 1.0 / 300.0);
+            if dans > reste * 300.0 {
+                dans = (loin - reste) * 125.0;
+            }
+            if choix.is_none_or(|(_, d)| dans < d) {
+                choix = Some((i, dans));
+            }
+        }
+        choix
     }
 
     fn deplacer_vers(&mut self, u: usize, c: Case, saut: bool, duree: f64) {
@@ -995,7 +1035,7 @@ impl<'a> Combat<'a> {
 
     fn roulades(&mut self) {
         let mut rouleurs = self.dans_l_ordre();
-        rouleurs.retain(|&u| self.unites[u].nom == HAYMAKER && !self.a_effet(u, ENRACINE));
+        rouleurs.retain(|&u| self.unites[u].nom == HAYMAKER && !self.a_effet(u, ENRACINE) && self.gear(u) != FROG_CHARM);
         for &u in &rouleurs {
             for e in 0..self.unites.len() {
                 let (a, b) = (&self.unites[u], &self.unites[e]);
@@ -1019,6 +1059,7 @@ impl<'a> Combat<'a> {
                 longueur += 1;
             }
             self.cases[num(depart)] = PERSONNE;
+            self.unites[u].roulade = Some((self.t, depart.1, longueur));
             self.unites[u].y = depart.1 + longueur * devant;
             self.prevoir((300 * longueur) as f64, Suite::Arriver(u, num(depart), longueur as usize));
         }
@@ -1038,6 +1079,7 @@ impl<'a> Combat<'a> {
     }
 
     fn arriver(&mut self, u: usize, depart: usize, longueur: usize) {
+        self.unites[u].roulade = None;
         if !self.unites[u].vivant {
             return;
         }
@@ -1083,7 +1125,7 @@ impl<'a> Combat<'a> {
     }
 
     fn avancer_de_3(&mut self, u: usize) {
-        if !self.unites[u].vivant {
+        if !self.unites[u].vivant || self.a_effet(u, ENRACINE) {
             return;
         }
         let (pos, devant) = (self.unites[u].pos(), self.unites[u].devant());
@@ -1269,15 +1311,19 @@ impl<'a> Combat<'a> {
         meilleur
     }
 
+    /// Le Scarecrow que l'unité doit attaquer : le dernier posé, s'il y en a plusieurs.
+    fn provocateur(&self, u: usize) -> Option<usize> {
+        self.unites[u].effets.iter()
+            .filter(|e| e.nom == PROVOQUE && e.fin > self.t)
+            .map(|e| (e.source - UNITE) as usize)
+            .filter(|&q| self.unites[q].vivant)
+            .max()
+    }
+
     fn choisir_cible(&self, u: usize) -> Option<usize> {
         let moi = &self.unites[u];
-        for e in &moi.effets {
-            if e.nom == PROVOQUE && e.fin > self.t {
-                let q = (e.source - UNITE) as usize;
-                if self.unites[q].vivant {
-                    return if self.peut_toucher(u, moi.pos(), q) { Some(q) } else { None };
-                }
-            }
+        if let Some(q) = self.provocateur(u) {
+            return if self.peut_toucher(u, moi.pos(), q) { Some(q) } else { None };
         }
         let mut proches = self.ennemis(u, false);
         proches.retain(|&e| self.peut_toucher(u, moi.pos(), e));
@@ -1410,12 +1456,7 @@ impl<'a> Combat<'a> {
 
     fn prochain_pas(&self, u: usize) -> Option<usize> {
         let moi = &self.unites[u];
-        let mut buts = None;
-        for e in &moi.effets {
-            if e.nom == PROVOQUE && e.fin > self.t && self.unites[(e.source - UNITE) as usize].vivant {
-                buts = Some(vec![(e.source - UNITE) as usize]);
-            }
-        }
+        let buts = self.provocateur(u).map(|q| vec![q]);
         let buts = buts.unwrap_or_else(|| self.par_distance(u, self.ennemis(u, false), true));
         let degats = self.force(u);
         let ici = num(moi.pos());
@@ -1609,10 +1650,10 @@ impl<'a> Combat<'a> {
             degats += if moi.a(1) { 3.0 } else { 2.0 };
         }
         if moi.nom == SLINGER && moi.a(3) && (lui.bouclier != 0 || self.somme(e, DEFENSE) > 0.0) {
-            degats *= 3.0;
+            degats += 2.0 * self.puissance(u);      // x3, sans tripler les +5 du Piranha
         }
         if moi.nom == LOBBER && moi.a(3) && self.a_effet(e, ETOURDI) {
-            degats *= 3.0;
+            degats += 2.0 * self.puissance(u);
         }
         if moi.nom == VAGABOND && moi.a(3) && lui.gear != 0 {
             degats += 2.0;
@@ -1923,7 +1964,7 @@ impl<'a> Combat<'a> {
     }
 
     fn pousser(&mut self, u: usize, e: usize, cases: i32) {
-        if self.a_effet(e, INARRETABLE) {
+        if self.a_effet(e, INARRETABLE) || self.a_effet(e, ENRACINE) {
             return;
         }
         let (a, b) = (self.unites[u].pos(), self.unites[e].pos());
@@ -1938,6 +1979,9 @@ impl<'a> Combat<'a> {
         }
         if arrivee != b {
             self.deplacer_vers(e, arrivee, false, 600.0);
+            // Sa case reste prise pendant le vol.
+            self.quittees[num(b)] = self.t + POUSSEE;
+            self.departs[num(b)] = self.t + POUSSEE;
             let v = &mut self.unites[e];
             v.fin_poussee = self.t + POUSSEE + PAS;
             v.jeton += 1;
@@ -1974,7 +2018,29 @@ impl<'a> Combat<'a> {
         if !self.unites[u].vivant || jeton != self.unites[u].jeton {
             return;
         }
-        let ennemis = self.par_distance(u, self.ennemis(u, false), false);
+        // Deux Assassins qui disparaissent ensemble : chacun vise la case que l'autre vient de quitter.
+        let mut vus = self.ennemis(u, true);
+        vus.retain(|&e| self.unites[e].disparu == self.t || self.visable(e));
+        let ensemble: Vec<(usize, Case)> = vus.iter().filter(|&&e| self.unites[e].disparu == self.t)
+            .map(|&e| (e, self.unites[e].pos())).collect();
+        for &(e, _) in &ensemble {
+            (self.unites[e].x, self.unites[e].y) = self.unites[e].depart.unwrap();
+        }
+        let choix = self.choisir_case(u, vus);
+        for &(e, c) in &ensemble {
+            (self.unites[e].x, self.unites[e].y) = c;
+        }
+        if let Some((e, c)) = choix {
+            self.deplacer_vers(u, c, false, 200.0);
+            self.unites[u].disparu = self.t;
+            self.unites[u].cible = Some(e);
+            self.effet(u, INVISIBLE, 1.0, 500.0);
+            self.unites[u].coup_double = self.unites[u].a(1);
+        }
+    }
+
+    fn choisir_case(&self, u: usize, vus: Vec<usize>) -> Option<(usize, Case)> {
+        let ennemis = self.par_distance(u, vus, false);
         let (devant, droite) = (self.unites[u].devant(), self.droite(u));
         for diagonale in [true, false] {
             for &e in ennemis.iter().rev() {
@@ -1984,14 +2050,11 @@ impl<'a> Combat<'a> {
                     .filter(|c| !diagonale || (c.0 != p.0 && c.1 != p.1))
                     .max_by_key(|c| (devant * (c.1 - p.1), -droite * c.0));
                 if let Some(c) = choix {
-                    self.deplacer_vers(u, c, false, 200.0);
-                    self.unites[u].cible = Some(e);
-                    self.effet(u, INVISIBLE, 1.0, 500.0);
-                    self.unites[u].coup_double = self.unites[u].a(1);
-                    return;
+                    return Some((e, c));
                 }
             }
         }
+        None
     }
 
     fn squelettes(&mut self, u: usize) -> bool {
@@ -2047,7 +2110,8 @@ impl<'a> Combat<'a> {
         let mut libres;
         if dedans(prise) {
             let derriere = (2 * prise.0 - pos.0, 2 * prise.1 - pos.1);
-            if self.case_libre(derriere) {
+            // Une haie ou un rocher : à côté, pas derrière (filmé).
+            if !bloque_passage(self.terrain[num(prise)]) && self.case_libre(derriere) {
                 return Some(derriere);
             }
             libres = croix(prise);
@@ -2159,6 +2223,11 @@ impl<'a> Combat<'a> {
         for u in self.dans_l_ordre() {
             self.go(u);
         }
+        for u in self.dans_l_ordre() {
+            if self.unites[u].nom == ROOT_WIZARD {
+                self.racines(u);
+            }
+        }
         self.roulades();
     }
 
@@ -2220,7 +2289,6 @@ impl<'a> Combat<'a> {
             Suite::AvancerDe3(u) => self.avancer_de_3(u),
             Suite::Bombe(u, c) => self.bombe(u, c),
             Suite::PousserBouclier(u, d) => self.pousser_bouclier(u, d),
-            Suite::Racines(u) => self.racines(u),
             Suite::SoinMiel(z) => self.soin_miel(z),
             Suite::Exploser(u) => self.exploser(u),
             Suite::Lancer(u, e, g, j) => self.lancer(u, e, g, j),

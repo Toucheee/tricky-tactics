@@ -10,9 +10,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use moteur::entrainement::{self, LECON};
+use moteur::entrainement::{self, LECON, LECON_GENERALE};
 use moteur::jeu::*;
-use moteur::recherche::{instinct, Etape, Recherche, Reglages};
+use moteur::recherche::{instinct, regles_du_match, Etape, Recherche, Reglages};
 use moteur::reseau::Cerveau;
 
 struct Participant {
@@ -42,10 +42,10 @@ fn participant(texte: &str) -> Participant {
 }
 
 /// Une leçon : ce que l'IA voyait, ce qui était permis, sa décision, le résultat du match.
-fn ecrire(sortie: &mut Vec<u8>, r: &Regles, camp: usize, etapes: &[Etape], resultat: f32) {
+fn ecrire(sortie: &mut Vec<u8>, general: bool, r: &Regles, camp: usize, etapes: &[Etape], resultat: f32) {
     for e in etapes {
         for (m, action) in e.decisions(r, camp) {
-            entrainement::ecrire(sortie, &m.voir(r, camp), &m.permises(r, camp), action, resultat, e.valeur);
+            entrainement::lecon(sortie, general, &m, r, camp, &m.permises(r, camp), action, resultat, e.valeur);
         }
     }
 }
@@ -69,6 +69,8 @@ fn main() {
                 let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64).wrapping_mul(0x9E37_79B9));
                 h.suivant();
                 let camp_a = n % 2;
+                // Avec des decks au hasard, chaque paire de matchs se joue avec les mêmes, camps échangés.
+                let r = regles_du_match(&r, &mut Hasard(graine.wrapping_mul(977) + n as u64 / 2));
                 let mut p = Partie::nouvelle(&r, &mut h);
                 let mut etapes: [Vec<Etape>; 2] = [Vec::new(), Vec::new()];
                 let mut combats = 0;
@@ -92,7 +94,7 @@ fn main() {
                 let mut octets = Vec::new();
                 if let Some(f) = &sortie {
                     for camp in 0..2 {
-                        ecrire(&mut octets, &r, camp, &etapes[camp], p.note(camp));
+                        ecrire(&mut octets, joueurs[(camp != camp_a) as usize].cerveau.general(), &r, camp, &etapes[camp], p.note(camp));
                     }
                     f.lock().unwrap().write_all(&octets).unwrap();
                 }
@@ -100,7 +102,7 @@ fn main() {
                 t.0 += (p.note(camp_a) + 1.0) / 2.0;
                 t.1 += combats;
                 t.2 += p.jouees;
-                t.3 += octets.len() / LECON;
+                t.3 += octets.len() / if joueurs[0].cerveau.general() { LECON_GENERALE } else { LECON };
             });
         }
     });

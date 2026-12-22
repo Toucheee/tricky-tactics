@@ -473,7 +473,7 @@
     "categorie": "Simulateur",
     "titre": "Petits détails de capacités",
     "constat": "Les textes du jeu ne disent pas tout. J'ai filmé tous les Gears et presque toutes les capacités T1, T2 et T3. Il reste des détails que je n'ai pas encore vus.",
-    "supposition": "Magical Hourglass : la durée exacte de son effet. Squelettes et Strawman : 0,7 s par case. Haymaker avec Frog Charm. Obstacle choisi par une unité enracinée quand elle en a plusieurs à côté d'elle. Un coup fait au moins 1 dégât, même avec 75 % de Defense. Assassin : la case exacte où il se téléporte (juste 4 fois sur 6 dans les films, sinon à une case près). Squelettes de la Frog Witch quand la case prévue est une haie.",
+    "supposition": "Magical Hourglass : la durée exacte de son effet. Squelettes et Strawman : 0,7 s par case. Obstacle choisi par une unité enracinée quand elle en a plusieurs à côté d'elle. Un coup fait au moins 1 dégât, même avec 75 % de Defense. Assassin : la case exacte où il se téléporte (juste 4 fois sur 6 dans les films, sinon à une case près).",
     "verifier": "Corrige ce qui te semble faux. Sinon, filme un combat avec chacun.",
     "unites": [
       "Haymaker",
@@ -504,13 +504,13 @@
     "categorie": "Simulateur",
     "titre": "Roulade du Haymaker",
     "constat": "Filmé dans le Hub : il roule 3 cases en 0,9 s et traverse alliés, ennemis et obstacles sans les abîmer. Chaque ennemi traversé prend 5 dégâts au passage, y compris celui de la case d'arrivée. S'il y a quelqu'un à l'arrivée, il prend sa place et le pousse d'une case : devant, sinon en diagonale devant (droite puis gauche), sinon sur le côté.",
-    "supposition": "T1 et T2 comptent chaque ennemi traversé. Avec T3, il roule même posé sur des ronces.",
-    "verifier": "Un Haymaker T3 posé sur des ronces : roule-t-il ?",
+    "supposition": "T1 et T2 comptent chaque ennemi traversé.",
+    "verifier": "Deux ennemis traversés par un Haymaker T1 ou T2 : le bonus compte-t-il deux fois ?",
     "unites": [
       "Haymaker"
     ],
     "prioritaire": false,
-    "reponse": "Tu avais raison : il traverse l'eau. Filmé sur 9 cartes : s'il doit finir sur de l'eau, une haie, un rocher ou un baril, il rebondit sur la case d'après, sinon en diagonale, sinon sur le côté. L'obstacle ne bouge pas. Posé sur des ronces, il est enraciné et ne roule pas.",
+    "reponse": "Tu avais raison : il traverse l'eau. Filmé sur 9 cartes : s'il doit finir sur de l'eau, une haie, un rocher ou un baril, il rebondit sur la case d'après, sinon en diagonale, sinon sur le côté. L'obstacle ne bouge pas. Posé sur des ronces, il est enraciné et ne roule pas. Avec T3, il roule quand même (filmé).",
     "resolu": false
   },
   {

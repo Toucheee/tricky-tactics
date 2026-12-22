@@ -23,6 +23,14 @@
   let occupe = true;
   const manches = [];      // les décisions de l'IA, montrées après chaque combat
 
+  // Un bouton avec une icône : son nom est dans la bulle et pour les lecteurs d'écran. suite : un nombre, une image...
+  const dessin = (nom) => { const s = creer("span", { className: "ico" }); s.innerHTML = `<svg aria-hidden="true"><use href="#b-${nom}"/></svg>`; return s; };
+  function boutonIcone(nom, texte, options, ...suite) {
+    const b = creer("button", { type: "button", title: texte, className: "bouton-ico", ...options }, dessin(nom), ...suite);
+    b.setAttribute("aria-label", texte);
+    return b;
+  }
+
   function message(texte, erreur) {
     el("message").textContent = texte;
     el("message").className = erreur ? "erreur" : "";
@@ -109,7 +117,6 @@
     coeurs(el("coeurs-toi"), e.coeurs);
     coeurs(el("coeurs-adverse"), e.coeurs_adverses);
     el("energie-toi").textContent = e.energie;
-    el("energie-adverse").textContent = e.energie_adverse;
     el("manches").replaceChildren(...[0, 1, 2, 3, 4].map((i) => {
       const jouee = i < e.resultats.length, g = e.resultats[i];
       return creer("li", { className: jouee ? (g === 0 ? "gagne" : "perdu") : !e.fini && i === e.manche - 1 ? "ici" : "" },
@@ -124,7 +131,7 @@
     el("apres").hidden = true;
     bandeaux();
     el("info-toi").textContent = "";
-    el("info-adverse").textContent = e.manche > 1 ? "équipe du dernier combat" : "équipe encore cachée";
+    el("info-adverse").textContent = e.manche > 1 ? "équipe du dernier combat" : "ses deux troupes de départ";
     plateau();
 
     el("main").replaceChildren(...e.main.map((nom, place) => {
@@ -148,13 +155,16 @@
 
     const u = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
     el("unite").replaceChildren(...(u ? [creer("h2", {}, u.nom), creer("div", { className: "barre" },
-      ...(u.neuve && !u.offerte ? [creer("button", { type: "button", onclick: () => agir("revendre", u.nom) }, `Revendre (+${PAGE.couts[u.nom] * (1 + u.tiers.length)})`)] : []),
-      ...(u.gear_neuf ? [creer("button", { type: "button", onclick: () => agir("reprendre_gear", u.nom) }, "Reprendre le Gear")] : []))] : []));
+      ...(u.neuve && !u.offerte ? [boutonIcone("corbeille", `Revendre : +${PAGE.couts[u.nom] * (1 + u.tiers.length)} énergie`, { onclick: () => agir("revendre", u.nom) }, creer("span", { className: "energie" }, "+" + PAGE.couts[u.nom] * (1 + u.tiers.length)))] : []),
+      ...(u.gear_neuf ? [boutonIcone("annuler", "Reprendre le Gear", { onclick: () => agir("reprendre_gear", u.nom) }, image(PAGE.gears[u.gear].image, ""))] : []))] : []));
 
-    el("relancer").textContent = `Relancer les cartes (${e.relances})`;
+    const relances = `Relancer les cartes : ${e.relances} restantes`;
+    el("relancer").replaceChildren(dessin("relancer"), String(e.relances));
+    el("relancer").title = relances;
+    el("relancer").setAttribute("aria-label", relances);
     el("relancer").disabled = !e.relances;
     message(!geste ? `Choisis une carte, un Gear ou une de tes unités.` + (e.manche === 1 ? " Tu peux bouger tes deux unités de départ autant que tu veux avant le combat." : "")
-      : geste.genre === "adverse" ? `Ce que le ${geste.nom} adverse peut atteindre, comme au dernier combat.`
+      : geste.genre === "adverse" ? `Ce que le ${geste.nom} adverse peut atteindre, ${e.manche > 1 ? "comme au dernier combat" : "s'il ne bouge pas"}.`
       : geste.genre === "gear" ? "Clique sur l'unité qui le portera."
       : carte ? (maUnite(carte) ? "Choisis l'amélioration." : "Clique sur une case jaune pour la poser.")
       : u.neuve ? "Clique sur une case jaune pour la déplacer, autant de fois que tu veux avant le combat." : "Elle ne peut plus bouger : elle a déjà combattu.");
@@ -183,7 +193,7 @@
     el("film").hidden = false;
     await filmPret;
     el("film").contentWindow.postMessage({ carte: PAGE.ia.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
-    const suite = creer("button", { type: "button", id: "suite", onclick: apresCombat }, "Continuer");
+    const suite = boutonIcone("suite", "Continuer", { id: "suite", onclick: apresCombat });
     el("apres").replaceChildren(suite);
     el("apres").hidden = false;
     message("Regarde le combat, puis continue.");
@@ -210,7 +220,7 @@
     message("");
     el("apres").replaceChildren(
       creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "L'IA gagne le match." : "Match nul."),
-      creer("button", { type: "button", id: "suite", onclick: commencer }, "Nouveau match"));
+      boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: commencer }));
   }
 
   async function commencer() {
