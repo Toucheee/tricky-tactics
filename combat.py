@@ -59,8 +59,10 @@ CASES_PAR_COUP = 2
 # Dans le calcul du chemin, une case occupée coûte un peu plus cher. L'unité tente d'abord le
 # chemin direct. Si elle est bloquée : derrière une unité immobile elle fait un détour, derrière
 # une unité qui est en train de sauter elle attend. Vu en vidéo (les coûts sont estimés).
+# Une unité immobile est presque un mur : filmé, un Beekeeper coincé derrière ses alliés a fait
+# quatre pas de détour puis a attaqué une haie, au lieu d'attendre qu'une place se libère.
 GENE = 0.25
-GENE_BLOQUEE = 1.5
+GENE_BLOQUEE = 30
 
 # Vu en vidéo : au même instant, toutes les unités décident d'après les mêmes positions. Une
 # unité qui saute compte donc encore sur sa case de départ pendant ce court moment.
@@ -1005,7 +1007,6 @@ class Combat:
             vol = autre.fin_poussee - self.t if autre else 0
             self.prevoir(max(ATTENTE, vol), self.agir, u, jeton)
         else:
-            u.patience = 0
             duree = u.marche / max(0.1, 1 + self.bonus_vitesse(u))
             self.deplacer_vers(u, case, "saut", min(350, duree * 0.6))
             u.fin_marche = self.t + duree
@@ -1035,6 +1036,8 @@ class Combat:
         self.noter("attaque", u.id, x, y, int(elan), int(duree))
         u.a_frappe = True
         u.vise = cible
+        if cible:
+            u.patience = 0        # devant un obstacle, elle se souvient qu'elle était bloquée
         if u.nom == "Lobber" and u.a(2) and cible:
             self.deuxieme_cible(u, cible)
         u.heure_coup = int(self.t + elan + 0.5) // PAS * PAS      # comme dans « prevoir »

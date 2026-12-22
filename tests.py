@@ -366,6 +366,57 @@ class TestCombat(unittest.TestCase):
             for nom, temps in morts.items():
                 self.assertAlmostEqual(vus[nom], temps, delta=1, msg=nom + " dans " + texte)
 
+    def test_combats_filmes_autres_cartes(self):
+        """Filmés sur cinq autres cartes, avec des Gears : même gagnant.
+        Les survivants sont vérifiés aussi, sauf à Hoops (le Juggernut meurt dans le jeu, pas ici).
+        Trois autres films donnent encore un autre gagnant : Quarry, Collapse et Forest Drizzle."""
+        for nom_carte, texte, gagnant, survivants in (
+            ("Hoops", "Archer 17 13, Farmer 14 2 honey_band_aid, Forest Spirit 36 1, "
+             "Juggernut 34 2 strawman, Batter 23 12, Leafblower 20 1 spicy_pepper, "
+             "Hexcaster 01 3, Bucketeer 13 2 shadow_veil", 0,
+             None),
+            ("Funnel", "Bucketeer 24 13 frog_charm, Slinger 17 1, Herbalist 37 2 acorn_bomb, "
+             "Assassin 35 2, Woodcarver 22 2 shell_sprout, Dart Thrower 10 1, "
+             "Frog Witch 31 3 piranha, Mossy Elk 12 1", 1,
+             ["Dart Thrower", "Frog Witch", "Mossy Elk", "Woodcarver"]),
+            ("Hedge Maze", "Batter 35 2, Garden Gnome 14 3 sun_dagger, Hunter 47 2, "
+             "Beekeeper 25 1 magical_hourglass, Farmer 12 1, Archer 00 2 honey_band_aid, "
+             "Vagabond 33 1, Lobber 10 3 turtle_charm", 0,
+             ["Batter", "Hunter"]),
+            ("Fishing Spots", "Woodcarver 14 3 strawman, Leafblower 37 3, Root Wizard 16 1 spicy_pepper, "
+             "Seedling 34 1, Haymaker 13 2 shadow_veil, Herbalist 31 3, "
+             "Hexcaster 10 2 acorn_bomb, Juggernut 33 1", 1,
+             ["Haymaker", "Herbalist", "Hexcaster"]),
+            ("Windy Plains", "Haymaker 34 3 turtle_charm, Archer 17 1, Mossy Elk 14 3 sun_dagger, "
+             "Hexcaster 06 1, Farmer 23 3 strawman, Garden Gnome 32 2, "
+             "Assassin 13 1 honey_band_aid, Forest Spirit 41 2", 0,
+             ["Archer", "Haymaker", "Hexcaster", "Mossy Elk"]),
+        ):
+            c = self.combat_filme(nom_carte, texte)
+            self.assertEqual(c.gagnant, gagnant, nom_carte)
+            if survivants:
+                self.assertEqual(sorted([u.nom for u in c.unites[:8] if u.vivant]), survivants)
+
+    def combat_filme(self, nom_carte, texte):
+        """Joue un combat écrit comme « Nom colonne+ligne tiers gear, ... »."""
+        unites = []
+        for morceau in texte.split(", "):
+            nom = [n for n in self.donnees["tricksters"] if morceau.startswith(n + " ")][0]
+            reste = morceau[len(nom) + 1:].split(" ")
+            x, y = int(reste[0][0]), int(reste[0][1])
+            unites.append(self.unite(nom, 0 if y > 3 else 1, x, y, [int(t) for t in reste[1]],
+                                     reste[2] if len(reste) > 2 else None))
+        return self.jouer(*unites, carte=stockage.lire_json("cartes.json", {})[nom_carte])
+
+    def test_detour_derriere_ses_allies(self):
+        """Filmé : coincé derrière ses alliés, le Beekeeper fait le tour et attaque la haie."""
+        c = self.combat_filme("Forest Drizzle", "Bucketeer 24 12 piranha, Garden Gnome 35 12, "
+                              "Beekeeper 25 3 shell_sprout, Slinger 16 2, Woodcarver 11 12 magical_hourglass, "
+                              "Seedling 13 2 sun_dagger, Hunter 20 3")
+        self.assertEqual(self.trajet(c, 2)[:4], [(3, 5), (4, 5), (4, 4), (4, 3)])
+        coups = [tuple(ligne[3:5]) for ligne in c.journal if ligne[1:3] == ["attaque", 2]]
+        self.assertEqual(coups[0], (4, 2))
+
     def test_vol_du_lobber(self):
         """Filmé : le tir avance à 5 cases par seconde, il ne dure pas toujours 1 s."""
         c = self.jouer(self.unite("Lobber", 0, 2, 7), self.unite("Bucketeer", 1, 2, 2),
