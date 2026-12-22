@@ -17,7 +17,7 @@
     "temps_limite": "30 s pour se préparer, puis 30 s de combat. Les poses de l'adversaire apparaissent seulement au début du combat.\nÀ 0 s, plus personne n'attaque : toutes les unités perdent leurs PV en même temps, à la même vitesse (environ 20 PV par seconde, mesuré). Celles qui ont le plus de PV tombent donc en dernier."
   },
   "comportement": {
-    "ciblage": "L'ennemi le plus proche : écart en colonnes + écart en lignes. Celui juste devant passe donc avant celui en diagonale (vu avec le Farmer).\nÀ égale distance, elle choisit celui qui est le plus à sa droite (vu dans le Hub).\nException : le Lobber vise le plus éloigné.",
+    "ciblage": "L'ennemi le plus proche : écart en colonnes + écart en lignes. Celui juste devant passe donc avant celui en diagonale (vu avec le Farmer).\nÀ égale distance, elle choisit celui qui est le plus proche en ligne droite, puis celui qui est le plus en avant, puis celui qui est le plus à sa droite (filmé dans le Hub).\nException : le Lobber vise le plus éloigné.",
     "changement_cible": "Une unité garde sa cible, même si un autre ennemi arrive plus près (vu avec le Farmer).",
     "deplacement": "Case par case, en sautant, jamais en diagonale.\nUne unité casse un obstacle si le détour est plus long que 2 cases par coup nécessaire (mesuré dans le Hub).\nSes alliés ne comptent pas dans son chemin : elle attend un peu derrière eux, puis contourne.\nTemps par case : 0,7 s pour la plupart ; 0,75 s pour Bucketeer, Mossy Elk, Scarecrow, Vagabond et Frog Witch ; 0,95 s pour Juggernut et Hunter.",
     "mana": "+1 à chaque coup donné. Mossy Elk et Juggernut gagnent aussi +1 à chaque coup reçu.\nQuand le mana est plein, l'unité le dépense en entier pour son SPECIAL!.",

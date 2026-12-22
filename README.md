@@ -63,11 +63,12 @@ Comparé image par image aux vidéos :
 - Trajets d'unités peu gênées (Batter, Lobber, Hexcaster, Root Wizard) : identiques.
 - Trajets en foule très serrée : 11 sur 21 identiques. C'est le point le plus faible.
 - Match filmé sur Lineup : le Slinger adverse contourne le rocher par le même chemin.
-- Exemple « 5 contre 5 » rejoué dans le Tactics Hub : même gagnant, mêmes survivants (Archer et Herbalist), mêmes trajets.
-- Essais faits dans le Tactics Hub : roulade du Haymaker, obstacles cassés ou contournés (6 essais), cible à égale distance, qui avance en premier, explosion du Seedling T2, délai de frappe de 23 unités. La plupart sont aussi des tests automatiques.
+- Exemple « 5 contre 5 » joué 3 fois dans le Tactics Hub : toujours le même résultat (Archer et Herbalist survivent). Le simulateur donne les mêmes trajets au début, mais **pas le même gagnant**. Un test marqué « échec attendu » le rappelle.
+- Sur l'émulateur, chaque attaque dure environ 0,05 s de plus que prévu (Bucketeer, Garden Gnome, Archer, Batter). À comparer avec un téléphone.
+- Essais faits dans le Tactics Hub : roulade du Haymaker, obstacles cassés ou contournés (6 essais), cible à égale distance, qui avance en premier, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch. La plupart sont aussi des tests automatiques.
 
 Une règle reste inconnue en vrai match : qui agit en premier au même instant (dans le Hub, c'est ton équipe).
-Le simulateur joue les 2 cas : « Solide » si le gagnant est le même (94 % de 4 076 combats au hasard), « Fragile » sinon.
+Le simulateur joue les 2 cas : « Solide » si le gagnant est le même (94 % de 4 793 combats au hasard), « Fragile » sinon.
 Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dans la page Doutes.
 
 ## Informations manquantes
@@ -75,7 +76,7 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - [x] Taille et forme du plateau : 5 colonnes, 8 lignes, cases carrées
 - [x] Stats de base, passifs et améliorations de 24 unités
 - [x] PV gagnés par amélioration
-- [x] Vitesse de déplacement (24 unités ; Frog Witch à confirmer)
+- [x] Vitesse de déplacement (24 unités)
 - [x] Déroulement d'une manche : ressources, nombre d'unités, condition de victoire
 - [x] Règles de ciblage et de déplacement
 - [x] Effets du terrain et des Gears

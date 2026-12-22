@@ -31,8 +31,8 @@ ELAN = {"Farmer": 500, "Batter": 750, "Bucketeer": 620, "Hunter": 1050, "Lobber"
         "Woodcarver": 700, "Haymaker": 740, "Archer": 700, "Dart Thrower": 700, "Slinger": 720,
         "Herbalist": 720, "Leafblower": 400, "Mossy Elk": 950, "Seedling": 570, "Vagabond": 800,
         "Juggernut": 800, "Beekeeper": 300, "Forest Spirit": 280, "Hexcaster": 550,
-        "Frog Witch": 550, "Root Wizard": 870, "Scarecrow": 800, "Assassin": 850}
-ELAN_ESTIME = 0.6     # estimé pour Garden Gnome, Skeleton et Strawman : 60 % du temps entre deux attaques
+        "Frog Witch": 550, "Root Wizard": 870, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 600}
+ELAN_ESTIME = 0.6     # estimé pour Skeleton et Strawman : 60 % du temps entre deux attaques
 ATTERRI = 200         # mesuré : après un saut, le geste d'attaque commence 0,2 s plus tôt
 
 # Vitesse des projectiles, en cases par seconde.
@@ -183,6 +183,7 @@ class Combat:
         self.cases = {}       # (x, y) -> unité
         self.quittees = {}    # (x, y) -> moment où le saut de départ sera fini
         self.zones = []
+        self.trous = {}       # (x, y) -> camp du squelette qui va en sortir
         carte = carte or ["." * COLONNES] * LIGNES
         self.terrain = {(x, y): carte[y][x] for y in range(LIGNES) for x in range(COLONNES)
                         if carte[y][x] != "."}
@@ -223,9 +224,11 @@ class Combat:
                 and (invisibles or not self.a_effet(e, "invisible"))]
 
     def par_distance(self, u, liste):
-        """Du plus proche au plus loin. À égalité : le plus à sa droite, puis le plus en avant."""
-        return sorted(liste, key=lambda e: (ecart(u.pos, e.pos), -self.droite(u) * e.x,
-                                            -u.devant * e.y))
+        """Du plus proche au plus loin. À égalité : le plus proche en ligne droite, puis le plus
+        en avant, puis le plus à sa droite (vus en vidéo)."""
+        return sorted(liste, key=lambda e: (ecart(u.pos, e.pos),
+                                            (e.x - u.x) ** 2 + (e.y - u.y) ** 2,
+                                            -u.devant * e.y, -self.droite(u) * e.x))
 
     def droite(self, u):
         """Le sens de « à droite » : les deux camps se font face, donc il s'inverse."""
@@ -723,7 +726,8 @@ class Combat:
         self.abimer_zone(cases, 10)
 
     def voit(self, a, b):
-        """Vrai si aucune haie ni aucun rocher n'est entre les cases a et b."""
+        """Vrai si aucune haie ni aucun rocher n'est entre les cases a et b.
+        Un tir qui frôle seulement le coin d'une haie passe (vu en vidéo avec le Slinger)."""
         if self.vue_libre:
             return True
         n = 8 * max(abs(a[0] - b[0]), abs(a[1] - b[1]))
@@ -731,7 +735,7 @@ class Combat:
             x = a[0] + (b[0] - a[0]) * i / n
             y = a[1] + (b[1] - a[1]) * i / n
             cx, cy = arrondi(x), arrondi(y)
-            if (cx, cy) != a and (cx, cy) != b and abs(x - cx) < 0.45 and abs(y - cy) < 0.45:
+            if (cx, cy) != a and (cx, cy) != b and abs(x - cx) < 0.40 and abs(y - cy) < 0.40:
                 if self.terrain.get((cx, cy), ".") in BLOQUE_VUE:
                     return False
         return True
@@ -1030,6 +1034,7 @@ class Combat:
         elif u.nom == "Frog Witch":
             if not self.squelettes(u):
                 return None
+            duree = 1000                     # mesuré entre deux tirs
         elif u.nom == "Hexcaster":
             visees = [e for e in ennemis if not self.a_effet(e, "maudit")]
             if not visees:
@@ -1116,21 +1121,74 @@ class Combat:
         return False
 
     def squelettes(self, u):
+        """Vu en vidéo : des trous s'ouvrent, et les squelettes en sortent 0,6 s plus tard."""
         en_jeu = len([a for a in self.allies(u) if a.nom == "Skeleton"])
-        libres = self.cases_libres_autour(u.x, u.y)
-        libres.sort(key=lambda c: (-u.devant * (c[1] - u.y), -self.droite(u) * c[0]))
-        nombre = min(4 if u.a(1) else 2, 12 - en_jeu, len(libres))
-        for case in libres[:max(0, nombre)]:
-            self.invoquer("Skeleton", u.camp, case, 14 if u.a(2) else 10)
-        return nombre > 0
+        en_jeu += len([c for c in self.trous.values() if c == u.camp])
+        nombre = min(4 if u.a(1) else 2, 12 - en_jeu)
+        # À gauche et à droite. Avec T1, devant et derrière aussi : une croix.
+        places = [(u.x - 1, u.y), (u.x + 1, u.y)]
+        if u.a(1):
+            places += [(u.x, u.y + u.devant), (u.x, u.y - u.devant)]
+        places = places[:max(0, nombre)]
+        choisies = [c for c in places if self.case_libre(c)]
+        for case in choisies:
+            self.trous[case] = u.camp
+        for case in places:
+            if case not in choisies:
+                case = self.case_de_secours(u, case)
+                if case:
+                    choisies.append(case)
+                    self.trous[case] = u.camp
+        if not choisies:
+            return False
+        self.noter("zone", "trou", choisies, 600)
+        self.prevoir(600, self.sortir, u, choisies)
+        return True
 
-    def invoquer(self, nom, camp, case, pv=None):
+    def case_libre(self, case):
+        return (0 <= case[0] < 5 and 0 <= case[1] < 8 and case not in self.cases
+                and case not in self.trous and self.terrain.get(case, ".") not in BLOQUE_PASSAGE)
+
+    def case_de_secours(self, u, prise):
+        """Où sort un squelette dont la case est prise. Règle déduite de 10 cas filmés (9 justes)."""
+        ennemis = self.par_distance(u, self.ennemis(u))
+        but = u.cible if u.cible and u.cible.vivant else ennemis[0] if ennemis else u
+
+        def vers_cible(c):
+            return ((c[0] - but.x) ** 2 + (c[1] - but.y) ** 2, ecart(c, u.pos),
+                    -self.droite(u) * c[0], c[1])
+        x, y = prise
+        if 0 <= x < 5 and 0 <= y < 8:
+            # Case occupée : juste derrière elle, sinon à côté d'elle.
+            derriere = (2 * x - u.x, 2 * y - u.y)
+            if self.case_libre(derriere):
+                return derriere
+            autour = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+        else:
+            # Hors du plateau : autour de la case devant elle, du côté de la cible.
+            autour = carre(u.x, u.y + u.devant)
+        libres = [c for c in autour if self.case_libre(c)]
+        if libres:
+            return min(libres, key=vers_cible)
+        libres = [(a, b) for b in range(8) for a in range(5) if self.case_libre((a, b))]
+        return min(libres, key=lambda c: (ecart(c, u.pos),) + vers_cible(c)) if libres else None
+
+    def sortir(self, u, choisies):
+        for case in choisies:
+            del self.trous[case]
+        for case in choisies:
+            if not self.case_libre(case):       # quelqu'un est venu dessus entre-temps
+                case = self.case_de_secours(u, case)
+            if case:
+                self.invoquer("Skeleton", u.camp, case, 14 if u.a(2) else 10, 200)
+
+    def invoquer(self, nom, camp, case, pv=None, attente=500):
         u = Unite(len(self.unites), nom, camp, case[0], case[1], INVOCATIONS[nom])
         if pv:
             u.pv = u.pv_max = pv
         self.poser(u)
         self.noter("invoque", self.fiche(u))
-        self.prevoir(500, self.agir, u, 0)
+        self.prevoir(attente, self.agir, u, 0)
 
     def maudire(self, u, e):
         if u.a(3):

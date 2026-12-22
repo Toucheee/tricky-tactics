@@ -75,15 +75,15 @@
     "id": "marche-frog-witch",
     "categorie": "Infos absentes des vidéos",
     "titre": "Marche de la Frog Witch",
-    "constat": "Filmée dans une vidéo, ses sauts sont irréguliers (0,72 à 0,92 s) car elle suivait le Hunter. Refaite seule dans le Hub, elle suit bien le chemin du simulateur, mais mes captures étaient trop espacées pour mesurer le temps.",
+    "constat": "Dans une vidéo, ses sauts étaient irréguliers (0,72 à 0,92 s) car elle suivait le Hunter.",
     "supposition": "0,75 s par case, car ses sauts durent autant que ceux des autres unités à 0,75 s.",
     "verifier": "Filme-la seule sur ta ligne du bas, contre un Lobber sans T1 placé dans le coin opposé en haut.",
     "unites": [
       "Frog Witch"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Filmée seule dans le Hub : un saut toutes les 0,75 s (5 sauts d'affilée), par le même chemin que dans le simulateur.",
+    "resolu": true
   },
   {
     "id": "ciblage",
@@ -106,7 +106,7 @@
     "verifier": "Dans le Hub, 3 petits essais filmés. Mets ton Archer au milieu (colonne 3) et deux Bucketeers adverses en colonnes 1 et 5, sur la même ligne que lui.\n1) Pose d'abord celui de gauche.\n2) Recommence en posant d'abord celui de droite.\n3) Refais l'essai 1 à l'identique.\nJe regarde qui reçoit la première flèche : toujours le même côté, le premier posé, ou au hasard.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "Filmé dans le Tactics Hub le 22/12/2026 : chaque unité choisit l'ennemi le plus à SA droite. Les deux camps se font face, donc pour l'adversaire c'est la gauche de l'écran.",
+    "reponse": "Filmé dans le Tactics Hub le 22/12/2026 : chaque unité choisit l'ennemi le plus à SA droite. Les deux camps se font face, donc pour l'adversaire c'est la gauche de l'écran. Ce choix ne sert qu'en dernier : avant, elle prend celui qui est le plus proche en ligne droite, puis celui qui est le plus en avant (2 autres essais filmés avec un Archer).",
     "resolu": true
   },
   {
@@ -412,12 +412,10 @@
     "id": "delai-coup",
     "categorie": "Simulateur",
     "titre": "Moment exact du coup",
-    "constat": "Entre la décision d'attaquer et les dégâts, il y a un délai. Je l'ai mesuré dans le Hub pour 23 unités, à 0,05 s près : de 0,3 s (Forest Spirit, Beekeeper) à 1,05 s (Hunter). Sur l'émulateur, les attaques sont espacées d'environ 0,03 s de plus que le temps affiché, sans doute à cause de l'émulateur.",
-    "supposition": "Garden Gnome, squelettes et Strawman : 60 % du temps entre deux attaques. Les projectiles volent à 12 cases par seconde.",
-    "verifier": "Filme un Garden Gnome qui attaque 3 ou 4 fois un Bucketeer adverse collé à lui.",
-    "unites": [
-      "Garden Gnome"
-    ],
+    "constat": "Entre la décision d'attaquer et les dégâts, il y a un délai. Je l'ai mesuré dans le Hub pour les 24 unités, à 0,05 s près : de 0,3 s (Forest Spirit, Beekeeper) à 1,05 s (Hunter). Le dernier était le Garden Gnome : 0,60 s, plus 0,08 s de vol par case. Sur l'émulateur, chaque attaque dure environ 0,05 s de plus que le temps affiché, même quand l'unité est accélérée.",
+    "supposition": "Squelettes et Strawman : 60 % du temps entre deux attaques. Les projectiles volent à 12 cases par seconde. Le simulateur garde le temps affiché, sans les 0,05 s : je suppose que ce retard vient de l'émulateur.",
+    "verifier": "Filme sur ton téléphone un Bucketeer contre un Garden Gnome, collés, pendant 10 secondes : je verrai si le retard existe aussi chez toi.",
+    "unites": [],
     "prioritaire": false,
     "reponse": "",
     "resolu": false
@@ -427,7 +425,7 @@
     "categorie": "Simulateur",
     "titre": "Qui joue en premier au même instant",
     "constat": "Vu dans le Hub : deux Farmers face à face avec une case vide entre eux, c'est toujours le tien qui avance, même si l'adverse est posé en premier. Mais en vrai match, les deux joueurs se voient en bas de l'écran : je ne sais pas lequel passe en premier.",
-    "supposition": "Ton équipe d'abord, puis l'ordre de pose. Le simulateur essaie aussi l'inverse et affiche « Fragile » si le gagnant change (6 % des 4 076 combats tirés au hasard).",
+    "supposition": "Ton équipe d'abord, puis l'ordre de pose. Le simulateur essaie aussi l'inverse et affiche « Fragile » si le gagnant change (6 % des 4 793 combats tirés au hasard).",
     "verifier": "Dans un match filmé, un moment où une de tes unités et une adverse se font face avec une seule case vide entre elles.",
     "unites": [],
     "prioritaire": false,
@@ -450,7 +448,7 @@
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "Seule, une unité suit exactement le chemin du simulateur. L'exemple 5 contre 5, rejoué dans le vrai jeu, donne maintenant le même gagnant, les mêmes survivants et les mêmes trajets. Mais avec 10 ou 11 unités serrées, 10 trajets sur 21 diffèrent encore un peu.",
+    "constat": "Seule, une unité suit exactement le chemin du simulateur. Avec 10 ou 11 unités serrées, 10 trajets sur 21 diffèrent encore un peu.",
     "supposition": "L'unité ignore d'abord les autres unités dans son chemin. Après 0,2 s de blocage, chaque case occupée compte 1,5 case de plus et elle peut contourner.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],
@@ -462,14 +460,13 @@
     "id": "details-capacites",
     "categorie": "Simulateur",
     "titre": "Petits détails de capacités",
-    "constat": "Les textes du jeu ne disent pas tout. Dans le Hub, j'ai vu un squelette de la Frog Witch apparaître à 3 cases d'elle, et non collé à elle : la règle de leur place reste à trouver.",
-    "supposition": "Assassin : arrive dans le dos de l'ennemi le plus éloigné. Juggernut : garde son SPECIAL! tant que personne n'est à portée. Mossy Elk : pousse droit devant lui. Spicy Pepper : +50 % de dégâts à la moitié des PV. Squelettes et Strawman : 0,7 s par case. Un SPECIAL! prend le temps d'une attaque. Squelettes : sur les cases libres autour d'elle, devant d'abord.",
+    "constat": "Les textes du jeu ne disent pas tout. Il reste des détails que je n'ai pas encore vus en vidéo.",
+    "supposition": "Assassin : arrive dans le dos de l'ennemi le plus éloigné. Juggernut : garde son SPECIAL! tant que personne n'est à portée. Mossy Elk : pousse droit devant lui. Spicy Pepper : +50 % de dégâts à la moitié des PV. Squelettes et Strawman : 0,7 s par case. Un SPECIAL! prend le temps d'une attaque.",
     "verifier": "Corrige ce qui te semble faux. Sinon, filme un combat avec chacun.",
     "unites": [
       "Assassin",
       "Juggernut",
-      "Mossy Elk",
-      "Frog Witch"
+      "Mossy Elk"
     ],
     "prioritaire": false,
     "reponse": "",
@@ -500,6 +497,32 @@
       "Haymaker"
     ],
     "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "place-squelettes",
+    "categorie": "Simulateur",
+    "titre": "Où sortent les squelettes",
+    "constat": "Filmé dans le Hub : 2 squelettes sortent à gauche et à droite de la Frog Witch. Avec T1, il y en a aussi un devant et un derrière. Des trous s'ouvrent d'abord au sol, les squelettes en sortent environ 0,6 s après et partent 0,2 s plus tard. Si une de ces cases est prise, le squelette sort juste derrière elle. Si elle est hors du plateau, il sort près de la case de devant, du côté de la cible.",
+    "supposition": "J'ai déduit cette règle de 10 cas filmés : elle donne la bonne case 9 fois. Le cas raté est un coin du plateau, où deux cases manquent.",
+    "verifier": "D'autres essais dans les coins du plateau.",
+    "unites": [
+      "Frog Witch"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "cinq-contre-cinq",
+    "categorie": "Simulateur",
+    "titre": "L'exemple 5 contre 5 ne donne pas le bon gagnant",
+    "constat": "Joué 3 fois dans le vrai jeu, ce combat finit toujours pareil : ton Archer et ton Herbalist survivent. Le simulateur donne les mêmes trajets au début, puis se trompe de gagnant. La version d'avant tombait juste, mais en partie par chance : ses unités ne mouraient pas dans le bon ordre.",
+    "supposition": "Dans ce combat, 0,05 s d'écart suffit à changer le gagnant. Je pense que le retard de l'émulateur compte, mais il n'explique pas tout.",
+    "verifier": "Joue l'exemple sur ton téléphone et dis-moi qui survit.",
+    "unites": [],
+    "prioritaire": true,
     "reponse": "",
     "resolu": false
   }

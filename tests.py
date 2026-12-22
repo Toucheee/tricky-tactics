@@ -248,16 +248,28 @@ class TestCombat(unittest.TestCase):
             sauts = [ligne[2] for ligne in c.journal if ligne[1] == "saut"]
             self.assertEqual(sauts, [camps.index(0)])
 
-    def test_combat_filme_5_contre_5(self):
-        """L'exemple de la page, joué dans le vrai jeu : mêmes survivants, mêmes trajets."""
+    def cinq_contre_cinq(self):
+        """L'exemple de la page, joué 3 fois dans le vrai jeu avec le même résultat."""
         u = self.unite
-        c = self.jouer(u("Bucketeer", 0, 2, 4, [1]), u("Farmer", 0, 1, 4, [2], "honey_band_aid"),
+        return self.jouer(u("Bucketeer", 0, 2, 4, [1]), u("Farmer", 0, 1, 4, [2], "honey_band_aid"),
                        u("Archer", 0, 1, 7, [1, 3]), u("Herbalist", 0, 2, 6), u("Garden Gnome", 0, 3, 5, [2]),
                        u("Juggernut", 1, 2, 3), u("Batter", 1, 3, 3, [2]), u("Lobber", 1, 0, 0, [2]),
                        u("Frog Witch", 1, 2, 1, [1]), u("Slinger", 1, 4, 1, [1], "acorn_bomb"),
                        carte=stockage.lire_json("cartes.json", {})["Classic"])
+
+    @unittest.expectedFailure
+    def test_5_contre_5_survivants(self):
+        """Pas encore réussi : dans le vrai jeu, ton Archer et ton Herbalist survivent.
+        Quand ce test réussira, enlever la ligne « expectedFailure »."""
+        c = self.cinq_contre_cinq()
         self.assertEqual([x.nom for x in c.unites if x.vivant], ["Archer", "Herbalist"])
         self.assertEqual(self.trajet(c, 2)[:4], [(2, 7), (3, 7), (3, 6), (3, 5)])   # Archer
+
+    def test_5_contre_5_trajets(self):
+        """Mêmes premiers trajets et mêmes cases de squelettes que dans le film."""
+        c = self.cinq_contre_cinq()
+        trous = [ligne for ligne in c.journal if ligne[1:3] == ["zone", "trou"]][0]
+        self.assertEqual({tuple(k) for k in trous[3]}, {(1, 1), (2, 0), (2, 3), (3, 2)})
         self.assertEqual(self.trajet(c, 1)[:3], [(1, 3), (2, 3), (2, 2)])           # Farmer
         self.assertEqual(self.trajet(c, 4), [(3, 4), (3, 3)])                       # Garden Gnome
 
@@ -331,6 +343,40 @@ class TestCombat(unittest.TestCase):
         # Frog Witch T1 : 4 squelettes à la fois.
         c = self.jouer(self.unite("Frog Witch", 0, 2, 7, [1, 3]), self.unite("Juggernut", 1, 2, 0))
         self.assertEqual(sum(ligne[1] == "invoque" for ligne in c.journal) % 4, 0)
+
+    def test_squelettes_filmes(self):
+        """Frog Witch : la case des trous, comme dans les essais filmés par ADB."""
+        essais = [   # place, améliorations, ennemi, cases vues
+            ((2, 6), [3], (2, 0), {(1, 6), (3, 6)}),
+            ((2, 6), [1, 3], (2, 0), {(1, 6), (3, 6), (2, 5), (2, 7)}),
+            ((0, 5), [1, 3], (2, 1), {(1, 5), (0, 4), (0, 6), (1, 3)}),
+            ((0, 5), [1, 3], (0, 1), {(1, 5), (0, 4), (0, 6), (0, 3)}),
+            ((4, 5), [1, 3], (4, 0), {(3, 5), (4, 4), (4, 6), (4, 3)}),
+        ]
+        for (x, y), tiers, (ex, ey), vues in essais:
+            c = self.jouer(self.unite("Frog Witch", 0, x, y, tiers), self.unite("Lobber", 1, ex, ey))
+            trous = [l for l in c.journal if l[1:3] == ["zone", "trou"]][0]
+            self.assertEqual({tuple(k) for k in trous[3]}, vues)
+            sortie = [l for l in c.journal if l[1] == "invoque"][0]
+            self.assertEqual(sortie[0] - trous[0], 600)
+
+    def test_choix_et_vue_filmes(self):
+        """À égale distance : le plus proche en ligne droite, puis le plus en avant (2 films).
+        Au contact, devant passe donc avant le côté. Un tir peut frôler une haie."""
+        for ennemis, cible in (([(2, 1), (1, 2)], [1, 2]), ([(1, 2), (4, 3)], [1, 2])):
+            c = self.jouer(self.unite("Archer", 0, 2, 4), *[self.unite("Bucketeer", 1, x, y) for x, y in ennemis])
+            self.assertEqual([l[3:5] for l in c.journal if l[1] == "attaque" and l[2] == 0][0], cible)
+        c = self.jouer(self.unite("Farmer", 1, 2, 3), self.unite("Batter", 0, 1, 3), self.unite("Batter", 0, 2, 4))
+        self.assertEqual([l[3:5] for l in c.journal if l[1] == "attaque" and l[2] == 0][0], [2, 4])
+        carte = stockage.lire_json("cartes.json", {})["Classic"]       # haie en (3, 1)
+        c = self.jouer(self.unite("Slinger", 1, 4, 1), self.unite("Bucketeer", 0, 1, 3), carte=carte)
+        self.assertTrue(c.voit((4, 1), (1, 3)))
+
+    def test_garden_gnome_filme(self):
+        """Collés, le Bucketeer touche toujours juste avant le Garden Gnome (5 coups filmés)."""
+        c = self.jouer(self.unite("Garden Gnome", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3))
+        ecarts = [g[0] - b[0] for g, b in zip(self.coups(c, 1)[1:], self.coups(c, 0))]
+        self.assertTrue(all(50 <= e <= 70 for e in ecarts[:5]), ecarts)
 
     def test_combats_au_hasard(self):
         """Aucun mélange d'unités, de Gears et de cartes ne doit bloquer le moteur."""

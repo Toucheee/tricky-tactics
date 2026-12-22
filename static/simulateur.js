@@ -553,7 +553,7 @@
   }
   const ICONES = { vitesse: "speed", vitesse_attaque: "speed", defense: "defense", degats: "degats", invisible: "invisible", inarretable: "unstoppable",
     etourdi: "stun", enracine: "root", provoque: "taunt", desarme: "disarm", sans_soin: "anti_heal", lent: "slow", maudit: "hex", brulure: "burn" };
-  const ZONES = { taunt: "220,50,60", bombe: "255,140,40", racines: "90,190,70", explosion: "255,110,30", secousse: "255,208,60" };
+  const ZONES = { taunt: "220,50,60", bombe: "255,140,40", racines: "90,190,70", explosion: "255,110,30", secousse: "255,208,60", trou: "120,50,190" };
   const initiales = (nom) => nom.split(" ").map((m) => m[0]).join("");
   const doux = (p) => 1 - (1 - p) * (1 - p);
   let C = 60;                                  // taille d'une case en pixels
