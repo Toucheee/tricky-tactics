@@ -8,8 +8,8 @@
     "verifier": "As-tu déjà lu cette règle dans le jeu ? Sinon, un autre match filmé suffira à vérifier.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Confirmé par tes deux matchs du 22/12/2026 : +7 par manche, et +8 après une manche perdue. C'est juste pour les 7 changements de manche.",
+    "resolu": true
   },
   {
     "id": "fin-du-temps",
