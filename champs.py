@@ -10,13 +10,13 @@ Chaque champ est un dictionnaire :
 """
 
 # Les Tricksters visibles dans le Tactics Hub (v1.41), dans l'ordre du jeu.
-# Nugget est cité sur le site officiel mais absent du Hub.
+# Nugget n'y est pas : ce n'est pas une unité.
 TRICKSTERS = [
     "Batter", "Bucketeer", "Archer", "Garden Gnome", "Haymaker", "Farmer",
     "Dart Thrower", "Slinger", "Woodcarver", "Scarecrow", "Herbalist",
     "Leafblower", "Mossy Elk", "Forest Spirit", "Hunter", "Seedling",
     "Juggernut", "Assassin", "Vagabond", "Frog Witch", "Beekeeper",
-    "Hexcaster", "Lobber", "Root Wizard", "Nugget",
+    "Hexcaster", "Lobber", "Root Wizard",
 ]
 
 # Nombre de Tricksters complets nécessaires pour commencer l'étape 2.
@@ -64,6 +64,8 @@ SECTIONS = {
             texte("changement_cible", "Changement de cible", "Une unité garde-t-elle sa cible jusqu'à sa mort ?", True),
             texte("deplacement", "Déplacement", "Case par case ? En diagonale ? Peut-on traverser les alliés ?", True),
             texte("mana", "Gain de mana", "Par coup donné ? Par coup reçu ? Avec le temps ?"),
+            texte("bonus_vitesse", "Bonus de vitesse"),
+            texte("arrondis", "Arrondis"),
         ],
     },
     "mots_cles": {
@@ -72,10 +74,11 @@ SECTIONS = {
             texte("go", "GO!"), texte("special", "SPECIAL!"), texte("crush", "CRUSH!"),
             texte("wounded", "WOUNDED!"), texte("revenge", "REVENGE!"),
             texte("healthy", "Healthy"), texte("isolated", "Isolated"),
+            texte("speed", "Speed"), texte("slow", "Slow"),
             texte("defense", "Defense"), texte("shield", "Shield"),
             texte("unstoppable", "Unstoppable"), texte("taunt", "Taunt"),
             texte("root", "Root"), texte("disarm", "Disarm"), texte("stun", "Stun"),
-            texte("slow", "Slow"), texte("hex", "Hex"), texte("invisible", "Invisible"),
+            texte("hex", "Hex"), texte("burn", "Burn"), texte("invisible", "Invisible"),
             texte("anti_heal", "Anti-Heal"),
         ],
     },
@@ -110,15 +113,17 @@ GROUPES_TRICKSTER = {
                "Le nombre vert à côté des PV. Le même pour T1, T2 et T3."),
         nombre("degats", "Dégâts", requis=True),
         nombre("intervalle_attaque", "Secondes entre deux coups", requis=True),
-        nombre("portee", "Portée", "1 = contact (les 8 cases autour).", True),
+        nombre("portee", "Portée", "1 = les 8 cases autour.", True),
         nombre("mana_depart", "Mana au départ"),
         nombre("mana_max", "Mana nécessaire", "0 = cette unité n'utilise pas de mana."),
-        nombre("vitesse", "Déplacement (cases par seconde)",
-               "À mesurer en vidéo : cases parcourues ÷ durée. 0 si l'unité ne bouge pas.", True),
+        nombre("intervalle_deplacement", "Secondes pour avancer d'une case",
+               "À mesurer en vidéo : durée ÷ cases parcourues. 0 si l'unité ne bouge pas.", True),
     ],
     "Passif": [
         texte("passif_nom", "Nom"),
         texte("passif", "Effet", "Le texte exact du jeu.", True),
+        texte("passif2_nom", "Nom du 2e passif", "Seulement Mossy Elk et Juggernut."),
+        texte("passif2", "Effet du 2e passif"),
     ],
     "T1": [texte("t1_nom", "Nom"), texte("t1", "Effet")],
     "T2": [texte("t2_nom", "Nom"), texte("t2", "Effet")],

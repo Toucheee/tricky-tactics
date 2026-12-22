@@ -20,9 +20,6 @@ body { margin: 0; background: var(--fond); color: var(--texte); font: 13px/1.5 V
 #logo img { display: block; }
 #haut #alerte { align-self: center; margin-left: auto; padding: 2px 7px; font: bold 12px Verdana, sans-serif; color: #000;
   background: var(--jaune); border: 1px solid #000; white-space: nowrap; }
-#bandeau { display: flex; justify-content: space-evenly; align-items: flex-end; height: 180px; padding: 0 16px; overflow: hidden;
-  background: #2a1c66 url("img/bandeau.webp") 50% 100% / cover; border-bottom: 3px solid #000; }
-#bandeau img { flex: 0 1 165px; min-width: 0; height: 165px; object-fit: contain; object-position: bottom; }
 
 h1, h2, h3 { font-family: "Lilita One", Verdana, sans-serif; font-weight: 400; line-height: 1.2; }
 h1 { margin: 20px 0 10px; font-size: 30px; }
@@ -156,9 +153,6 @@ summary { padding: 6px 9px; cursor: pointer; font-weight: bold; background: #2d3
   #haut a { padding: 0 8px; font-size: 15px; }
   #haut #logo { padding: 6px 6px 6px 0; }
   #logo img { width: 58px; height: auto; }
-  #bandeau { height: 105px; }
-  #bandeau img { height: 90px; }
-  #bandeau img:nth-child(n+6) { display: none; }
   #collection { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .visage { padding: 3px; }
   .tuile-nom { font-size: 11px; white-space: normal; overflow-wrap: anywhere; }

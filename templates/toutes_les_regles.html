@@ -18,14 +18,14 @@
   <div class="panneau">
     <h2>Avancement</h2>
     {% if bilan.pret %}
-    <p><b>Tout est là : on peut coder le combat (étape 2).</b></p>
+    <p><b>On peut coder le combat (étape 2).</b> Unités complètes : {{ bilan.complets|join(", ") }}.</p>
     {% else %}
     <p>Pour coder le combat, il manque :</p>
     <ul>
       {% for cle, manque in bilan.sections.items() if manque %}
       <li><a href="{{ url_for('regles', cle=cle) }}">{{ sections[cle].titre }}</a> : {{ manque|join(", ") }}</li>
       {% endfor %}
-      <li>{{ minimum }} unités complètes ({{ bilan.complets|length }} pour l'instant). Il leur manque surtout la vitesse de déplacement.</li>
+      <li>{{ minimum }} unités complètes ({{ bilan.complets|length }} pour l'instant).</li>
     </ul>
     {% endif %}
     {% if version_web %}

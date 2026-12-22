@@ -1,14 +1,20 @@
 // Trie le tableau des unités quand on clique sur un titre de colonne.
 const tableau = document.getElementById("unites");
 const titres = [...tableau.rows[0].cells];
+const ordreDepart = [...tableau.rows].slice(1);
 
 titres.forEach((titre, colonne) => {
   const bouton = titre.querySelector(".tri");
   if (!bouton) return;
   bouton.addEventListener("click", () => {
-    // Deuxième clic sur la même colonne : on inverse l'ordre.
-    const inverse = titre.getAttribute("aria-sort") === "ascending";
+    // 1er clic : croissant. 2e clic : décroissant. 3e clic : ordre de départ.
+    const avant = titre.getAttribute("aria-sort");
     titres.forEach((t) => t.removeAttribute("aria-sort"));
+    if (avant === "descending") {
+      ordreDepart.forEach((ligne) => ligne.parentNode.append(ligne));
+      return;
+    }
+    const inverse = avant === "ascending";
     titre.setAttribute("aria-sort", inverse ? "descending" : "ascending");
 
     const valeur = (ligne) => ligne.cells[colonne].dataset.v;

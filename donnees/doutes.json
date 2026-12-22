@@ -20,6 +20,18 @@
     "verifier": "Que se passe-t-il s'il reste des unités des deux côtés à 0 s ? Égalité, les deux perdent un cœur, ou autre chose ?",
     "unites": [],
     "prioritaire": true,
+    "reponse": "Vu en vidéo : à 0 s, plus personne n'attaque et toutes les unités perdent leurs PV à la même vitesse, environ 20 par seconde.",
+    "resolu": true
+  },
+  {
+    "id": "egalite",
+    "categorie": "Déroulement du match",
+    "titre": "Manche à égalité",
+    "constat": "À la fin du temps, les deux derniers Farmers tombent en même temps. Le Hub ne montre pas qui perd un cœur.",
+    "supposition": "Les deux joueurs perdent un cœur.",
+    "verifier": "Si ça t'arrive en match, dis-moi ce qui se passe.",
+    "unites": [],
+    "prioritaire": false,
     "reponse": "",
     "resolu": false
   },
@@ -32,8 +44,8 @@
     "verifier": "Essaie de bouger une unité posée à la manche précédente.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Ta réponse : une unité posée ne peut plus être déplacée ni revendue aux manches suivantes, mais elle peut recevoir des améliorations.",
+    "resolu": true
   },
   {
     "id": "pv-amelioration",
@@ -44,17 +56,35 @@
     "verifier": "Dans Collection, ouvre la fiche de chaque autre unité : le nombre vert à côté des PV (exemple : 8 +6). Une vidéo où tu les fais défiler suffit.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Lu dans ta vidéo pour les 24 unités.",
+    "resolu": true
   },
   {
     "id": "vitesse-deplacement",
     "categorie": "Infos absentes des vidéos",
-    "titre": "Vitesse de déplacement",
-    "constat": "Dans le match, les unités avancent case par case, en sautant. Le Slinger fait 3 cases à environ 0,8 s par case. Je n'ai vu aucune unité aller en diagonale.",
-    "supposition": "Toutes les unités vont à la même vitesse : 1 case toutes les 0,8 s (1,25 case par seconde), sans diagonale.",
-    "verifier": "Dans le Hub, filme 3 unités différentes qui traversent le plateau vide, dont une avec une cible en diagonale.",
-    "unites": [],
+    "titre": "Vitesse de déplacement des autres unités",
+    "constat": "Tu as raison, elles n'ont pas toutes la même vitesse. Temps par case : 0,7 s (Batter, Farmer, Woodcarver, Assassin), 0,75 s (Bucketeer, Mossy Elk), 0,95 s (Juggernut).",
+    "supposition": "",
+    "verifier": "Oui, il faut un essai de chaque unité restante, avec au moins 2 sauts. Mets un seul Lobber (T1) ennemi dans un coin du haut, et 5 unités sur ta ligne du bas : celles à longue portée du côté opposé au Lobber, les autres près de lui. 4 essais suffisent.",
+    "unites": [
+      "Archer",
+      "Garden Gnome",
+      "Haymaker",
+      "Dart Thrower",
+      "Slinger",
+      "Scarecrow",
+      "Herbalist",
+      "Leafblower",
+      "Forest Spirit",
+      "Hunter",
+      "Seedling",
+      "Vagabond",
+      "Frog Witch",
+      "Beekeeper",
+      "Hexcaster",
+      "Lobber",
+      "Root Wizard"
+    ],
     "prioritaire": true,
     "reponse": "",
     "resolu": false
@@ -68,6 +98,18 @@
     "verifier": "Dans le Hub, place une unité à égale distance de deux ennemis. Puis approche un troisième ennemi pendant qu'elle attaque.",
     "unites": [],
     "prioritaire": true,
+    "reponse": "Vu avec le Farmer : l'ennemi le plus proche, et il garde sa cible même si un autre arrive plus près.",
+    "resolu": true
+  },
+  {
+    "id": "ciblage-egalite",
+    "categorie": "Infos absentes des vidéos",
+    "titre": "Deux ennemis à la même distance",
+    "constat": "Dans tes trois essais, un des ennemis était toujours plus proche ou déjà à portée.",
+    "supposition": "",
+    "verifier": "Pose une unité avec un ennemi à gauche et un à droite, à la même distance. Refais l'essai en échangeant les deux ennemis : est-ce toujours le même côté ?",
+    "unites": [],
+    "prioritaire": false,
     "reponse": "",
     "resolu": false
   },
@@ -92,8 +134,8 @@
     "verifier": "Filme l'onglet Gears en ouvrant chacun d'eux.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Les 11 effets sont lus dans ta vidéo. Un seul emplacement par unité dans le Hub.",
+    "resolu": true
   },
   {
     "id": "squelettes",
@@ -106,22 +148,8 @@
       "Frog Witch"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
-  },
-  {
-    "id": "nugget",
-    "categorie": "Infos absentes des vidéos",
-    "titre": "Nugget introuvable",
-    "constat": "Le site officiel cite Nugget, mais il n'est pas dans la liste du Tactics Hub, qui contient 24 unités. Le fan kit le montre surtout en émotes et en icônes de joueur.",
-    "supposition": "C'est la mascotte du jeu, pas une unité.",
-    "verifier": "Dis-moi si tu l'as déjà vu en jeu. Sinon je l'enlève de la liste.",
-    "unites": [
-      "Nugget"
-    ],
-    "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Lu dans ta vidéo : 10 PV, 1 s par attaque, 2 dégâts.",
+    "resolu": true
   },
   {
     "id": "ordre-tiers",
@@ -132,8 +160,8 @@
     "verifier": "Est-ce bien au hasard ? Et avec T1, T2 et T3 débloquées, une unité peut-elle avoir les trois dans le même match ?",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Ta réponse : le joueur choisit parmi les améliorations achetées dans sa collection, 2 au maximum par unité.",
+    "resolu": true
   },
   {
     "id": "defense",
@@ -146,8 +174,8 @@
       "Bucketeer"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Vu avec un Hunter à 4 dégâts : il fait 2 avec +50 % et 1 avec +75 %. C'est bien une réduction en %.",
+    "resolu": true
   },
   {
     "id": "declencheurs",
@@ -158,8 +186,8 @@
     "verifier": "Confirme ou corrige chaque définition. Si toucher le mot dans le jeu affiche une explication, une capture suffit.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Définitions lues dans ta vidéo.",
+    "resolu": true
   },
   {
     "id": "seuils",
@@ -177,8 +205,8 @@
       "Haymaker"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Lu dans ta vidéo : la moitié des PV, pour les deux.",
+    "resolu": true
   },
   {
     "id": "isolated",
@@ -191,8 +219,8 @@
       "Vagabond"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Définitions lues dans ta vidéo.",
+    "resolu": true
   },
   {
     "id": "speed",
@@ -216,27 +244,28 @@
       "Vagabond"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Lu et mesuré : Speed accélère l'attaque et la marche. Le Farmer avance d'une case en 0,37 s au lieu de 0,7 s pendant son bonus de +80 %.",
+    "resolu": true
   },
   {
     "id": "effets",
     "categorie": "Mots-clés",
-    "titre": "Hex, Unstoppable, Taunt, Root, Disarm, Stun, Slow, Shield, Anti-Heal",
-    "constat": "Les noms et les durées sont lisibles, pas ce que font les effets.",
-    "supposition": "Hex est le plus flou : je n'ai aucune idée fiable.",
-    "verifier": "Remplis la page « Mots-clés du jeu », même en quelques mots.",
+    "titre": "Stun, Root, Shield, Invisible, Anti-Heal",
+    "constat": "Les autres mots-clés sont lus. Ces cinq-là n'ont pas de définition dans la vidéo.",
+    "supposition": "Stun : ne bouge plus et n'attaque plus. Root : ne bouge plus, mais attaque. Shield : des PV en plus, perdus en premier. Invisible : ne peut pas être visé. Anti-Heal : ne reçoit plus de soins.",
+    "verifier": "Dis-moi si chaque supposition est juste.",
     "unites": [
-      "Hexcaster",
-      "Haymaker",
-      "Vagabond",
-      "Scarecrow",
-      "Root Wizard",
       "Seedling",
-      "Leafblower",
-      "Juggernut"
+      "Juggernut",
+      "Root Wizard",
+      "Garden Gnome",
+      "Scarecrow",
+      "Vagabond",
+      "Hunter",
+      "Assassin",
+      "Leafblower"
     ],
-    "prioritaire": false,
+    "prioritaire": true,
     "reponse": "",
     "resolu": false
   },
@@ -258,8 +287,8 @@
       "Hexcaster"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Lu dans ta vidéo : +1 par coup donné. Mossy Elk et Juggernut gagnent aussi +1 par coup reçu.",
+    "resolu": true
   },
   {
     "id": "cumul-vitesse",
@@ -273,8 +302,8 @@
       "Slinger"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Le jeu affiche 1,14 ; 1,02 ; 0,92... puis 0,49 s après 12 attaques : c'est exactement la formule supposée.",
+    "resolu": true
   },
   {
     "id": "arrondis",
@@ -290,8 +319,8 @@
       "Mossy Elk"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Vu dans tes vidéos : arrondi au nombre entier le plus proche, calculé sur les PV maximum.",
+    "resolu": true
   },
   {
     "id": "arrondi-attaque",
@@ -302,8 +331,8 @@
     "verifier": "À mesurer en vidéo seulement si les combats simulés ne donnent pas le même gagnant que le jeu.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "En combat, le jeu affiche deux chiffres après la virgule. Le 1,3 s du Batter vaut bien 1,30.",
+    "resolu": true
   },
   {
     "id": "formule-portee",
@@ -344,8 +373,8 @@
       "Leafblower"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Ta réponse : deux ennemis différents.",
+    "resolu": true
   },
   {
     "id": "terrain",
@@ -356,8 +385,8 @@
     "verifier": "Dans le Hub, touche une ronce, un baril jaune et un baril rouge pour afficher leur texte, puis fais une capture.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Les trois textes sont lus dans ta vidéo.",
+    "resolu": true
   },
   {
     "id": "jauge-deck",

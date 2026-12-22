@@ -45,10 +45,10 @@ class TestSite(unittest.TestCase):
         self.assertEqual(self.client.get("/trickster/Inconnu").status_code, 404)
 
     def test_virgule_et_case_vide(self):
-        self.client.post("/trickster/Archer", data={"intervalle_attaque": "1,5", "vitesse": "0"})
+        self.client.post("/trickster/Archer", data={"intervalle_attaque": "1,5", "intervalle_deplacement": "0"})
         fiche = stockage.charger()["tricksters"]["Archer"]
         self.assertEqual(fiche["intervalle_attaque"], 1.5)
-        self.assertEqual(fiche["vitesse"], 0)   # 0 est une vraie valeur...
+        self.assertEqual(fiche["intervalle_deplacement"], 0)   # 0 est une vraie valeur...
         self.assertIsNone(fiche["vie"])         # ...différente de « pas relevé »
 
     def test_valeur_fausse_refusee(self):
@@ -146,6 +146,7 @@ class TestAffichage(unittest.TestCase):
         self.assertIn('<span class="motcle">GO!</span>', html)
         self.assertIn('<span class="nombre">20 DMG</span>', html)
         self.assertIn('<span class="bonus">[+8 DMG]</span>', html)
+        self.assertIn("Holder&#39;s", str(colorer_effet("Holder's")))  # apostrophe intacte
         self.assertNotIn("<b>", html)  # le texte des fiches ne peut pas ajouter de HTML
 
     def test_images(self):

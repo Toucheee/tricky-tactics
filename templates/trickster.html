@@ -19,23 +19,24 @@
       <li>{{ m.icone("i-degats") }}<b>{{ fiche.degats|fr }}</b> dégâts</li>
       <li>{{ m.icone("i-attaque") }}<b>{{ fiche.intervalle_attaque|fr }} s</b> par attaque</li>
       <li>{{ m.icone("i-degats") }}<b>{{ dps|fr }}</b> dégâts/s</li>
-      <li>{{ m.icone("i-portee") }}<b>{{ 'contact' if fiche.portee == 1 else fiche.portee|fr }}</b> portée</li>
+      <li>{{ m.icone("i-portee") }}<b>{{ fiche.portee|fr }}</b> portée</li>
+      <li>{{ m.icone("i-marche") }}<b>{{ fiche.intervalle_deplacement|fr }} s</b> par case</li>
       {% if fiche.mana_max != 0 %}<li>{{ m.icone("i-mana") }}<b>{{ fiche.mana_depart|fr }}/{{ fiche.mana_max|fr }}</b> mana</li>{% endif %}
     </ul>
     <p class="aide">{% if fiche.amelioration_vie %}+{{ fiche.amelioration_vie|fr }} PV à chaque amélioration.{% else %}PV gagnés par amélioration : pas encore relevé.{% endif %}</p>
-    {% for cle, suffixe, etiquette in [("passif", "-base", "Passif"), ("t1", "-t1", "T1"), ("t2", "-t2", "T2"), ("t3", "-t3", "T3")] %}
+    {% for cle, suffixe, etiquette in [("passif", "-base", "Passif"), ("passif2", "-passif2", "Passif 2"), ("t1", "-t1", "T1"), ("t2", "-t2", "T2"), ("t3", "-t3", "T3")] if fiche[cle] or cle != "passif2" %}
     {% set icone = image("effets", titre, suffixe) %}
     <div class="capacite">
-      {% if icone %}<img src="{{ icone }}" alt="">{% else %}<span class="sans-image"></span>{% endif %}
+      {% if icone %}<img src="{{ icone }}" alt="">{% elif cle != "passif2" %}<span class="sans-image"></span>{% endif %}
       <div><span class="etiquette">{{ etiquette }}</span> <b>{{ fiche[cle ~ "_nom"]|fr }}</b><br>{{ fiche[cle]|effet }}</div>
     </div>
     {% endfor %}
-    {% if fiche.notes %}<p>{{ fiche.notes }}</p>{% endif %}
+    {% if fiche.notes %}<p class="texte">{{ fiche.notes }}</p>{% endif %}
   </div>
 
   <div class="cote">
     {% if dessin %}
-    <h2>Portée : {{ 'contact' if fiche.portee == 1 else fiche.portee|fr }}</h2>
+    <h2>Portée : {{ fiche.portee|fr }}</h2>
     {{ m.grille(dessin, "Cases à portée de l'unité") }}
     <p class="aide">U = l'unité, en bleu = à portée</p>
     {% endif %}

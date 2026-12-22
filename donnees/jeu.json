@@ -6,61 +6,64 @@
     "colonnes": 5,
     "lignes": 8,
     "zone_placement": "Les 4 lignes de son côté, sur toute la largeur (5 × 4 cases).",
-    "calcul_portee": "Déduit des pointillés du Tactics Hub.\nContact (1) : les 8 cases autour.\nÀ distance : écart en colonnes + écart en lignes, inférieur ou égal à la portée.",
+    "calcul_portee": "Déduit des pointillés du Tactics Hub.\nPortée 1 : les 8 cases autour.\nAu-delà : écart en colonnes + écart en lignes, inférieur ou égal à la portée.",
     "notes": null
   },
   "manche": {
     "deck": "6 Tricksters et 2 Gears (vus sur l'écran Deck).\nLes deux premières cartes du deck sont déjà posées à la manche 1, et leur coût est déjà payé.",
     "ressources": "Énergie : 7 au départ, dont on retire le coût des deux premières cartes. Ensuite +7 ou +8 par manche. L'énergie non dépensée est gardée.\nRelances : 3 au départ, puis +2 par manche. Elles se gardent aussi.\nRevendre une unité achetée dans la même manche rend tout son coût.",
-    "unites": "Aucune limite affichée : c'est l'énergie qui limite.\n3 cartes proposées à la fois. Une carte déjà posée devient une amélioration, au même prix.\nLes unités restent d'une manche à l'autre : elles reviennent à leur place, avec tous leurs PV.",
+    "unites": "Aucune limite affichée : c'est l'énergie qui limite.\n3 cartes proposées à la fois. Une carte déjà posée devient une amélioration, au même prix.\nLes unités restent d'une manche à l'autre : elles reviennent à leur place, avec tous leurs PV.\nUne unité reçoit 2 améliorations au maximum. Tu choisis lesquelles (T1, T2 ou T3) parmi celles achetées dans ta collection.\nUne unité posée à une manche précédente ne peut plus être déplacée ni revendue.",
     "victoire": "La manche : éliminer toutes les unités adverses.\nLe match : 3 cœurs chacun, le perdant d'une manche en perd un. À 0 cœur, c'est perdu.",
-    "temps_limite": "30 s pour se préparer, puis 30 s de combat. Les poses de l'adversaire apparaissent seulement au début du combat."
+    "temps_limite": "30 s pour se préparer, puis 30 s de combat. Les poses de l'adversaire apparaissent seulement au début du combat.\nÀ 0 s, plus personne n'attaque : toutes les unités perdent leurs PV en même temps, à la même vitesse (environ 20 PV par seconde, mesuré). Celles qui ont le plus de PV tombent donc en dernier."
   },
   "comportement": {
-    "ciblage": null,
-    "changement_cible": null,
-    "deplacement": null,
-    "mana": null
+    "ciblage": "L'ennemi le plus proche : écart en colonnes + écart en lignes. Celui juste devant passe donc avant celui en diagonale (vu avec le Farmer).\nException : le Lobber vise le plus éloigné.",
+    "changement_cible": "Une unité garde sa cible, même si un autre ennemi arrive plus près (vu avec le Farmer).",
+    "deplacement": "Case par case, en sautant, jamais en diagonale.\nTemps par case : 0,7 s pour Batter, Farmer, Woodcarver et Assassin ; 0,75 s pour Bucketeer et Mossy Elk ; 0,95 s pour Juggernut. Les autres sont à mesurer.",
+    "mana": "+1 à chaque coup donné. Mossy Elk et Juggernut gagnent aussi +1 à chaque coup reçu.\nQuand le mana est plein, l'unité le dépense en entier pour son SPECIAL!.",
+    "bonus_vitesse": "Les bonus s'additionnent, puis temps = temps de base ÷ (1 + bonus).\nVérifié sur le Batter : 1,3 s, puis 1,14, 1,02, 0,92... et 0,49 s après 12 attaques (+168 %).\nSpeed et Slow changent l'attaque et la marche. Attack Speed ne change que l'attaque.",
+    "arrondis": "Dégâts et soins sont arrondis au nombre entier le plus proche (0,75 donne 1, et 7,68 donne 8).\nLes soins en % se calculent sur les PV maximum."
   },
   "mots_cles": {
-    "go": "Au début du combat, dès que « GO! » disparaît.",
-    "special": null,
-    "crush": null,
-    "wounded": null,
-    "revenge": null,
-    "healthy": null,
-    "isolated": null,
-    "defense": null,
+    "go": "Happens once at the start of the battle, before the units start fighting.",
+    "special": "Happens when the unit's mana is full. A unit gains mana each time it lands an attack, then spends it all on its Special.",
+    "crush": "Happens each time the unit defeats an enemy.",
+    "wounded": "Happens once, the first time the unit drops below half its health.",
+    "revenge": "Happens when the unit is defeated.",
+    "healthy": "The unit has at least half its health.",
+    "isolated": "No ally stands on any of the surrounding tiles.",
+    "defense": "The unit takes that much less damage from each hit.",
     "shield": null,
-    "unstoppable": null,
-    "taunt": null,
+    "unstoppable": "The unit can't be stunned, pushed, rooted, taunted or teleported, and clears any of these it already has.",
+    "taunt": "The unit has to attack whoever taunted it, until the Taunt ends or the taunter is defeated.",
     "root": null,
-    "disarm": null,
+    "disarm": "The unit's gear does nothing while it lasts.",
     "stun": null,
-    "slow": null,
-    "hex": null,
+    "slow": "The unit moves and attacks slower.",
+    "hex": "When the Hex runs out, the unit is defeated.",
     "invisible": null,
-    "anti_heal": null
+    "anti_heal": null,
+    "speed": "The unit moves and attacks faster.",
+    "burn": "The unit takes damage every second while it burns."
   },
   "terrain": {
     "haie": "10 PV. Blocks movement and line of sight, but not piercing attacks. Can be destroyed.",
     "rocher": "25 PV. Blocks movement and line of sight, but not piercing attacks. Can be destroyed.",
     "eau": "Blocks movement, but blocks neither line of sight nor attacks, and cannot be destroyed.",
-    "ronces": null,
-    "baril_jaune": null,
-    "baril_rouge": null
+    "ronces": "Units can be placed on it. When the battle starts, Roots the unit on it for 5s, then disappears.",
+    "baril_jaune": "8 PV. Bursts 1s after being destroyed, covering the tiles within 1 tile in honey that heals every unit on it 2 HP per second for 6s.",
+    "baril_rouge": "8 PV. Blows up 1s after being destroyed, dealing 10 DMG and Stunning for 2s within 1 tile."
   },
   "tricksters": {
     "Batter": {
       "cout": 2,
       "vie": 15,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 3,
       "intervalle_attaque": 1.3,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Fast and Furious",
       "passif": "Attacks stack +14% Speed until the end of the round. (Max. 12 times)",
       "t1_nom": "Better Batter",
@@ -70,18 +73,18 @@
       "t3_nom": "Homerun",
       "t3": "CRUSH! Gain +2 attack DMG for 5s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.7
     },
     "Bucketeer": {
       "cout": 3,
       "vie": 26,
-      "amelioration_vie": null,
+      "amelioration_vie": 16,
       "degats": 2,
       "intervalle_attaque": 1.1,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Bucket Head",
       "passif": "GO! Get +50% Defense for 4s.",
       "t1_nom": "Hardy Bucket",
@@ -91,18 +94,18 @@
       "t3_nom": "Group Hug",
       "t3": "WOUNDED! closest ally gets the Defense from GO!.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.75
     },
     "Archer": {
       "cout": 2,
       "vie": 10,
-      "amelioration_vie": null,
+      "amelioration_vie": 6,
       "degats": 1,
       "intervalle_attaque": 1.1,
       "portee": 6,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Snipe",
       "passif": "Attacks deal +2 DMG to enemies outside Melee Range.",
       "t1_nom": "Sharper Arrows",
@@ -112,18 +115,18 @@
       "t3_nom": "Arrow barrage",
       "t3": "GO! Gain +150% Attack Speed for 4s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Garden Gnome": {
       "cout": 2,
       "vie": 12,
-      "amelioration_vie": null,
+      "amelioration_vie": 8,
       "degats": 2,
       "intervalle_attaque": 1.1,
       "portee": 3,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Eject Hat",
       "passif": "GO! Launch a hat that deals 12 DMG to the first enemy in front.",
       "t1_nom": "Sharpest Hat",
@@ -133,18 +136,18 @@
       "t3_nom": "Mad Hatter",
       "t3": "GO! Gain +50% Attack Speed and +1 attack DMG for 4s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Le chapeau part tout droit devant l'unité, dans sa colonne (ligne pointillée à l'écran)."
+      "notes": "Le chapeau part tout droit devant l'unité, dans sa colonne (ligne pointillée à l'écran).",
+      "intervalle_deplacement": null
     },
     "Haymaker": {
       "cout": 3,
       "vie": 24,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 4,
       "intervalle_attaque": 1.2,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Hayroller",
       "passif": "GO! Roll forward 3 tiles, dealing 5 DMG to enemies in the way.",
       "t1_nom": "Sharper Pins",
@@ -154,7 +157,8 @@
       "t3_nom": "Thick Hay",
       "t3": "While Healthy get Unstoppable and +33% Speed.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Farmer": {
       "cout": 2,
@@ -165,7 +169,6 @@
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Harvest",
       "passif": "Every 4 attacks, Heal 10% HP.",
       "t1_nom": "Bountiful Harvest",
@@ -175,18 +178,18 @@
       "t3_nom": "Healthy lifestyle",
       "t3": "Every 4 attacks, gain +2 Max. HP.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.7
     },
     "Dart Thrower": {
       "cout": 4,
       "vie": 15,
-      "amelioration_vie": null,
+      "amelioration_vie": 12,
       "degats": 3,
       "intervalle_attaque": 1.1,
       "portee": 4,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Bullseye",
       "passif": "Every 3 attacks, deal X3 DMG.",
       "t1_nom": "Maestro",
@@ -196,7 +199,8 @@
       "t3_nom": "Last Stand",
       "t3": "Stack +14% Speed for each Crushed ally. (Max. 6 times)",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Slinger": {
       "cout": 3,
@@ -207,7 +211,6 @@
       "portee": 5,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Hyper Activity",
       "passif": "Attacks stack +7% Speed until the end of the round. (No cap)",
       "t1_nom": "Zoomies",
@@ -217,18 +220,18 @@
       "t3_nom": "Vandalism",
       "t3": "Attacks deal 3X DMG to enemies with Defense or Shield.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Woodcarver": {
       "cout": 4,
       "vie": 28,
-      "amelioration_vie": null,
+      "amelioration_vie": 14,
       "degats": 4,
       "intervalle_attaque": 1,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Spin Me 'Round",
       "passif": "Attacks hit surrounding enemies.",
       "t1_nom": "Old Fury",
@@ -238,18 +241,18 @@
       "t3_nom": "Old Dog",
       "t3": "Each time a negative effect hits this unit, get +22% Speed until the end of the round. (Max. 3 times)",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.7
     },
     "Scarecrow": {
       "cout": 3,
       "vie": 26,
-      "amelioration_vie": null,
+      "amelioration_vie": 15,
       "degats": 2,
       "intervalle_attaque": 0.9,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Wicked Smile",
       "passif": "GO! Taunt enemies in Forward Area for 2s.",
       "t1_nom": "Waiting Game",
@@ -259,7 +262,8 @@
       "t3_nom": "Curse Unleashed",
       "t3": "REVENGE! Deal 13 DMG to the attacker and Stun it for 1s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone du Taunt dessinée à l'écran : 3 cases de large sur 3 de profondeur, devant l'unité."
+      "notes": "Zone du Taunt dessinée à l'écran : 3 cases de large sur 3 de profondeur, devant l'unité.",
+      "intervalle_deplacement": null
     },
     "Herbalist": {
       "cout": 3,
@@ -270,7 +274,6 @@
       "portee": 6,
       "mana_depart": 1,
       "mana_max": 6,
-      "vitesse": null,
       "passif_nom": "Herbal Pack",
       "passif": "SPECIAL! Throw a herbal pack to the lowest HP% ally, Healing 10% HP on hit and 10% HP per second for 2s.",
       "t1_nom": "Quick Production",
@@ -280,7 +283,8 @@
       "t3_nom": "Alternative Medicine",
       "t3": "SPECIAL! Clear all Negative Effects.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Leafblower": {
       "cout": 3,
@@ -291,7 +295,6 @@
       "portee": 5,
       "mana_depart": 1,
       "mana_max": 7,
-      "vitesse": null,
       "passif_nom": "Leaf Stream",
       "passif": "SPECIAL! Blow 2 leaves over terrain at enemies, dealing 7 DMG each.",
       "t1_nom": "Razorleaf",
@@ -301,7 +304,8 @@
       "t3_nom": "Poison Ivy",
       "t3": "SPECIAL! Applies Anti-Heal for 5s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": "Les 2 feuilles visent 2 ennemis différents.",
+      "intervalle_deplacement": null
     },
     "Mossy Elk": {
       "cout": 4,
@@ -312,7 +316,6 @@
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 10,
-      "vitesse": null,
       "passif_nom": "Headstrong",
       "passif": "SPECIAL! Push back 2 tiles and deal X2 DMG.",
       "t1_nom": "Ancient Antlers",
@@ -322,18 +325,20 @@
       "t3_nom": "Standby Recovery",
       "t3": "SPECIAL! Heal +10% HP instantly.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.75,
+      "passif2_nom": "Absorption",
+      "passif2": "Gain 1 Mana when hit."
     },
     "Forest Spirit": {
       "cout": 2,
       "vie": 8,
-      "amelioration_vie": null,
+      "amelioration_vie": 6,
       "degats": 1,
       "intervalle_attaque": 0.9,
       "portee": 6,
       "mana_depart": 0,
       "mana_max": 4,
-      "vitesse": null,
       "passif_nom": "Haste Blessing",
       "passif": "SPECIAL! Forest Spirit and its 1 closest ally gain +35% Speed for 4s.",
       "t1_nom": "More friends",
@@ -343,18 +348,18 @@
       "t3_nom": "Mana gift",
       "t3": "SPECIAL! Each unit it speeds up also gains 1 Mana.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Hunter": {
       "cout": 4,
       "vie": 14,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 4,
       "intervalle_attaque": 1.5,
       "portee": 6,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Magical Pierce",
       "passif": "Attacks pierce through enemies and terrain.",
       "t1_nom": "Breakthrough",
@@ -364,18 +369,18 @@
       "t3_nom": "Mystical Escape",
       "t3": "WOUNDED! Become Invisible and deal +2 DMG for 2s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Seedling": {
       "cout": 3,
       "vie": 20,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 1,
       "intervalle_attaque": 1,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Seed of Doom",
       "passif": "REVENGE! Explode, dealing 10 DMG and Stunning for 1.5s on an area.",
       "t1_nom": "SEED RAGE",
@@ -385,18 +390,18 @@
       "t3_nom": "Tangle",
       "t3": "REVENGE! Roots enemies for 6s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone d'explosion dessinée à l'écran : toutes les cases à une distance de 2 ou moins (losange)."
+      "notes": "Zone d'explosion dessinée à l'écran : toutes les cases à une distance de 2 ou moins (losange).",
+      "intervalle_deplacement": null
     },
     "Juggernut": {
       "cout": 4,
       "vie": 34,
-      "amelioration_vie": null,
+      "amelioration_vie": 20,
       "degats": 3,
       "intervalle_attaque": 1.3,
       "portee": 1,
       "mana_depart": 3,
       "mana_max": 11,
-      "vitesse": null,
       "passif_nom": "Seismic Nut",
       "passif": "SPECIAL! Wind-up for 1s then slam the ground, dealing 4 DMG and Stunning enemies within 2 tiles for 2s.",
       "t1_nom": "Magnitude 10",
@@ -406,18 +411,20 @@
       "t3_nom": "Going Nuts",
       "t3": "SPECIAL! Gain 4 Shield for every enemy hit.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.95,
+      "passif2_nom": "Absorption",
+      "passif2": "Gain 1 Mana when hit."
     },
     "Assassin": {
       "cout": 2,
       "vie": 15,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 4,
       "intervalle_attaque": 1.1,
       "portee": 1,
       "mana_depart": 2,
       "mana_max": 7,
-      "vitesse": null,
       "passif_nom": "Hunt Down",
       "passif": "SPECIAL! teleport to the furthest enemy, then get Invisibility for 0.5s.",
       "t1_nom": "Fatality",
@@ -427,18 +434,18 @@
       "t3_nom": "Mana Hunger",
       "t3": "Attacks steal 2 Mana.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": 0.7
     },
     "Vagabond": {
       "cout": 3,
       "vie": 18,
-      "amelioration_vie": null,
+      "amelioration_vie": 14,
       "degats": 4,
       "intervalle_attaque": 1.4,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Lone Tiger",
       "passif": "While Isolated get X2 attack DMG.",
       "t1_nom": "Introverted",
@@ -448,18 +455,18 @@
       "t3_nom": "Relic Hunt",
       "t3": "Attacks deal +2 DMG to Geared units.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Frog Witch": {
       "cout": 4,
       "vie": 18,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 2,
       "intervalle_attaque": 0.9,
       "portee": 6,
       "mana_depart": 2,
       "mana_max": 8,
-      "vitesse": null,
       "passif_nom": "Bewitchered",
       "passif": "SPECIAL! Summon 2 Skeletons. (Max. 12 at the same time)",
       "t1_nom": "Undead Army",
@@ -469,18 +476,18 @@
       "t3_nom": "Early Frog Gets The Worm",
       "t3": "GO! Gain 14 Mana over 4s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": "Squelette : 10 PV, 1 s par attaque, 2 dégâts.",
+      "intervalle_deplacement": null
     },
     "Beekeeper": {
       "cout": 3,
       "vie": 20,
-      "amelioration_vie": null,
+      "amelioration_vie": 12,
       "degats": 2,
       "intervalle_attaque": 1.1,
       "portee": 1,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Honey Fields",
       "passif": "GO! Create Honey Fields in an area, which Heal 2/s and last 6s.",
       "t1_nom": "Quality Control",
@@ -490,18 +497,18 @@
       "t3_nom": "Never Spoils",
       "t3": "Attacks give Honey Fields +1s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone de miel dessinée à l'écran : carré de 3 × 3 autour de l'unité."
+      "notes": "Zone de miel dessinée à l'écran : carré de 3 × 3 autour de l'unité.",
+      "intervalle_deplacement": null
     },
     "Hexcaster": {
       "cout": 3,
       "vie": 12,
-      "amelioration_vie": null,
+      "amelioration_vie": 8,
       "degats": 1,
       "intervalle_attaque": 0.8,
       "portee": 5,
       "mana_depart": 2,
       "mana_max": 6,
-      "vitesse": null,
       "passif_nom": "Sealed Fate",
       "passif": "SPECIAL! Apply Hex for 10s to the closest enemy with no Hex.",
       "t1_nom": "Crow Feathers",
@@ -511,7 +518,8 @@
       "t3_nom": "Broken Mirror",
       "t3": "SPECIAL! The Hex also clears all positive effects and stacks, and blocks new ones while it lasts.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Lobber": {
       "cout": 2,
@@ -522,7 +530,6 @@
       "portee": 6,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Overthrow",
       "passif": "Lobs projectile over any terrain and target the furthest enemy.",
       "t1_nom": "Get out of my Swamp",
@@ -532,18 +539,18 @@
       "t3_nom": "Insult to Injury",
       "t3": "Projectiles deal 3X DMG to stunned units.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": null
+      "notes": null,
+      "intervalle_deplacement": null
     },
     "Root Wizard": {
       "cout": 3,
       "vie": 16,
-      "amelioration_vie": null,
+      "amelioration_vie": 10,
       "degats": 3,
       "intervalle_attaque": 1.2,
       "portee": 4,
       "mana_depart": 0,
       "mana_max": 0,
-      "vitesse": null,
       "passif_nom": "Entangle",
       "passif": "GO! Create Roots 4 tiles in front, Rooting the enemy for 3s and dealing 6 DMG.",
       "t1_nom": "Evergreen",
@@ -553,29 +560,21 @@
       "t3_nom": "Friends Forever",
       "t3": "GO! Roots the allies to the left and right for 5s and gives them 10 Shield.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone des racines dessinée à l'écran : une seule case, à 4 cases devant l'unité."
-    },
-    "Nugget": {
-      "cout": null,
-      "vie": null,
-      "amelioration_vie": null,
-      "degats": null,
-      "intervalle_attaque": null,
-      "portee": null,
-      "mana_depart": null,
-      "mana_max": null,
-      "vitesse": null,
-      "passif_nom": null,
-      "passif": null,
-      "t1_nom": null,
-      "t1": null,
-      "t2_nom": null,
-      "t2": null,
-      "t3_nom": null,
-      "t3": null,
-      "source": null,
-      "notes": null
+      "notes": "Zone des racines dessinée à l'écran : une seule case, à 4 cases devant l'unité.",
+      "intervalle_deplacement": null
     }
   },
-  "gears": {}
+  "gears": {
+    "acorn_bomb": "GO! Throw a Bomb 3 tiles forward, dealing 6 DMG in a small area. Gain 2 Mana over 3s for every enemy hit.",
+    "frog_charm": "GO! Jump 3 tiles forward.",
+    "honey_band_aid": "Attacks Heal 3% HP.",
+    "magical_hourglass": "Positive effects on the holder last 75% longer.",
+    "piranha": "First attack does +5 DMG. Resets on CRUSH!.",
+    "shadow_veil": "WOUNDED! Get Invisibility for 2s.",
+    "shell_sprout": "GO! Get 2 Shield, then 1 Shield every 1s while shielded. (Max. 28 Shield)",
+    "spicy_pepper": "Increase Holder's attack DMG proportionally to missing health.",
+    "strawman": "CRUSH! Summon a Strawman in the enemy's place. (Max. 4 per round)\nStrawman : 16 PV, 1 s par attaque, 2 dégâts.",
+    "sun_dagger": "Get +120% Speed, but Burn for 2 DMG/s and receive 60% less Healing for the whole battle.",
+    "turtle_charm": "GO! Get +100% Defense. Lose 35% Defense with every attack."
+  }
 }

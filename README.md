@@ -42,7 +42,7 @@ C'est la version complète, avec les formulaires.
 
 ## Plan
 
-1. [ ] Relever les données (stats de base, passifs, T1 à T3 et cartes : faits)
+1. [ ] Relever les données (il reste la vitesse de marche de 17 unités)
 2. [ ] Coder le combat seul, avec 3 ou 4 Tricksters
 3. [ ] Comparer au vrai jeu et corriger les écarts
 4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs
@@ -53,12 +53,12 @@ C'est la version complète, avec les formulaires.
 
 - [x] Taille et forme du plateau : 5 colonnes, 8 lignes, cases carrées
 - [x] Stats de base, passifs et améliorations de 24 unités
-- [ ] PV gagnés par amélioration (6 unités sur 24)
-- [ ] Vitesse de déplacement (environ 0,8 s par case, à confirmer)
+- [x] PV gagnés par amélioration
+- [ ] Vitesse de déplacement (7 unités sur 24)
 - [x] Déroulement d'une manche : ressources, nombre d'unités, condition de victoire
-- [ ] Règles de ciblage et de déplacement
-- [x] Effets de la haie, du rocher et de l'eau
-- [ ] Effets des ronces, des barils, des Gears et des mots-clés
+- [x] Règles de ciblage et de déplacement (sauf les égalités)
+- [x] Effets du terrain et des Gears
+- [ ] Mots-clés : il manque Stun, Root, Shield, Invisible et Anti-Heal
 
 ## Décisions
 
@@ -70,6 +70,9 @@ C'est la version complète, avec les formulaires.
 - 22/12/2026 : dépôt public et version web sur GitHub Pages. Les réponses aux doutes passent par les Issues GitHub.
 - 22/12/2026 : site en thème sombre, sur toute la largeur, avec les images du fan kit.
 - 22/12/2026 : chaque amélioration donne le même nombre de PV, que ce soit T1, T2 ou T3 (vu dans un match).
+- 22/12/2026 : Nugget n'est pas une unité, il est retiré du site.
+- 22/12/2026 : vitesses notées en secondes par case, mesurées en vidéo à 60 images par seconde.
+- 22/12/2026 : bonus de vitesse additionnés, puis temps = base ÷ (1 + bonus). Dégâts et soins arrondis au plus proche.
 
 ## Images
 

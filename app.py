@@ -22,6 +22,7 @@ DEPOT = "https://github.com/Toucheee/tricky-tactics"
 COLONNES = {
     "nom": "Nom", "cout": "Coût", "vie": "PV", "degats": "Dégâts",
     "intervalle_attaque": "Attaque (s)", "dps": "Dégâts/s", "portee": "Portée",
+    "intervalle_deplacement": "Marche (s)",
     "mana_max": "Mana",
 }
 
@@ -54,8 +55,12 @@ def colorer_effet(texte):
     """Met en couleur le texte d'un effet."""
     if texte is None:
         return "?"
-    return Markup(MOTIF.sub(lambda m: f'<span class="{m.lastgroup}">{m.group()}</span>',
-                            str(escape(texte))))
+    html, fin = Markup(), 0
+    for morceau in MOTIF.finditer(texte):
+        html += escape(texte[fin:morceau.start()])
+        html += Markup('<span class="{}">{}</span>').format(morceau.lastgroup, morceau.group())
+        fin = morceau.end()
+    return html + escape(texte[fin:])
 
 
 @app.template_filter("fr")
