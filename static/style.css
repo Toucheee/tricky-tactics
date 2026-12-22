@@ -1,0 +1,80 @@
+/* Style volontairement simple : bords carrés, tableaux, liens bleus. */
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: #c9cdc4; color: #000; font: 13px/1.45 Verdana, Geneva, sans-serif; }
+#page { max-width: 1040px; margin: 0 auto; min-height: 100vh; padding: 0 16px 40px;
+  background: #fff; border: solid #7b8076; border-width: 0 1px; }
+
+#haut { display: flex; align-items: center; gap: 18px; margin: 0 -16px; padding: 7px 16px;
+  background: #3b4a3a; }
+#haut a { color: #fff; text-decoration: none; }
+#haut a:hover { text-decoration: underline; }
+#nom { font-weight: bold; }
+#haut #alerte { margin-left: auto; padding: 1px 5px; font-size: 11px; color: #000;
+  background: #ffd94a; border: 1px solid #000; white-space: nowrap; }
+
+h1 { margin: 18px 0 8px; font-size: 20px; }
+h2 { margin: 28px 0 8px; padding-bottom: 2px; font-size: 15px; border-bottom: 1px solid #7b8076; }
+p { margin: 8px 0; }
+a { color: #0000cc; }
+a:visited { color: #551a8b; }
+.liste a:visited { color: #0000cc; }
+.aide { color: #555; font-size: 12px; }
+.erreur { color: #b00000; font-weight: bold; }
+.note { margin: 0; padding: 3px 8px; background: #fff6cc; border: 1px solid #b8a24a; border-top-width: 0; }
+h1 + .note { border-top-width: 1px; }
+:focus-visible { outline: 2px solid #0000cc; outline-offset: 1px; }
+
+table { border-collapse: collapse; }
+th, td { padding: 4px 7px; border: 1px solid #a5aa9f; text-align: left; vertical-align: top; }
+th { background: #dfe3da; }
+.liste th a { color: #000; }
+.liste th { white-space: nowrap; }
+.liste tr:nth-child(odd) td { background: #f5f6f3; }
+.liste tr:hover td { background: #fff6cc; }
+.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.long { font-size: 12px; min-width: 260px; }
+.defile { overflow-x: auto; }
+.gros td { font-size: 16px; font-weight: bold; }
+.plein { width: 100%; margin-top: 12px; }
+
+.ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
+input, select, textarea, button { font: inherit; border-radius: 0; }
+input, select, textarea { padding: 3px 4px; border: 1px solid #7b8076; background: #fff; color: #000; }
+textarea, .large { width: 100%; }
+textarea { display: block; resize: vertical; }
+button { padding: 3px 10px; cursor: pointer; background: #e6e6e6; color: #000; border: 2px outset #f4f4f4; }
+button:active { border-style: inset; }
+details { margin-top: 24px; }
+summary { padding: 4px 7px; cursor: pointer; font-weight: bold; background: #dfe3da; border: 1px solid #a5aa9f; }
+.saisie, .doute { width: 100%; max-width: 760px; }
+.libelle { width: 170px; background: #f5f6f3; }
+.doute { margin-bottom: 14px; }
+.doute:target th { background: #ffd94a; }
+.doute form button { margin-top: 5px; }
+.prioritaire { padding: 0 4px; font-size: 11px; font-weight: normal; color: #fff; background: #b00000; }
+
+.deux { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 14px; align-items: flex-start; }
+.deux > div:first-child { flex: 1 1 420px; }
+.grille { margin: 5px 0; }
+.grille td, .legende .case { width: 24px; height: 24px; padding: 0; text-align: center; vertical-align: middle;
+  font-size: 11px; font-weight: bold; border: 1px solid #7b8076; }
+.legende td { border: 0; vertical-align: middle; }
+.c-vide { background: #fff; }
+.c-portee { background: #a9c8f5; }
+.c-U { background: #000; color: #fff; }
+.c-H { background: #5fae4c; }
+.c-E { background: #7fb0f0; }
+.c-R { background: #a3a7ab; }
+.c-P { background: #cf9a62; }
+.c-J { background: #ffd94a; }
+.c-X { background: #b00000; color: #fff; }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; margin-top: 16px; }
+
+@media (max-width: 600px) {
+  #page { padding: 0 10px 30px; }
+  #haut { margin: 0 -10px; padding: 7px 10px; gap: 12px; }
+  .libelle { width: 105px; }
+  input, select, textarea { font-size: 16px; } /* évite le zoom automatique sur téléphone */
+  .legende tr { display: flex; flex-wrap: wrap; }
+}

@@ -1,0 +1,352 @@
+[
+  {
+    "id": "pv-par-tier",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "PV gagnés avec T1, T2 et T3",
+    "constat": "Toutes les fiches ont été filmées sans amélioration active (les trois étoiles sont grises). Aucun gain de PV n'est visible.",
+    "supposition": "",
+    "verifier": "Dans le Tactics Hub, pose une unité, active T1, ouvre sa fiche, puis T2, puis T3. Regarde si les PV changent. Commence par 2 ou 3 unités pour voir si le gain est le même partout.",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "vitesse-deplacement",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "Vitesse de déplacement",
+    "constat": "Aucun combat n'est lancé dans la vidéo et la fiche n'affiche pas de vitesse.",
+    "supposition": "",
+    "verifier": "Filme une unité de contact qui traverse le plateau vide vers un ennemi, avec 2 ou 3 unités différentes pour savoir si elles vont toutes à la même vitesse.",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "ciblage",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "Ciblage et déroulement d'une manche",
+    "constat": "Choix de la cible, ressources, nombre d'unités posées et condition de victoire ne sont pas visibles.",
+    "supposition": "",
+    "verifier": "Remplis les pages « Déroulement d'une manche » et « Ciblage et déplacement », ou filme une partie complète.",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "zone-placement",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "Zone de placement",
+    "constat": "Dans le Hub, tu poses des unités un peu partout. Je ne sais pas ce qui est permis en vrai match.",
+    "supposition": "Chaque joueur a 4 lignes sur 8.",
+    "verifier": "Dis-moi sur quelles lignes tu peux poser en match.",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "gears",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "Les Gears",
+    "constat": "Aucun Gear n'est ouvert dans la vidéo.",
+    "supposition": "",
+    "verifier": "Filme l'onglet Équipements en ouvrant chaque Gear.",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "squelettes",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "Stats des squelettes de la Frog Witch",
+    "constat": "La fiche dit « Skeletons have 14 HP [+4] » avec T2, donc 10 PV de base. Dégâts, vitesse d'attaque et portée ne sont pas affichés.",
+    "supposition": "10 PV de base, attaque au contact.",
+    "verifier": "Filme une Frog Witch en combat et regarde les dégâts des squelettes.",
+    "unites": [
+      "Frog Witch"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "nugget",
+    "categorie": "Infos absentes de la vidéo",
+    "titre": "Nugget introuvable",
+    "constat": "Le site officiel cite Nugget, mais il n'est pas dans la liste du Tactics Hub, qui contient 24 unités.",
+    "supposition": "Unité retirée ou pas encore sortie.",
+    "verifier": "Dis-moi si tu l'as déjà vu en jeu. Sinon je l'enlève de la liste.",
+    "unites": [
+      "Nugget"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "ordre-tiers",
+    "categorie": "Améliorations",
+    "titre": "Ordre des améliorations",
+    "constat": "Dans ta collection, certaines unités ont les étoiles 2 et 3 allumées mais pas la première.",
+    "supposition": "T1, T2 et T3 sont indépendantes et peuvent être combinées dans n'importe quel ordre.",
+    "verifier": "Peux-tu activer T3 sans T1 ? Et en match, comment obtient-on une amélioration, et combien peut-on en avoir ?",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "defense",
+    "categorie": "Améliorations",
+    "titre": "Effet exact de Defense",
+    "constat": "Le Bucketeer passe de +50 % à +75 % Defense, et le jeu note « +25% DMG reduction ».",
+    "supposition": "50 % de Defense = moitié moins de dégâts reçus.",
+    "verifier": "Fais attaquer un Bucketeer par une unité à 4 dégâts pendant les 4 premières secondes et note les PV perdus.",
+    "unites": [
+      "Bucketeer"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "declencheurs",
+    "categorie": "Mots-clés",
+    "titre": "GO!, SPECIAL!, CRUSH!, WOUNDED!, REVENGE!",
+    "constat": "Le jeu les utilise partout, mais leur définition n'est pas dans la vidéo.",
+    "supposition": "GO! = au début du combat. SPECIAL! = quand le mana est plein. CRUSH! = en éliminant un ennemi. WOUNDED! = sous un certain seuil de PV. REVENGE! = à la mort de l'unité.",
+    "verifier": "Confirme ou corrige chaque définition. Si toucher le mot dans le jeu affiche une explication, une capture suffit.",
+    "unites": [],
+    "prioritaire": true,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "seuils",
+    "categorie": "Mots-clés",
+    "titre": "Seuils de WOUNDED! et Healthy",
+    "constat": "Aucun pourcentage de PV n'est affiché.",
+    "supposition": "50 % des PV pour les deux.",
+    "verifier": "Regarde à quel niveau de la barre de vie l'effet du Farmer T2 se déclenche.",
+    "unites": [
+      "Farmer",
+      "Woodcarver",
+      "Hunter",
+      "Vagabond",
+      "Bucketeer",
+      "Haymaker"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "isolated",
+    "categorie": "Mots-clés",
+    "titre": "Isolated",
+    "constat": "Le Vagabond double ses dégâts quand il est « Isolated ».",
+    "supposition": "Aucun allié sur les 8 cases autour.",
+    "verifier": "Pose un allié à côté, puis à 2 cases, et regarde si l'effet s'arrête. Les ennemis comptent-ils ?",
+    "unites": [
+      "Vagabond"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "speed",
+    "categorie": "Mots-clés",
+    "titre": "Speed et Attack Speed",
+    "constat": "Le jeu écrit parfois « Speed », parfois « Attack Speed ».",
+    "supposition": "Speed accélère l'attaque et le déplacement. Attack Speed accélère seulement l'attaque.",
+    "verifier": "Compare le déplacement d'un Farmer avec et sans l'effet de T2.",
+    "unites": [
+      "Batter",
+      "Slinger",
+      "Farmer",
+      "Archer",
+      "Garden Gnome",
+      "Hunter",
+      "Lobber",
+      "Forest Spirit",
+      "Haymaker",
+      "Dart Thrower",
+      "Woodcarver",
+      "Vagabond"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "effets",
+    "categorie": "Mots-clés",
+    "titre": "Hex, Unstoppable, Taunt, Root, Disarm, Stun, Slow, Shield, Anti-Heal",
+    "constat": "Les noms et les durées sont lisibles, pas ce que font les effets.",
+    "supposition": "Hex est le plus flou : je n'ai aucune idée fiable.",
+    "verifier": "Remplis la page « Mots-clés du jeu », même en quelques mots.",
+    "unites": [
+      "Hexcaster",
+      "Haymaker",
+      "Vagabond",
+      "Scarecrow",
+      "Root Wizard",
+      "Seedling",
+      "Leafblower",
+      "Juggernut"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "gain-mana",
+    "categorie": "Calculs",
+    "titre": "Gain de mana",
+    "constat": "On voit le mana de départ et le mana nécessaire (exemple : 1/6), pas comment il monte.",
+    "supposition": "+1 par coup donné.",
+    "verifier": "Filme un Herbalist en combat et compte ses coups avant le premier SPECIAL!. Regarde aussi s'il en gagne quand il est frappé.",
+    "unites": [
+      "Herbalist",
+      "Leafblower",
+      "Mossy Elk",
+      "Forest Spirit",
+      "Juggernut",
+      "Assassin",
+      "Frog Witch",
+      "Hexcaster"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "cumul-vitesse",
+    "categorie": "Calculs",
+    "titre": "Calcul des bonus de vitesse",
+    "constat": "« +14% Speed » cumulé 12 fois donne +168 %.",
+    "supposition": "Les bonus s'additionnent, puis temps entre deux coups = temps de base ÷ (1 + bonus). Batter au maximum : 1,3 ÷ 2,68 = 0,49 s.",
+    "verifier": "Filme un Batter contre une cible très résistante et mesure le temps entre deux coups après 12 attaques.",
+    "unites": [
+      "Batter",
+      "Slinger"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "arrondis",
+    "categorie": "Calculs",
+    "titre": "Arrondis et pourcentages de PV",
+    "constat": "« Heal 10% HP » : 10 % des PV maximum ou des PV manquants ? Et 10 % de 14 PV donne 1,4.",
+    "supposition": "PV maximum, avec des nombres à virgule gardés en interne.",
+    "verifier": "Blesse un Farmer (20 PV) et note les PV rendus par Harvest.",
+    "unites": [
+      "Farmer",
+      "Herbalist",
+      "Woodcarver",
+      "Mossy Elk"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "arrondi-attaque",
+    "categorie": "Calculs",
+    "titre": "Précision de la vitesse d'attaque",
+    "constat": "Le jeu n'affiche qu'un chiffre après la virgule. 1,1 s peut être 1,05 ou 1,14 en réalité.",
+    "supposition": "La valeur affichée est exacte.",
+    "verifier": "À mesurer en vidéo seulement si les combats simulés ne donnent pas le même gagnant que le jeu.",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "formule-portee",
+    "categorie": "Portées et zones",
+    "titre": "Forme de la portée",
+    "constat": "Les pointillés dessinent un carré de 3 × 3 pour le contact et un losange pour les unités à distance. Je l'ai lu sur les 24 unités.",
+    "supposition": "Au-delà du contact : écart en colonnes + écart en lignes. Archer = 6, Garden Gnome = 3.",
+    "verifier": "Vérifie sur 2 ou 3 fiches que le dessin de portée du site est le même que dans le jeu.",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "zones-ameliorees",
+    "categorie": "Portées et zones",
+    "titre": "Zones agrandies",
+    "constat": "« Bigger area » (Seedling T2) et « small area [+4 tiles] » (Herbalist T2) n'ont pas de taille précise. Pour Juggernut, « within 2 tiles » peut être un carré ou un losange.",
+    "supposition": "Herbalist T2 : la cible et les 4 cases qui la touchent. Juggernut : losange.",
+    "verifier": "Active l'amélioration dans le Hub et fais une capture de la zone dessinée.",
+    "unites": [
+      "Seedling",
+      "Herbalist",
+      "Juggernut"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "feuilles",
+    "categorie": "Portées et zones",
+    "titre": "Cibles du Leafblower",
+    "constat": "« Blow 2 leaves at enemies » : deux feuilles sur la même cible ou sur deux cibles ?",
+    "supposition": "",
+    "verifier": "Lance un SPECIAL! contre un seul ennemi, puis contre deux.",
+    "unites": [
+      "Leafblower"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "terrain",
+    "categorie": "Terrain et divers",
+    "titre": "Effets du terrain",
+    "constat": "J'ai recopié les 23 cartes. Les 6 types d'obstacles sont visibles, pas leurs effets.",
+    "supposition": "Haie et rocher bloquent, l'eau bloque le passage mais pas les tirs, les barils explosent.",
+    "verifier": "Remplis la page « Terrain et Gears ». Pour les barils : dégâts, zone, et différence entre jaune et rouge.",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "jauge-deck",
+    "categorie": "Terrain et divers",
+    "titre": "La jauge « 4/7 » de l'écran Deck",
+    "constat": "Les deux premières cartes du deck sont entourées et la jauge affiche 4/7. Leur coût total est 2 + 2 = 4.",
+    "supposition": "Main de départ : les premières cartes, avec 7 points à dépenser.",
+    "verifier": "Que se passe-t-il si tu changes l'ordre des cartes ?",
+    "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "root-wizard",
+    "categorie": "Terrain et divers",
+    "titre": "Root Wizard pas terminé",
+    "constat": "Dans le Hub, il apparaît comme un simple bloc vert.",
+    "supposition": "Unité en cours de création : ses stats peuvent encore changer.",
+    "verifier": "À revérifier à la prochaine version du jeu.",
+    "unites": [
+      "Root Wizard"
+    ],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  }
+]

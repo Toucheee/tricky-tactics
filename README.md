@@ -1,0 +1,60 @@
+# Tricky Tactics
+
+Simulateur et IA pour s'entraîner à Tricky Tactics, en usage privé.
+
+## Lancer le site
+
+**Sur le PC** : double-clic sur `lancer.bat`. Le site s'ouvre sur http://127.0.0.1:5050.
+Fermer la fenêtre noire l'arrête.
+
+**Ailleurs, dans un navigateur** : sur la page GitHub du projet, bouton **Code**, onglet
+**Codespaces**, **Create codespace**. Le site se lance tout seul. Il n'est visible que par toi.
+Pour garder les changements faits là-bas, il faut les enregistrer dans Git (commit puis push).
+
+## Les fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `donnees/jeu.json` | Stats des unités et règles, avec la version du jeu. `null` = pas encore relevé |
+| `donnees/cartes.json` | Les 23 cartes, une lettre par case |
+| `donnees/doutes.json` | Les doutes affichés par le bouton d'avertissement |
+| `donnees/archives/` | Copie des anciennes stats à chaque changement de version |
+| `champs.py` | La liste des informations à relever |
+| `plateau.py` | Calcul des distances et des portées |
+| `stockage.py` | Lire, vérifier et enregistrer les données |
+| `app.py` | Les pages du site |
+| `tests.py` | Vérifications automatiques : `python tests.py` |
+
+## Limites
+
+- Ne jamais utiliser l'IA contre d'autres joueurs ni pendant un match en ligne.
+- Pas de bot connecté au vrai jeu.
+- Pas de reverse engineering : relever les stats affichées, mesurer le reste en filmant le bac à sable.
+- Ne jamais inventer une stat : une valeur inconnue reste vide, une supposition va dans les doutes.
+
+## Plan
+
+1. [ ] Relever les données (stats de base, passifs, T1 à T3 et cartes : faits)
+2. [ ] Coder le combat seul, avec 3 ou 4 Tricksters
+3. [ ] Comparer au vrai jeu et corriger les écarts
+4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs
+5. [ ] Environnement Gymnasium et entraînement avec Stable-Baselines3
+6. [ ] Ajouter les Gears, le terrain et les autres unités
+
+## Informations manquantes
+
+- [x] Taille et forme du plateau : 5 colonnes, 8 lignes, cases carrées
+- [x] Stats de base, passifs et améliorations de 24 unités
+- [ ] PV gagnés avec T1, T2 et T3
+- [ ] Vitesse de déplacement
+- [ ] Déroulement d'une manche : ressources, nombre d'unités, condition de victoire
+- [ ] Règles de ciblage et de déplacement
+- [ ] Effets du terrain, des Gears et des mots-clés
+
+## Décisions
+
+- 22/12/2026 : l'autorisation de l'équipe du jeu est considérée comme obtenue.
+- 22/12/2026 : site fait avec Flask, données dans des fichiers JSON séparés du code.
+- 22/12/2026 : stats relevées sur la v1.41, dans une vidéo du Tactics Hub. Textes gardés en anglais, comme dans le jeu.
+- 22/12/2026 : les améliorations s'appellent T1, T2 et T3.
+- 22/12/2026 : portée au contact = les 8 cases autour. À distance = écart en colonnes + écart en lignes.

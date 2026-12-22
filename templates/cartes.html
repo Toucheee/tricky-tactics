@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block titre %}Cartes{% endblock %}
+{% block contenu %}
+<h1>Cartes ({{ cartes|length }})</h1>
+<table class="legende"><tr>
+  {% for lettre, nom in terrains.items() if lettre != "." %}
+  <td class="case c-{{ lettre }}">{{ lettre }}</td><td>{{ nom }}</td>
+  {% endfor %}
+</tr></table>
+<div class="cartes">
+  {% for nom, lignes in cartes.items() %}
+  <div><b>{{ nom }}</b>{{ m.grille(lignes, "Carte " ~ nom) }}</div>
+  {% endfor %}
+</div>
+<p class="aide">Pour corriger une carte : modifie les lettres dans donnees/cartes.json.</p>
+{% endblock %}

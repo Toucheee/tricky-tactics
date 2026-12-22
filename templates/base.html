@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}{% endblock %} - Tricky Tactics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div id="page">
+  <div id="haut">
+    <a id="nom" href="{{ url_for('accueil') }}">Tricky Tactics</a>
+    <a href="{{ url_for('accueil') }}">Unités</a>
+    <a href="{{ url_for('cartes') }}">Cartes</a>
+    <a href="{{ url_for('accueil') }}#regles">Règles</a>
+    <a id="alerte" href="{{ url_for('doutes') }}" title="Doutes à vérifier"
+       aria-label="Doutes à vérifier : {{ doutes_ouverts }}">&#9888;&#xFE0E; {{ doutes_ouverts }}</a>
+  </div>
+  {% block contenu %}{% endblock %}
+</div>
+</body>
+</html>

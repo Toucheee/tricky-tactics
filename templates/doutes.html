@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titre %}Doutes{% endblock %}
+
+{% macro bloc(d) %}
+<table class="doute" id="{{ d.id }}">
+  <tr><th colspan="2">{{ d.titre }}{% if d.prioritaire and not d.resolu %} <span class="prioritaire">prioritaire</span>{% endif %}</th></tr>
+  <tr><td class="libelle">Constat</td><td>{{ d.constat }}</td></tr>
+  {% if d.supposition %}<tr><td class="libelle">Je suppose</td><td>{{ d.supposition }}</td></tr>{% endif %}
+  <tr><td class="libelle">À vérifier</td><td>{{ d.verifier }}</td></tr>
+  {% if d.unites %}<tr><td class="libelle">Unités</td><td>
+    {% for nom in d.unites %}<a href="{{ url_for('trickster', nom=nom) }}">{{ nom }}</a>{{ ", " if not loop.last }}{% endfor %}</td></tr>{% endif %}
+  <tr><td class="libelle"><label for="r-{{ d.id }}">Ta réponse</label></td><td>
+    <form method="post" action="{{ url_for('repondre_doute', id=d.id) }}">
+      <textarea id="r-{{ d.id }}" name="reponse" rows="2">{{ d.reponse }}</textarea>
+      {% if d.resolu %}<button name="action" value="rouvrir">Rouvrir</button>
+      {% else %}<button name="action" value="garder">Enregistrer</button>
+      <button name="action" value="resoudre">Marquer comme réglé</button>{% endif %}
+    </form></td></tr>
+</table>
+{% endmacro %}
+
+{% block contenu %}
+<h1>Doutes à vérifier ({{ doutes_ouverts }})</h1>
+<p>Ce que je n'ai pas pu lire ou ce que j'ai dû deviner. Réponds ici, puis dis-moi de relire la page :
+  je mettrai les données à jour.</p>
+{% if categories %}
+<ul>
+  {% for categorie, liste in categories.items() %}
+  <li><a href="#cat-{{ loop.index }}">{{ categorie }}</a> ({{ liste|length }})</li>
+  {% endfor %}
+</ul>
+{% else %}<p><b>Aucun doute en attente.</b></p>{% endif %}
+
+{% for categorie, liste in categories.items() %}
+<h2 id="cat-{{ loop.index }}">{{ categorie }}</h2>
+{% for d in liste|sort(attribute="prioritaire", reverse=true) %}{{ bloc(d) }}{% endfor %}
+{% endfor %}
+
+{% if resolus %}
+<h2>Réglés</h2>
+{% for d in resolus %}{{ bloc(d) }}{% endfor %}
+{% endif %}
+{% endblock %}
