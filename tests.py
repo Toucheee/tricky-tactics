@@ -10,10 +10,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import bots
 import combat
 import exporter
 import stockage
 from app import app, bulles, colorer_effet, image
+from match import Match
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
 from plateau import COLONNES, LIGNES, a_portee, dessiner_portee
 
@@ -728,6 +730,154 @@ class TestBulles(unittest.TestCase):
         html = str(colorer_effet("Rooting the enemy, Stuns, Invisibility, Anti-Heal"))
         for cle in ("root", "stun", "invisible", "anti_heal"):
             self.assertIn(f'data-mot="{cle}"', html)
+
+
+
+class TestMatch(unittest.TestCase):
+    """Les achats, l'énergie, les cartes et les cœurs."""
+
+    def setUp(self):
+        donnees = stockage.charger()
+        cles = combat.INVOCATIONS["Skeleton"]
+        self.stats = {n: {c: f[c] for c in cles} for n, f in donnees["tricksters"].items()}
+        self.couts = {n: f["cout"] for n, f in donnees["tricksters"].items()}
+        self.gears = list(donnees["gears"])
+        self.cartes = stockage.lire_json("cartes.json", {})
+
+    def deck(self, noms, gears):
+        return {"unites": noms, "gears": gears, "tiers": {n: [1, 2, 3] for n in noms}}
+
+    def noms(self, texte):
+        courts = {"Gnome": "Garden Gnome", "Dart": "Dart Thrower"}
+        return [courts.get(n, n) for n in texte.split()]
+
+    def match_filme(self, carte, noms, gears, tirages):
+        """Un match où mes cartes sortent dans l'ordre du film."""
+        suite = iter(self.noms(tirages))
+
+        class Filme(Match):
+            def remplir(self, j):
+                if j is self.joueurs[0]:
+                    j.main = [nom or next(suite) for nom in j.main]
+        d = self.deck(noms, gears)
+        return Filme(self.stats, self.couts, self.cartes[carte], [d, d], random.Random(1).randrange)
+
+    def verifier(self, m, energie, relances, main):
+        j = m.joueurs[0]
+        self.assertEqual((j.energie, j.relances, j.main), (energie, relances, self.noms(main)))
+
+    def test_match_filme_perdu(self):
+        """Filmé le 22/12/2026 sur Lineup : même énergie, mêmes relances, mêmes cartes à chaque manche."""
+        m = self.match_filme("Lineup", ["Lobber", "Farmer", "Leafblower", "Garden Gnome", "Haymaker", "Herbalist"],
+                             ["honey_band_aid", "spicy_pepper"],
+                             "Lobber Herbalist Gnome  Lobber  Leafblower Haymaker Haymaker  Leafblower Herbalist Gnome "
+                             "Herbalist Haymaker Farmer  Gnome Farmer Leafblower  Lobber Herbalist  Gnome Haymaker Haymaker "
+                             "Leafblower Herbalist  Gnome Herbalist Haymaker  Gnome  Lobber Herbalist Leafblower "
+                             "Garden Gnome")
+        j = m.joueurs[0]
+        self.verifier(m, 3, 3, "Lobber Herbalist Gnome")
+        m.ameliorer(0, 0, 1)
+        m.poser_gear(0, "honey_band_aid", "Farmer")
+        m.deplacer(0, "Lobber", 0, 7)
+        m.deplacer(0, "Farmer", 3, 5)
+        m.finir_manche(1)
+        self.verifier(m, 9, 5, "Lobber Herbalist Gnome")
+        m.relancer(0)
+        m.acheter(0, 0, 2, 7)
+        m.relancer(0)
+        m.relancer(0)
+        m.ameliorer(0, 2, 1)
+        m.relancer(0)
+        m.ameliorer(0, 1, 2)
+        self.assertEqual((j.energie, j.relances), (2, 1))
+        m.acheter(0, 0, 4, 7)                    # l'astuce : poser puis revendre, pour vider la place
+        m.revendre(0, "Garden Gnome")
+        self.assertEqual((j.energie, j.main), (2, [None, None, "Leafblower"]))
+        m.finir_manche(1)
+        self.verifier(m, 10, 3, "Lobber Herbalist Leafblower")
+        m.acheter(0, 1, 4, 7)
+        m.ameliorer(0, 2, 2)
+        m.relancer(0)
+        m.acheter(0, 2, 2, 4)
+        m.revendre(0, "Herbalist")
+        m.ameliorer(0, 1, 1)
+        m.finir_manche(0)
+        self.verifier(m, 8, 4, "Gnome Leafblower Herbalist")
+        m.acheter(0, 2, 4, 7)
+        m.acheter(0, 0, 3, 7)
+        m.relancer(0)
+        m.ameliorer(0, 0, 1)
+        m.poser_gear(0, "spicy_pepper", "Haymaker")
+        m.finir_manche(0)
+        self.verifier(m, 8, 5, "Gnome Herbalist Haymaker")
+        m.ameliorer(0, 2, 2)
+        m.ameliorer(0, 1, 1)
+        m.relancer(0)
+        m.ameliorer(0, 0, 2)
+        self.assertEqual((j.energie, j.relances, m.manche), (0, 4, 5))
+        m.finir_manche(1)
+        self.assertEqual((m.fini(), m.gagnant()), (True, 1))
+
+    def test_match_filme_gagne(self):
+        """Filmé le 22/12/2026 sur Beaver Hideout."""
+        m = self.match_filme("Beaver Hideout", ["Farmer", "Archer", "Haymaker", "Dart Thrower", "Scarecrow", "Garden Gnome"],
+                             ["spicy_pepper", "honey_band_aid"],
+                             "Scarecrow Scarecrow Gnome  Archer Haymaker Dart  Dart Archer  Farmer Gnome "
+                             "Dart Farmer Scarecrow  Haymaker Haymaker Gnome  Scarecrow  Farmer Farmer")
+        self.verifier(m, 3, 3, "Scarecrow Scarecrow Gnome")
+        self.assertEqual(m.terrain(1, 0, 7), "E")        # l'eau est à gauche pour le joueur d'en face
+        m.relancer(0)
+        m.acheter(0, 1, 2, 4)
+        m.revendre(0, "Haymaker")
+        m.ameliorer(0, 0, 1)
+        m.deplacer(0, "Farmer", 2, 5)
+        m.deplacer(0, "Archer", 0, 7)
+        m.finir_manche(1)
+        self.verifier(m, 9, 4, "Dart Archer Dart")
+        m.acheter(0, 2, 2, 7)
+        m.ameliorer(0, 0, 1)
+        m.finir_manche(0)
+        self.verifier(m, 8, 6, "Farmer Archer Gnome")
+        m.ameliorer(0, 0, 1)
+        m.acheter(0, 2, 3, 7)
+        m.relancer(0)
+        m.ameliorer(0, 1, 2)
+        m.relancer(0)
+        m.ameliorer(0, 2, 1)
+        m.finir_manche(0)
+        self.verifier(m, 7, 6, "Haymaker Haymaker Scarecrow")
+        m.acheter(0, 0, 2, 4)
+        m.ameliorer(0, 1, 1)
+        self.assertEqual(m.joueurs[0].energie, 1)
+        m.finir_manche(0)
+        self.assertEqual(m.gagnant(), 0)
+
+    def test_achats_interdits(self):
+        m = self.match_filme("Lineup", ["Lobber", "Farmer", "Leafblower", "Garden Gnome", "Haymaker", "Herbalist"],
+                             ["honey_band_aid", "spicy_pepper"], "Farmer Haymaker Gnome")
+        for action in ((m.acheter, 0, 0, 0, 7), (m.acheter, 0, 1, 2, 5), (m.ameliorer, 0, 1, 1),
+                       (m.revendre, 0, "Farmer"), (m.poser_gear, 0, "piranha", "Farmer")):
+            with self.assertRaises(ValueError):
+                action[0](*action[1:])
+
+    def test_bots(self):
+        """Des matchs entiers entre bots : les règles tiennent, et l'énergie adverse se calcule juste."""
+        h = random.Random(3)
+        for i in range(12):
+            decks = [self.deck(h.sample(sorted(self.couts), 6), h.sample(self.gears, 2)) for _ in (0, 1)]
+            m = Match(self.stats, self.couts, self.cartes[h.choice(sorted(self.cartes))], decks, h.randrange)
+            while not m.fini():
+                bots.bot_hasard(m, i % 2)
+                bots.bot_simple(m, 1 - i % 2)
+                m.combattre()
+                for camp in (0, 1):
+                    j = m.joueurs[camp]
+                    self.assertEqual(m.vue_adverse(1 - camp)["energie"], j.energie)
+                    self.assertTrue(j.energie >= 0 and j.relances >= 0 and None not in j.main)
+                    cases = [(u["x"], u["y"]) for u in j.unites]
+                    self.assertEqual(len(cases), len(set(cases)))
+                    self.assertTrue(all(4 <= y <= 7 and len(u["tiers"]) <= 2 for u in j.unites for y in [u["y"]]))
+            self.assertLessEqual(len(m.resultats), 5)
 
 
 if __name__ == "__main__":

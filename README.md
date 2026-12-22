@@ -27,6 +27,8 @@ C'est la version complète, avec les formulaires.
 | `donnees/archives/` | Copie des anciennes stats à chaque changement de version |
 | `champs.py` | La liste des informations à relever |
 | `combat.py` | Le moteur de combat : toutes les règles du jeu, sans affichage |
+| `match.py` | Un match complet : énergie, cartes, relances, Gears, cœurs |
+| `bots.py` | Trois bots simples, pour tester les règles et mesurer l'IA |
 | `plateau.py` | Le dessin de la portée d'une unité |
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
