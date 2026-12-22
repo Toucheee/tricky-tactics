@@ -63,6 +63,7 @@ SECTIONS = {
             texte("ciblage", "Choix de la cible", "L'ennemi le plus proche ? Et en cas d'égalité ?", True),
             texte("changement_cible", "Changement de cible", "Une unité garde-t-elle sa cible jusqu'à sa mort ?", True),
             texte("deplacement", "Déplacement", "Case par case ? En diagonale ? Peut-on traverser les alliés ?", True),
+            texte("ligne_de_vue", "Ligne de vue", "Qu'est-ce qui bloque un tir ?"),
             texte("mana", "Gain de mana", "Par coup donné ? Par coup reçu ? Avec le temps ?"),
             texte("bonus_vitesse", "Bonus de vitesse"),
             texte("arrondis", "Arrondis"),

@@ -106,7 +106,7 @@
     "verifier": "Dans le Hub, 3 petits essais filmés. Mets ton Archer au milieu (colonne 3) et deux Bucketeers adverses en colonnes 1 et 5, sur la même ligne que lui.\n1) Pose d'abord celui de gauche.\n2) Recommence en posant d'abord celui de droite.\n3) Refais l'essai 1 à l'identique.\nJe regarde qui reçoit la première flèche : toujours le même côté, le premier posé, ou au hasard.",
     "unites": [],
     "prioritaire": true,
-    "reponse": "Filmé dans le Tactics Hub le 22/12/2026 (9 petits combats) : à égale distance, chaque unité choisit l'ennemi le plus proche du centre du plateau. S'ils sont aussi au même niveau, elle prend celui qui est le plus à SA droite. Les deux camps se font face, donc pour l'adversaire c'est la gauche de l'écran.",
+    "reponse": "Filmé dans le Tactics Hub le 22/12/2026 : pour choisir vers qui marcher, une unité de portée 1 prend, à égale distance, l'ennemi le plus proche du centre du plateau. Pour choisir qui frapper quand elle est déjà à portée, elle prend celui qui est le plus en face d'elle, puis le plus en avant, puis le plus à SA droite. Les deux camps se font face, donc pour l'adversaire c'est la gauche de l'écran.",
     "resolu": true
   },
   {
@@ -367,7 +367,7 @@
       "Leafblower"
     ],
     "prioritaire": false,
-    "reponse": "Ta réponse : deux ennemis différents.",
+    "reponse": "Ta réponse : deux ennemis différents. Filmé aussi : la 2e feuille peut toucher un ennemi hors de sa portée.",
     "resolu": true
   },
   {
@@ -412,8 +412,8 @@
     "id": "delai-coup",
     "categorie": "Simulateur",
     "titre": "Moment exact du coup",
-    "constat": "Entre la décision d'attaquer et les dégâts, il y a un délai. Je l'ai mesuré dans le Hub pour les 24 unités : de 0,4 s (Beekeeper) à 1,1 s (Hunter). Le jeu avance par pas de 0,05 s : une attaque dure donc le temps affiché plus un pas (1,15 s pour le Bucketeer, affiché 1,1 s). J'ai aussi mesuré la vitesse de vol de 7 tireurs.",
-    "supposition": "Squelettes et Strawman : 60 % du temps entre deux attaques. Les tirs des autres unités (Slinger, Lobber, Dart Thrower, Root Wizard, Garden Gnome) volent à 9 cases par seconde. Le délai du Beekeeper est peu sûr.",
+    "constat": "Entre la décision d'attaquer et les dégâts, il y a un délai. Je l'ai mesuré dans le Hub pour les 24 unités : de 0,4 s (Beekeeper) à 1,1 s (Hunter). Le jeu avance par pas de 0,05 s : une attaque dure donc le temps affiché plus un pas (1,15 s pour le Bucketeer, affiché 1,1 s). J'ai aussi mesuré la vitesse de vol de 8 tireurs. Le tir du Lobber avance à 5 cases par seconde.",
+    "supposition": "Squelettes et Strawman : 60 % du temps entre deux attaques. Les tirs du Slinger, du Dart Thrower, du Root Wizard et du Garden Gnome volent à 9 cases par seconde.",
     "verifier": "Rien à faire de ton côté pour l'instant : je continue à filmer dans le Hub.",
     "unites": [],
     "prioritaire": false,
@@ -448,8 +448,8 @@
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "Seule, une unité suit exactement le chemin du simulateur. Avec 10 ou 11 unités serrées, 10 trajets sur 21 diffèrent encore un peu.",
-    "supposition": "L'unité ignore d'abord les autres unités dans son chemin. Après 0,2 s de blocage, chaque case occupée compte 1,5 case de plus et elle peut contourner.",
+    "constat": "Seule, une unité suit exactement le chemin du simulateur. J'ai filmé 8 combats de 5 à 7 unités : le simulateur donne le bon gagnant à chaque fois (deux films s'arrêtent juste avant la fin), mais quelques unités meurent encore 1 à 2 secondes trop tôt ou trop tard.",
+    "supposition": "L'unité prend d'abord le chemin le plus direct. Si une autre unité la bloque, elle réessaie 0,05 s plus tard : elle contourne une unité immobile, mais elle attend derrière une unité qui est en train de sauter.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],
     "prioritaire": false,
@@ -460,13 +460,14 @@
     "id": "details-capacites",
     "categorie": "Simulateur",
     "titre": "Petits détails de capacités",
-    "constat": "Les textes du jeu ne disent pas tout. Il reste des détails que je n'ai pas encore vus en vidéo.",
-    "supposition": "Assassin : arrive dans le dos de l'ennemi le plus éloigné. Juggernut : garde son SPECIAL! tant que personne n'est à portée. Mossy Elk : pousse droit devant lui. Spicy Pepper : +50 % de dégâts à la moitié des PV. Squelettes et Strawman : 0,7 s par case. Un SPECIAL! prend le temps d'une attaque.",
+    "constat": "Les textes du jeu ne disent pas tout. J'ai filmé tous les Gears et presque toutes les capacités T1, T2 et T3. Il reste des détails que je n'ai pas encore vus.",
+    "supposition": "Magical Hourglass : la durée exacte de son effet. Squelettes et Strawman : 0,7 s par case. Haymaker qui roule vers l'eau, ou avec Frog Charm. Obstacle choisi par une unité enracinée quand elle en a plusieurs à côté d'elle. Un coup fait au moins 1 dégât, même avec 75 % de Defense. Assassin : la case exacte où il se téléporte (juste 4 fois sur 6 dans les films, sinon à une case près). Squelettes de la Frog Witch quand la case prévue est une haie.",
     "verifier": "Corrige ce qui te semble faux. Sinon, filme un combat avec chacun.",
     "unites": [
+      "Haymaker",
+      "Bucketeer",
       "Assassin",
-      "Juggernut",
-      "Mossy Elk"
+      "Frog Witch"
     ],
     "prioritaire": false,
     "reponse": "",
@@ -517,13 +518,13 @@
   {
     "id": "cinq-contre-cinq",
     "categorie": "Simulateur",
-    "titre": "L'exemple 5 contre 5 ne donne pas le bon gagnant",
+    "titre": "L'exemple 5 contre 5 donne maintenant le bon gagnant",
     "constat": "Joué 3 fois dans le vrai jeu, ce combat finit toujours pareil : ton Archer et ton Herbalist survivent. Le simulateur suit maintenant les vrais trajets du Farmer et du Bucketeer, et les premiers morts tombent au bon moment (à 0,1 s près). Mais plus loin il dérive : un squelette adverse survit trop longtemps, et le Lobber gagne.",
     "supposition": "Le début d'un combat est fiable. Dans une longue mêlée avec des squelettes, le gagnant peut encore être faux.",
     "verifier": "Joue l'exemple sur ton téléphone et dis-moi qui survit.",
     "unites": [],
-    "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "prioritaire": false,
+    "reponse": "Réglé le 22/12/2026 : comme dans le vrai jeu, ton Archer et ton Herbalist survivent. Les premiers morts tombent à 0,2 s près, les suivants à 1 s près. Seul le Lobber meurt encore environ 2,5 s trop tard.",
+    "resolu": true
   }
 ]

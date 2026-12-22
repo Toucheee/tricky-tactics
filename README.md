@@ -49,7 +49,7 @@ C'est la version complète, avec les formulaires.
 
 1. [x] Relever les données (les détails à confirmer sont dans la page Doutes)
 2. [x] Coder le combat (`combat.py`) et la page du simulateur
-3. [ ] Comparer au vrai jeu et corriger les écarts (deux combats et des trajets filmés rejoués, voir ci-dessous)
+3. [ ] Comparer au vrai jeu et corriger les écarts (une dizaine de combats et des trajets filmés rejoués, voir ci-dessous)
 4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs (première version : bouton « Chercher un meilleur placement »)
 5. [ ] Environnement Gymnasium et entraînement avec Stable-Baselines3
 6. [x] Ajouter les Gears, le terrain et les autres unités (faits dès l'étape 2)
@@ -61,15 +61,16 @@ Comparé image par image aux vidéos :
 - Farmer contre Batter, Farmer et Batter : mêmes coups, même ordre, à 0,15 s près ; le Farmer tombe à 5,4 s dans les deux cas.
 - Hunter contre Bucketeer : mêmes dégâts (2, 2, 4, 4), aux mêmes moments pour le Hunter.
 - Trajets d'unités peu gênées (Batter, Lobber, Hexcaster, Root Wizard) : identiques.
-- Trajets en foule très serrée : 11 sur 21 identiques. C'est le point le plus faible.
+- Trajets d'une unité seule : 13 sur 13 identiques. En foule très serrée, c'est encore le point le plus faible.
 - Match filmé sur Lineup : le Slinger adverse contourne le rocher par le même chemin.
-- Exemple « 5 contre 5 » joué 3 fois dans le Tactics Hub : toujours le même résultat (Archer et Herbalist survivent). Le simulateur donne les mêmes trajets pour le Farmer et le Bucketeer et les premiers morts au bon moment, mais **pas le même gagnant**. Un test marqué « échec attendu » le rappelle.
+- Exemple « 5 contre 5 » joué 3 fois dans le Tactics Hub : toujours le même résultat (Archer et Herbalist survivent). Le simulateur donne le même gagnant et les mêmes survivants. Seul écart notable : le Lobber tombe à 24,6 s au lieu de 22,0 s.
 - Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché plus un pas (mesuré sur 7 duels).
 - 8 petits combats de mêlée filmés : mêmes sauts vers les mêmes cases, 8 fois sur 8.
+- 8 combats variés de 5 à 7 unités sur Classic : même gagnant 8 fois sur 8 (pour deux d'entre eux, le film s'arrête juste avant la fin). La plupart des morts tombent à 1 s près ; les écarts plus grands sont notés dans `tests.py` (`test_combats_varies_filmes`).
 - Essais faits dans le Tactics Hub : roulade du Haymaker, obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 
 Au même instant, l'unité la plus proche du centre passe d'abord (filmé). À égalité parfaite, on ne sait pas quelle équipe commence.
-Le simulateur joue les 2 cas : « Solide » si le gagnant est le même (99,9 % de 2 822 combats au hasard), « Fragile » sinon.
+Le simulateur joue les 2 cas : « Solide » si le gagnant est le même (99,9 % de 2 200 combats au hasard), « Fragile » sinon.
 Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dans la page Doutes.
 
 ## Informations manquantes

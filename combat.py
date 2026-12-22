@@ -21,7 +21,6 @@ COLONNES, LIGNES = 5, 8
 # --- Temps mesurés en vidéo -------------------------------------------------
 DEBUT = 1500          # les unités commencent à bouger 1,5 s après le début du chrono
 CHRONO = 30000        # à 0 s, plus personne n'attaque
-RETARD_GO = 1400      # mesuré sur 7 duels : un bonus GO! de 4 s s'arrête 5,4 s après le début du chrono
 PERTE_FIN = 50        # après le chrono : 1 PV perdu toutes les 50 ms (20 par seconde)
 ATTENTE = 50          # estimé : une unité bloquée réessaie à chaque pas du jeu (0,05 s)
 
@@ -40,9 +39,9 @@ PAS = 50
 # Vitesse des projectiles, en cases par seconde.
 # Mesurée en comparant le même tir à 1 case et à 5 ou 6 cases.
 VOL = {"Hunter": 15, "Archer": 9, "Forest Spirit": 9, "Leafblower": 9, "Hexcaster": 8,
-       "Herbalist": 7, "Frog Witch": 7}
+       "Herbalist": 7, "Frog Witch": 7,
+       "Lobber": 5}   # mesuré à 1, 2, 4 et 5 cases : de 0,2 à 1 s
 VOL_ESTIME = 9        # estimé pour les autres tireurs
-VOL_LOBBER = 1000     # mesuré : le tir en cloche dure 1 s, quelle que soit la distance
 
 JAMAIS = 10 ** 9      # « jusqu'à la fin de la manche »
 
@@ -67,6 +66,19 @@ GENE_BLOQUEE = 1.5
 # unité qui saute compte donc encore sur sa case de départ pendant ce court moment.
 VU_APRES = 50
 
+# Mesuré 5 fois (de 0,12 à 0,27 s) : après une attaque ou un SPECIAL!, une petite pause avant de
+# se remettre à marcher.
+REPRISE = 200
+
+# Mesuré 2 fois : une unité poussée par le Mossy Elk ne fait plus rien pendant 0,95 s, et
+# personne ne la choisit pour cible pendant ce temps.
+POUSSEE = 950
+
+# Gears, filmés : l'effet part un peu après « GO! », et les durées du saut du Frog Charm.
+RETARD_GEAR = 200
+SAUT_GRENOUILLE = 1400
+REBOND = 700
+
 # Les unités invoquées pendant le combat (la marche est estimée).
 INVOCATIONS = {
     "Skeleton": {"vie": 10, "amelioration_vie": 0, "degats": 2, "intervalle_attaque": 1,
@@ -77,8 +89,10 @@ INVOCATIONS = {
 
 
 def arrondi(valeur):
-    """Au nombre entier le plus proche, comme dans le jeu (0,75 donne 1)."""
-    return int(valeur + 0.5)
+    """Au nombre entier le plus proche, comme dans le jeu (0,75 donne 1).
+    Pile au milieu, c'est en dessous : filmé, 1,5 donne 1 et 4,5 donne 4."""
+    entier = int(valeur)
+    return entier + 1 if valeur - entier > 0.500001 else entier
 
 
 def signe(valeur):
@@ -114,10 +128,8 @@ def loin_du_centre(case):
     return (2 * case[0] - COLONNES + 1) ** 2 + (2 * case[1] - LIGNES + 1) ** 2
 
 
-def distance(a, b, portee):
-    """À portée 1 : le nombre de pas pour arriver au contact. Sinon : colonnes + lignes."""
-    if portee > 1:
-        return ecart(a, b)
+def distance(a, b):
+    """Le nombre de pas pour arriver au contact."""
     return max(0, abs(a[0] - b[0]) - 1) + max(0, abs(a[1] - b[1]) - 1)
 
 
@@ -155,7 +167,9 @@ class Unite:
         self.cible = None
         self.depart = None      # case quittée et heure d'arrivée du dernier saut
         self.arrivee = 0
-        self.reste_soin = 0      # décimales de soin pas encore comptées
+        self.fin_poussee = 0     # jusqu'à quand elle vole, poussée par un Mossy Elk
+        self.cible_2 = None      # la deuxième cible du Lobber T2
+        self.a_frappe = False    # son dernier geste était une attaque
         self.fin_marche = 0      # moment où elle aura fini de marcher
         self.vu = 0              # moment où les autres la voient sur sa nouvelle case
         self.vise = None        # cible du geste en cours et heure où le coup partira
@@ -241,23 +255,36 @@ class Combat:
 
     def prevoir(self, delai, fonction, *arguments):
         """Demande d'appeler « fonction » dans « delai » millisecondes."""
+        # Le jeu avance par pas de 0,05 s : tout tombe sur un de ces pas (arrondi en dessous).
+        quand = int(self.t + delai + 0.5) // PAS * PAS
+        if delai > 0:
+            quand = max(quand, self.t + PAS)
         self.ordre += 1
-        heapq.heappush(self.agenda, (self.t + int(delai + 0.5), self.ordre, fonction, arguments))
+        heapq.heappush(self.agenda, (quand, self.ordre, fonction, arguments))
 
     def allies(self, u):
         return [a for a in self.unites if a.vivant and a.camp == u.camp]
 
     def ennemis(self, u, invisibles=False):
+        """Les ennemis que l'unité peut viser. invisibles=True : absolument tous."""
         return [e for e in self.unites if e.vivant and e.camp != u.camp
-                and (invisibles or not self.a_effet(e, "invisible"))]
+                and (invisibles or (e.fin_poussee <= self.t and not self.a_effet(e, "invisible")))]
 
-    def par_distance(self, u, liste):
-        """Du plus proche au plus loin. À égalité : le plus proche du centre du plateau (vu dans
-        9 films), puis le plus proche en ligne droite, le plus en avant, le plus à sa droite."""
+    def par_distance(self, u, liste, marche=False):
+        """Du plus proche au plus loin : en nombre de pas pour la mêlée, à vol d'oiseau pour les
+        tireurs (filmé avec l'Archer et l'Hexcaster). À égalité : le plus proche en ligne droite, le plus en
+        avant, puis le plus à sa droite (vu avec des tireurs et des squelettes).
+
+        Pour choisir vers qui marcher, une unité de mêlée regarde d'abord lequel est le plus
+        proche du centre du plateau (vu dans 9 films)."""
+        centre = marche and u.portee == 1
+
         def ordre(e):
             x, y = self.vue(e)
-            return (distance(u.pos, (x, y), u.portee), loin_du_centre((x, y)),
-                    (x - u.x) ** 2 + (y - u.y) ** 2, -u.devant * y, -self.droite(u) * x)
+            vol_d_oiseau = (x - u.x) ** 2 + (y - u.y) ** 2
+            return (distance(u.pos, (x, y)) if u.portee == 1 else vol_d_oiseau,
+                    loin_du_centre((x, y)) if centre else 0,
+                    vol_d_oiseau, -u.devant * y, -self.droite(u) * x)
         return sorted(liste, key=ordre)
 
     def vue(self, e):
@@ -303,7 +330,7 @@ class Combat:
         if maximum and len([e for e in u.effets if e[0] == nom and e[3] == source]) >= maximum:
             return False
         if duree and self.t < DEBUT:
-            duree += RETARD_GO
+            duree += DEBUT - self.t     # mesuré : le temps d'un effet ne s'écoule qu'une fois le combat parti
         fin = self.t + int(duree) if duree else JAMAIS
         u.effets.append([nom, valeur, fin, source])
         self.noter("effet", u.id, nom, fin, valeur)
@@ -311,6 +338,8 @@ class Combat:
             self.ajouter_effet(u, "vitesse", 0.22, None, "colere", 3)
         if nom == "inarretable":
             self.retirer(u, ("etourdi", "enracine", "provoque"))
+        if nom == "invisible":
+            self.perdre_de_vue(u)
         if nom == "etourdi":
             u.jeton += 1      # le geste en cours est annulé
             self.prevoir(fin - self.t, self.agir, u, u.jeton)
@@ -367,7 +396,8 @@ class Combat:
             return False
         if not direct:
             defense = self.somme(u, "defense")
-            montant = arrondi(montant * max(0, 1 - defense))
+            # Vu en vidéo : tant que la Defense n'est pas totale, un coup fait au moins 1 dégât.
+            montant = max(1, arrondi(montant * (1 - defense))) if montant and defense < 1 else 0
             # Mossy Elk et Juggernut gagnent 1 mana par coup reçu.
             if u.nom in ("Mossy Elk", "Juggernut"):
                 self.gagner_mana(u, 1)
@@ -392,10 +422,8 @@ class Combat:
             return
         if self.gear(u) == "sun_dagger":
             montant *= 0.4
-        # Vu en vidéo : 10 % de 42 PV donnent 4, 4 puis 5. Les décimales s'ajoutent d'un soin à l'autre.
-        exact = montant + u.reste_soin
-        montant = arrondi(exact)
-        u.reste_soin = exact - montant if u.pv + montant < u.pv_max else 0
+        # Filmé : chaque soin est arrondi tout seul (3 % de 20 PV donnent 1 à chaque attaque).
+        montant = arrondi(montant)
         gagne = min(montant, u.pv_max - u.pv)
         if montant <= 0:
             return
@@ -420,9 +448,11 @@ class Combat:
             self.noter("mana", u.id, u.mana, u.mana_max)
 
     def mana_progressif(self, u, total, duree):
-        """Gagner « total » mana, point par point, en « duree » ms."""
+        """Gagner « total » mana, point par point, en « duree » ms. Filmé avec l'Hexcaster T2 et
+        la Frog Witch T3 : le compte ne démarre qu'avec le combat, pas dès « GO! »."""
+        attente = max(0, DEBUT - self.t)
         for i in range(total):
-            self.prevoir(duree * (i + 1) / total, self.gagner_mana, u, 1)
+            self.prevoir(attente + duree * (i + 1) / total, self.gagner_mana, u, 1)
 
     # --- Moments : GO!, WOUNDED!, CRUSH!, REVENGE! -----------------------------------
 
@@ -442,7 +472,7 @@ class Combat:
             if u.a(3):
                 self.ajouter_effet(u, "vitesse_attaque", 0.5, 4000)
                 self.ajouter_effet(u, "degats", 1, 4000)
-            self.chapeau(u)
+            self.prevoir(ELAN[u.nom], self.chapeau, u)     # le même élan qu'une attaque (filmé)
         elif u.nom == "Haymaker":
             pass                  # voir « roulades » : tous les Haymakers partent ensemble
         elif u.nom == "Scarecrow":
@@ -463,7 +493,7 @@ class Combat:
             u.zone = self.creer_miel(u.camp, carre(u.x, u.y), 3 if u.a(1) else 2,
                                      0.35 if u.a(2) else 0, u)
         elif u.nom == "Root Wizard":
-            self.racines(u)
+            self.prevoir(RETARD_GEAR, self.racines, u)     # filmé : après la Defense du Bucketeer
         else:
             agit = False
 
@@ -472,12 +502,12 @@ class Combat:
             x, y = u.x, u.y + 3 * u.devant
             cases = self.sur_plateau([(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)])
             self.noter("zone", "bombe", cases, 700)
-            self.prevoir(500, self.bombe, u, cases)
+            self.prevoir(1250, self.bombe, u, cases)        # filmé : elle explose juste avant le combat
         elif gear == "frog_charm":
-            self.prevoir(1000 if u.nom == "Haymaker" else 0, self.avancer_de_3, u)
+            self.prevoir(1000 if u.nom == "Haymaker" else RETARD_GEAR, self.avancer_de_3, u)
         elif gear == "shell_sprout":
             self.proteger(u, 2)
-            self.prevoir(1000, self.pousser_bouclier, u, 2)
+            self.prevoir(RETARD_GEAR + 1000, self.pousser_bouclier, u, 2)
         elif gear == "turtle_charm":
             self.ajouter_effet(u, "defense", 1, None, "tortue")
         elif not agit:
@@ -531,10 +561,28 @@ class Combat:
             u.piranha = agit = True
         elif gear == "strawman" and u.epouvantails < 4 and case not in self.cases:
             u.epouvantails += 1
-            self.invoquer("Strawman", u.camp, case)
+            self.invoquer("Strawman", u.camp, case, None, PAS)     # filmé : il part aussitôt
             agit = True
         if agit:
             self.mot(u, "CRUSH!")
+
+    def perdre_de_vue(self, u):
+        """u vient de mourir ou de devenir invisible (Shadow Veil filmé).
+
+        Vu en vidéo : celle qui préparait un coup contre lui l'annule et choisit tout de suite
+        quoi faire ensuite, sans attendre la fin de son attaque.
+        """
+        for e in self.unites:
+            if e.vivant and e.vise is u and self.t < e.heure_coup:
+                # Un autre ennemi est à portée : elle garde son élan et change juste de cible.
+                e.vise = None if self.a_effet(e, "etourdi") else self.choisir_cible(e)
+                if e.vise:
+                    e.cible = e.vise
+                    continue
+                e.a_frappe = False
+                if not self.a_effet(e, "etourdi"):
+                    e.jeton += 1
+                    self.prevoir(PAS, self.agir, e, e.jeton)
 
     def mourir(self, u, tueur=None):
         u.vivant = False
@@ -542,14 +590,7 @@ class Combat:
         if self.cases.get(u.pos) is u:
             del self.cases[u.pos]
         self.noter("mort", u.id, tueur.id if tueur else -1)
-        # Vu en vidéo : celle qui préparait un coup contre lui l'annule et choisit tout de suite
-        # quoi faire ensuite, sans attendre la fin de son attaque.
-        for e in self.unites:
-            if e.vivant and e.vise is u and self.t < e.heure_coup:
-                e.vise = None
-                if not self.a_effet(e, "etourdi"):
-                    e.jeton += 1
-                    self.prevoir(PAS, self.agir, e, e.jeton)
+        self.perdre_de_vue(u)
         for a in self.allies(u):
             if a.nom == "Dart Thrower" and a.a(3):
                 self.ajouter_effet(a, "vitesse", 0.14, None, "allie", 6)
@@ -583,6 +624,8 @@ class Combat:
 
     def chapeau(self, u):
         """Garden Gnome : le chapeau file tout droit jusqu'au premier ennemi."""
+        if not u.vivant:
+            return
         y = u.y + u.devant
         while 0 <= y < LIGNES:
             if self.terrain.get((u.x, y), ".") in BLOQUE_VUE:
@@ -683,14 +726,21 @@ class Combat:
         return None
 
     def avancer_de_3(self, u):
-        """Frog Charm : saute 3 cases devant (ou moins si la case est prise)."""
+        """Frog Charm, filmé : saute 3 cases devant et reste SAUT_GRENOUILLE ms en l'air.
+
+        Pendant ce temps, personne ne peut la viser. Si la case est prise, elle rebondit derrière.
+        """
         if not u.vivant:
             return
-        for n in (3, 2, 1):
+        for n in (3, 4, 2, 1):
             c = (u.x, u.y + n * u.devant)
             if (0 <= c[1] < LIGNES and c not in self.cases
                     and self.terrain.get(c, ".") not in BLOQUE_PASSAGE):
-                self.deplacer_vers(u, c, "saut", 500)
+                duree = SAUT_GRENOUILLE + (REBOND if n == 4 else 0)
+                self.deplacer_vers(u, c, "saut", duree)
+                u.fin_poussee = self.t + duree
+                u.jeton += 1
+                self.prevoir(duree, self.agir, u, u.jeton)
                 return
 
     def bombe(self, u, cases):
@@ -727,11 +777,13 @@ class Combat:
     # --- Miel ------------------------------------------------------------------
 
     def creer_miel(self, camp, cases, soin, lenteur, source=None):
+        # Filmé : le miel lancé pendant « GO! » se pose 0,3 s avant le début du combat.
+        attente = max(0, DEBUT - 300 - self.t)
         zone = {"camp": camp, "cases": cases, "soin": soin, "lenteur": lenteur,
-                "fin": self.t + 6000 + (RETARD_GO if self.t < DEBUT else 0), "source": source}
+                "fin": self.t + 6000 + attente, "source": source}
         self.zones.append(zone)
         self.noter("miel", len(self.zones) - 1, [list(c) for c in cases], zone["fin"])
-        self.prevoir(1000 + (RETARD_GO if self.t < DEBUT else 0), self.soin_miel, zone)
+        self.prevoir(1000 + attente, self.soin_miel, zone)
         return zone
 
     def soin_miel(self, zone):
@@ -776,16 +828,22 @@ class Combat:
 
     def voit(self, a, b):
         """Vrai si aucune haie ni aucun rocher n'est entre les cases a et b.
-        Un tir qui frôle seulement le coin d'une haie passe (vu en vidéo avec le Slinger)."""
+
+        On suit la ligne case par case, le long du côté le plus long. Quand elle passe pile entre
+        deux cases, il faut que les deux soient libres (vu dans deux films, dans les deux sens)."""
         if self.vue_libre:
             return True
-        n = 8 * max(abs(a[0] - b[0]), abs(a[1] - b[1]))
-        for i in range(1, n):
-            x = a[0] + (b[0] - a[0]) * i / n
-            y = a[1] + (b[1] - a[1]) * i / n
-            cx, cy = arrondi(x), arrondi(y)
-            if (cx, cy) != a and (cx, cy) != b and abs(x - cx) < 0.40 and abs(y - cy) < 0.40:
-                if self.terrain.get((cx, cy), ".") in BLOQUE_VUE:
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        long, court = max(abs(dx), abs(dy)), min(abs(dx), abs(dy))
+        for i in range(1, long):
+            dessous = (2 * i * court + long - 1) // (2 * long)     # arrondi, pile au milieu : en dessous
+            dessus = (2 * i * court + long) // (2 * long)          # pile au milieu : au-dessus
+            for j in (dessous, dessus):
+                if abs(dx) >= abs(dy):
+                    case = (a[0] + signe(dx) * i, a[1] + signe(dy) * j)
+                else:
+                    case = (a[0] + signe(dx) * j, a[1] + signe(dy) * i)
+                if self.terrain.get(case, ".") in BLOQUE_VUE:
                     return False
         return True
 
@@ -801,8 +859,14 @@ class Combat:
     def touche_case(self, u, depuis, case):
         if not a_portee(depuis, case, u.portee):
             return False
-        # Les flèches du Hunter traversent tout, le Lobber tire par-dessus.
-        return u.portee == 1 or u.nom in ("Hunter", "Lobber") or self.voit(depuis, case)
+        # Le Lobber tire par-dessus. Les flèches du Hunter traversent tout, mais il doit quand
+        # même voir sa cible pour tirer (filmé : il fait un pas de côté pour éviter une haie).
+        return u.portee == 1 or u.nom == "Lobber" or self.voit(depuis, case)
+
+    def plus_loin(self, u, ennemis):
+        """Le Lobber vise l'ennemi le plus éloigné. À égalité, l'ordre habituel."""
+        rang = self.par_distance(u, ennemis)
+        return sorted(rang, key=lambda e: (-ecart(u.pos, e.pos), rang.index(e)))
 
     def choisir_cible(self, u):
         """L'ennemi à attaquer maintenant, ou None s'il faut avancer."""
@@ -812,12 +876,10 @@ class Combat:
         a_portee_maintenant = [e for e in self.ennemis(u) if self.peut_toucher(u, u.pos, e)]
         if not a_portee_maintenant:
             return None
-        if u.nom == "Lobber":     # toujours le plus éloigné
-            loin = max([ecart(u.pos, e.pos) for e in a_portee_maintenant])
-            return self.par_distance(u, [e for e in a_portee_maintenant
-                                         if ecart(u.pos, e.pos) == loin])[0]
         if u.cible in a_portee_maintenant:
             return u.cible        # une unité garde sa cible
+        if u.nom == "Lobber":
+            return self.plus_loin(u, a_portee_maintenant)[0]
         return self.par_distance(u, a_portee_maintenant)[0]
 
     def cout(self, case, degats):
@@ -830,8 +892,11 @@ class Combat:
     def gene(self, u, case):
         """Ce que coûte en plus une case occupée, ou que quelqu'un vient juste de quitter."""
         autre = self.cases.get(case)
+        if autre and autre.fin_poussee > self.t:
+            return 0              # filmé : elle ne compte pas tant qu'elle est en l'air
         if not autre:
-            if self.quittees.get(case, 0) <= self.t:
+            # Filmé avec le Root Wizard : un tireur ignore une case qu'on vient de quitter.
+            if u.portee > 1 or self.quittees.get(case, 0) <= self.t:
                 return 0
             immobile = self.t - self.departs[case] < PAS      # il part au même instant
         else:
@@ -867,23 +932,21 @@ class Combat:
 
         La case renvoyée peut être occupée : l'unité attend alors qu'elle se libère.
         """
-        buts = self.par_distance(u, self.ennemis(u))
+        buts = self.par_distance(u, self.ennemis(u), True)
         for e in u.effets:
             if e[0] == "provoque" and e[2] > self.t and e[3].vivant:
                 buts = [e[3]]
         degats = max(1, arrondi(self.puissance(u)))
         for but in buts:
             bx, by = self.vue(but)
-            # On marche vers le contact, même avec une longue portée : l'unité s'arrête
-            # en route dès qu'elle peut tirer. C'est ce qui colle le mieux aux vidéos.
-            arrivees = [c for c in carre(bx, by)
-                        if c != (bx, by) and self.terrain.get(c, ".") != "E"]
+            # Une unité marche jusqu'à la case la moins loin d'où elle peut toucher sa cible.
+            arrivees = [(x, y) for x in range(COLONNES) for y in range(LIGNES)
+                        if (x, y) != (bx, by) and self.terrain.get((x, y), ".") != "E"
+                        and self.touche_case(u, (x, y), (bx, by))]
             couts = self.distances(arrivees, u, degats)
             if u.pos not in couts:
                 continue                      # derrière l'eau : on essaie l'ennemi suivant
             dx, dy = bx - u.x, by - u.y
-            # Règle vue en vidéo : on avance d'abord en ligne droite, puis en escalier.
-            cote_dabord = abs(dx) >= abs(dy) - 1
             choix = []
             for sx, sy in ((0, -1), (-1, 0), (1, 0), (0, 1)):
                 c = (u.x + sx, u.y + sy)
@@ -892,10 +955,10 @@ class Combat:
                 total = couts[c] + self.cout(c, degats) + self.gene(u, c)
                 # Personne ne peut entrer dans une case tant que le saut d'avant n'est pas fini.
                 if total == couts[u.pos] and self.quittees.get(c, 0) <= self.t:
-                    bon_axe = (sx != 0) == cote_dabord
                     bon_sens = sx == signe(dx) if sx else sy == signe(dy)
-                    # À coût égal, elle contourne plutôt que de casser (vu dans le Hub).
-                    choix.append((c in self.pv_terrain, not bon_axe, not bon_sens,
+                    # À coût égal, elle contourne plutôt que de casser, puis elle prend la case
+                    # la plus proche du centre du plateau (vu dans 13 trajets filmés au Hub).
+                    choix.append((c in self.pv_terrain, loin_du_centre(c), not bon_sens,
                                   sx != self.droite(u), c))
             return min(choix)[-1] if choix else None
         return None
@@ -912,6 +975,7 @@ class Combat:
         if u.mana_max and u.mana >= u.mana_max:
             duree = self.special(u)
             if duree:
+                u.a_frappe = u.nom != "Mossy Elk"       # filmé : lui repart sans pause
                 self.prevoir(duree, self.agir, u, jeton)
                 return
         cible = self.choisir_cible(u)
@@ -920,12 +984,21 @@ class Combat:
             self.commencer_attaque(u, cible)
             return
         u.cible = None
-        case = None if self.a_effet(u, "enracine") else self.prochain_pas(u)
+        if self.a_effet(u, "enracine"):
+            case = self.obstacle_voisin(u)
+        else:
+            case = self.prochain_pas(u)
         if case in self.pv_terrain and case in self.terrain:
             self.commencer_attaque(u, None, case)     # un obstacle barre la route
+        elif u.a_frappe:
+            u.a_frappe = False            # la petite pause avant de se remettre à marcher
+            self.prevoir(REPRISE, self.agir, u, jeton)
         elif case is None or case in self.cases:
             u.patience += 1
-            self.prevoir(ATTENTE, self.agir, u, jeton)
+            # Filmé : si la case est réservée par une unité encore en l'air, elle attend qu'elle se pose.
+            autre = self.cases.get(case)
+            vol = autre.fin_poussee - self.t if autre else 0
+            self.prevoir(max(ATTENTE, vol), self.agir, u, jeton)
         else:
             u.patience = 0
             duree = u.marche / max(0.1, 1 + self.bonus_vitesse(u))
@@ -934,14 +1007,32 @@ class Combat:
             self.prevoir(duree, self.agir, u, jeton)
             return
 
+    def obstacle_voisin(self, u):
+        """Filmé : une unité enracinée, sans ennemi à portée, tape l'obstacle cassable à côté d'elle.
+        S'il y en a plusieurs, elle prend celui qui est le plus en face (estimé)."""
+        cases = [c for c in carre(u.x, u.y) if c in self.pv_terrain and c in self.terrain]
+        if not cases:
+            return None
+        return min(cases, key=lambda c: (-u.devant * (c[1] - u.y), abs(c[0] - u.x), c))
+
+    def deuxieme_cible(self, u, cible):
+        """Lobber T2 : choisie dès le début du geste, comme la première (filmé)."""
+        autres = [e for e in self.ennemis(u) if e is not cible and self.peut_toucher(u, u.pos, e)]
+        if u.cible_2 not in autres:
+            u.cible_2 = self.plus_loin(u, autres)[0] if autres else None
+        return u.cible_2
+
     def commencer_attaque(self, u, cible, case=None):
         duree = self.temps_attaque(u)
         elan = ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque
         duree = (int((duree - 0.01) / PAS) + 2) * PAS
         x, y = case or cible.pos
         self.noter("attaque", u.id, x, y, int(elan), int(duree))
+        u.a_frappe = True
         u.vise = cible
-        u.heure_coup = self.t + int(elan)
+        if u.nom == "Lobber" and u.a(2) and cible:
+            self.deuxieme_cible(u, cible)
+        u.heure_coup = int(self.t + elan + 0.5) // PAS * PAS      # comme dans « prevoir »
         self.prevoir(elan, self.frapper, u, cible, case, u.jeton)
         self.prevoir(duree, self.agir, u, u.jeton)
 
@@ -970,7 +1061,16 @@ class Combat:
         """Le coup part. Pour un tir, il touche un peu plus tard."""
         if not u.vivant or jeton != u.jeton or self.temps_ecoule:
             return
-        if cible and not cible.vivant:
+        if cible:
+            cible = u.vise                # elle a pu changer de cible pendant son élan
+            if not cible or not cible.vivant:
+                return
+        if cible and u.portee == 1 and not self.peut_toucher(u, u.pos, cible):
+            # Vu en vidéo : sa cible s'est téléportée. Le coup part dans le vide, et l'unité
+            # choisit tout de suite quoi faire ensuite.
+            u.vise = None
+            u.jeton += 1
+            self.prevoir(0, self.agir, u, u.jeton)
             return
         u.attaques += 1
         degats = self.puissance(u)
@@ -994,9 +1094,15 @@ class Combat:
             # Vu dans le match filmé : son attaque abîme aussi les haies et les rochers autour.
             self.abimer_zone(carre(u.x, u.y), arrondi(degats), u)
         elif u.nom == "Lobber":
-            for n in range(2 if u.a(2) else 1):
-                self.noter("tir", u.id, u.x, u.y, cible.x, cible.y, VOL_LOBBER + n * 120, "cloche")
-                self.prevoir(VOL_LOBBER + n * 120, self.toucher, u, cible, degats)
+            visees = [cible]
+            if u.a(2):
+                # Vu en vidéo : les 2 tirs partent sur 2 ennemis différents, les plus éloignés.
+                # Il garde aussi sa deuxième cible tant qu'elle est à portée.
+                visees.append(self.deuxieme_cible(u, cible) or cible)
+            for e in visees:
+                duree = ((u.x - e.x) ** 2 + (u.y - e.y) ** 2) ** 0.5 * 1000 / VOL["Lobber"]
+                self.noter("tir", u.id, u.x, u.y, e.x, e.y, int(duree), "cloche")
+                self.prevoir(duree, self.toucher, u, e, degats)
         elif u.portee > 1:
             distance = ((u.x - cible.x) ** 2 + (u.y - cible.y) ** 2) ** 0.5
             duree = distance * 1000 / VOL.get(u.nom, VOL_ESTIME)
@@ -1019,18 +1125,26 @@ class Combat:
         dx, dy = cible.x - u.x, cible.y - u.y
         longueur = (dx * dx + dy * dy) ** 0.5
         dx, dy = dx / longueur, dy / longueur
+        # Filmé : elle touche ceux qui sont sur sa ligne quand elle passe, pas au départ du tir.
         touches = []
-        for e in self.ennemis(u, True):
-            avance = (e.x - u.x) * dx + (e.y - u.y) * dy
-            de_cote = abs((e.x - u.x) * dy - (e.y - u.y) * dx)
-            if avance > 0 and de_cote <= 0.5:
-                touches.append((avance, e.id))
-        touches.sort()
-        for rang, (avance, numero) in enumerate(touches):
-            bonus = 2 * rang if u.a(1) else 0
-            self.prevoir(avance * 1000 / VOL["Hunter"], self.toucher, u, self.unites[numero],
-                         degats + bonus)
+        for demi_case in range(1, 19):
+            self.prevoir(demi_case * 500 / VOL["Hunter"], self.avancer_fleche, u, (u.x, u.y),
+                         (dx, dy), demi_case / 2, degats, touches)
         self.noter("tir", u.id, u.x, u.y, u.x + dx * 9, u.y + dy * 9, int(9000 / VOL["Hunter"]), "fleche")
+
+    def avancer_fleche(self, u, depart, sens, parcouru, degats, touches):
+        """La flèche du Hunter a fait « parcouru » cases : elle touche ceux qu'elle vient d'atteindre."""
+        nouveaux = []
+        for e in self.ennemis(u, True):
+            avance = (e.x - depart[0]) * sens[0] + (e.y - depart[1]) * sens[1]
+            de_cote = abs((e.x - depart[0]) * sens[1] - (e.y - depart[1]) * sens[0])
+            if parcouru - 0.75 < avance <= parcouru + 0.01 and de_cote <= 0.5 and e.id not in touches:
+                nouveaux.append((avance, e.id))
+        nouveaux.sort()
+        for _, numero in nouveaux:
+            bonus = 2 * len(touches) if u.a(1) else 0
+            touches.append(numero)
+            self.toucher(u, self.unites[numero], degats + bonus)
 
     def apres_attaque(self, u, cible):
         """Ce que rapporte chaque attaque : mana, bonus cumulés, soins."""
@@ -1065,14 +1179,15 @@ class Combat:
         if u.nom == "Herbalist":
             blesse = min(self.allies(u), key=lambda a: (a.pv / a.pv_max, ecart(u.pos, a.pos)))
             # Vu en vidéo : le même élan qu'une attaque, puis la potion vole.
-            self.prevoir(ELAN[u.nom] * duree / u.attaque, self.lancer_potion, u, blesse, u.jeton)
+            self.prevoir(ELAN[u.nom] * duree / u.attaque, self.lancer, u, blesse, "soin",
+                         self.potion, u.jeton)
         elif u.nom == "Leafblower":
-            visees = [e for e in ennemis if a_portee(u.pos, e.pos, u.portee)][:4 if u.a(2) else 2]
-            if not visees:
+            if not any([a_portee(u.pos, e.pos, u.portee) for e in ennemis]):
                 return None
+            # Filmé : la 2e feuille touche un ennemi à 7 cases, au-delà de sa portée.
+            visees = ennemis[:4 if u.a(2) else 2]
             for e in visees:
-                self.noter("tir", u.id, u.x, u.y, e.x, e.y, 400, "feuille")
-                self.prevoir(400, self.feuille, u, e)
+                self.prevoir(700, self.lancer, u, e, "feuille", self.feuille, u.jeton)    # mesuré
         elif u.nom == "Mossy Elk":
             cible = self.choisir_cible(u)
             if not cible:
@@ -1091,9 +1206,10 @@ class Combat:
             self.prevoir(1000, self.secousse, u, u.jeton)
             duree = 1300
         elif u.nom == "Assassin":
-            if not self.teleporter(u, ennemis):
+            if not any([self.cases_libres_autour(e.x, e.y) for e in ennemis]):
                 return None
-            duree = 300
+            self.prevoir(650, self.disparaitre, u, u.jeton)      # l'élan, mesuré 3 fois
+            duree = 1000                     # mesuré : il attaque 0,35 s après son arrivée
         elif u.nom == "Frog Witch":
             if not self.squelettes(u):
                 return None
@@ -1102,23 +1218,34 @@ class Combat:
             visees = [e for e in ennemis if not self.a_effet(e, "maudit")]
             if not visees:
                 return None
-            self.noter("tir", u.id, u.x, u.y, visees[0].x, visees[0].y, 400, "malediction")
-            self.prevoir(400, self.maudire, u, visees[0])
+            self.prevoir(ELAN[u.nom] * duree / u.attaque, self.lancer, u, visees[0], "malediction",
+                         self.maudire, u.jeton)
+            duree += 300                     # mesuré : il recommence à tirer un peu plus tard
         else:
             return None
         self.mot(u, "SPECIAL!")
+        # Vu sur les barres de mana (4 unités) : le mana ne retombe à 0 qu'à la fin de l'élan. Ce
+        # qui est gagné pendant l'élan est donc perdu.
+        elan = {"Leafblower": 700, "Assassin": 650, "Juggernut": 1000, "Frog Witch": 600,
+                "Forest Spirit": 0}.get(u.nom, ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque)
+        self.prevoir(min(elan, duree - PAS), self.vider_mana, u, u.jeton)
+        return duree
+
+    def vider_mana(self, u, jeton):
+        if not u.vivant or jeton != u.jeton:
+            return
         u.mana = 0
         self.noter("mana", u.id, 0, u.mana_max)
         if u.nom == "Forest Spirit" and u.a(3):
             self.gagner_mana(u, 1)
-        return duree
 
-    def lancer_potion(self, u, blesse, jeton):
-        if not u.vivant or jeton != u.jeton:
+    def lancer(self, u, e, genre, effet, jeton):
+        """Après l'élan, le tir d'un SPECIAL! part vers sa cible."""
+        if not u.vivant or jeton != u.jeton or not e.vivant:
             return
-        duree = int(ecart(u.pos, blesse.pos) * 1000 / VOL[u.nom])
-        self.noter("tir", u.id, u.x, u.y, blesse.x, blesse.y, duree, "soin")
-        self.prevoir(duree, self.potion, u, blesse)
+        duree = int(ecart(u.pos, e.pos) * 1000 / VOL[u.nom])
+        self.noter("tir", u.id, u.x, u.y, e.x, e.y, duree, genre)
+        self.prevoir(duree, effet, u, e)
 
     def potion(self, u, blesse):
         cibles = [blesse]
@@ -1148,8 +1275,7 @@ class Combat:
         """Recule l'ennemi, jusqu'au bord ou au premier obstacle."""
         if self.a_effet(e, "inarretable"):
             return
-        dx, dy = e.x - u.x, e.y - u.y
-        sx, sy = (0, signe(dy)) if abs(dy) >= abs(dx) else (signe(dx), 0)
+        sx, sy = signe(e.x - u.x), signe(e.y - u.y)      # vu en vidéo : en diagonale aussi
         arrivee = e.pos
         for _ in range(cases):
             c = (arrivee[0] + sx, arrivee[1] + sy)
@@ -1158,7 +1284,11 @@ class Combat:
                 break
             arrivee = c
         if arrivee != e.pos:
-            self.deplacer_vers(e, arrivee, "recule", 300)
+            self.deplacer_vers(e, arrivee, "recule", 600)
+            e.fin_poussee = self.t + POUSSEE + PAS
+            e.jeton += 1                     # le geste en cours est annulé
+            e.a_frappe = False
+            self.prevoir(POUSSEE, self.agir, e, e.jeton)
 
     def secousse(self, u, jeton):
         if not u.vivant or jeton != u.jeton:
@@ -1177,12 +1307,21 @@ class Combat:
         return [c for c in carre(x, y) if c not in self.cases
                 and self.terrain.get(c, ".") not in BLOQUE_PASSAGE]
 
+    def disparaitre(self, u, jeton):
+        if u.vivant and jeton == u.jeton:
+            self.teleporter(u, self.par_distance(u, self.ennemis(u)))
+
     def teleporter(self, u, ennemis):
-        for e in reversed(ennemis):
-            libres = self.cases_libres_autour(e.x, e.y)
-            if libres:
-                # Estimé : la case la plus éloignée de son point de départ (dans le dos).
-                case = max(libres, key=lambda c: (ecart(c, u.pos), self.droite(u) * c[0]))
+        # Filmé 5 fois : il arrive toujours en diagonale de l'ennemi, dans son dos si possible, à
+        # gauche d'abord. Si aucune diagonale n'est libre, il prend l'ennemi suivant. S'il n'y a
+        # de diagonale libre nulle part : n'importe quelle case voisine (estimé).
+        for diagonale in (True, False):
+            for e in reversed(ennemis):
+                libres = [c for c in self.cases_libres_autour(e.x, e.y)
+                          if not diagonale or (c[0] != e.x and c[1] != e.y)]
+                if not libres:
+                    continue
+                case = max(libres, key=lambda c: (u.devant * (c[1] - e.y), -self.droite(u) * c[0]))
                 self.deplacer_vers(u, case, "teleporte", 200)
                 u.cible = e
                 self.ajouter_effet(u, "invisible", 1, 500)
@@ -1234,6 +1373,9 @@ class Combat:
             if self.case_libre(derriere):
                 return derriere
             autour = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+            if not any([self.case_libre(c) for c in autour]):
+                x, y = derriere                # tout est pris : autour de la case de derrière (filmé)
+                autour = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
         else:
             # Hors du plateau : autour de la case devant elle, du côté de la cible.
             autour = carre(u.x, u.y + u.devant)
@@ -1252,7 +1394,7 @@ class Combat:
             if case:
                 self.invoquer("Skeleton", u.camp, case, 14 if u.a(2) else 10, 200)
 
-    def invoquer(self, nom, camp, case, pv=None, attente=500):
+    def invoquer(self, nom, camp, case, pv, attente):
         u = Unite(len(self.unites), nom, camp, case[0], case[1], INVOCATIONS[nom])
         if pv:
             u.pv = u.pv_max = pv
@@ -1305,9 +1447,11 @@ class Combat:
         return sorted([u for u in self.unites if u.vivant],
                       key=lambda u: (loin_du_centre(u.pos), u.camp != self.premier, u.id))
 
-    def commencer(self):
+    def commencer(self, haymakers):
+        """Vu en vidéo : après sa roulade, le Haymaker repart un pas avant les autres."""
         for u in self.dans_l_ordre():
-            self.agir(u, u.jeton)
+            if (u.nom == "Haymaker") == haymakers and u.fin_poussee <= self.t:
+                self.agir(u, u.jeton)
 
     def fin_du_temps(self):
         """Le chrono est à 0 : tout le monde perd ses PV à la même vitesse."""
@@ -1331,8 +1475,9 @@ class Combat:
     def jouer(self):
         """Joue tout le combat et renvoie le camp gagnant (None = égalité)."""
         self.prevoir(100, self.annonce)
-        self.prevoir(1000, self.brulures)
-        self.prevoir(DEBUT, self.commencer)
+        self.prevoir(DEBUT + 1000, self.brulures)      # filmé
+        self.prevoir(DEBUT - PAS, self.commencer, True)
+        self.prevoir(DEBUT, self.commencer, False)
         self.prevoir(CHRONO, self.fin_du_temps)
         while self.agenda:
             self.t, _, fonction, arguments = heapq.heappop(self.agenda)

@@ -268,16 +268,143 @@ class TestCombat(unittest.TestCase):
                     vus.setdefault(ligne[2], []).append(tuple(ligne[3:5]))
             self.assertEqual(vus, sauts, unites)
 
-    def test_soin_de_l_herbalist(self):
-        """10 % de 42 PV : 4, 4 puis 5 (filmé). Les décimales ne sont pas perdues."""
+    def test_soins_arrondis(self):
+        """Filmé : chaque soin est arrondi tout seul. Honey Band Aid : 3 % de 20 PV, soit 1 par attaque."""
         c = self.jouer(self.unite("Bucketeer", 0, 2, 4), self.unite("Lobber", 1, 2, 0))
         u = c.unites[0]
-        c.temps_ecoule, u.vivant, u.pv, u.reste_soin, soins = False, True, 1, 0, []
-        for _ in range(3):
+        c.temps_ecoule, u.vivant, u.pv, soins = False, True, 1, []
+        for soin in (0.6, 0.6, 0.6, 4.2, 4.6):
             avant = u.pv
-            c.soigner(u, 4.2)
+            c.soigner(u, soin)
             soins.append(u.pv - avant)
-        self.assertEqual(soins, [4, 4, 5])
+        self.assertEqual(soins, [1, 1, 1, 4, 5])
+
+    def test_gears_filmes(self):
+        """Les Gears filmés dans le Hub (22/12/2026) : PV lus sur les barres de vie."""
+        def pv(unites, numero, nombre):
+            c = self.jouer(*[self.unite(*u) for u in unites],
+                           carte=stockage.lire_json("cartes.json", {})["Classic"])
+            return c, [ligne[3] for ligne in c.journal if ligne[1:3] == ["pv", numero]][:nombre]
+        ennemis = [("Bucketeer", 1, x, 3) for x in (0, 2, 4)]
+        allies = [("Batter", 0, 0, 4, (), "spicy_pepper"), ("Farmer", 0, 2, 4, (), "honey_band_aid"),
+                  ("Assassin", 0, 4, 4, (), "piranha")]
+        c, vus = pv(allies + ennemis, 3, 7)
+        self.assertEqual(vus, [24, 22, 20, 15, 10, 5, 0])
+        allies = [("Batter", 0, 0, 4, (), "sun_dagger"), ("Farmer", 0, 2, 4, (), "shell_sprout"),
+                  ("Batter", 0, 4, 4, (), "turtle_charm")]
+        c, vus = pv(allies + ennemis, 2, 6)
+        self.assertEqual([v for v in vus if v < 15], [14, 13, 11, 9, 7][:len(vus) - 1])
+        allies = [("Farmer", 0, 0, 6, (), "acorn_bomb"), ("Farmer", 0, 2, 7, (), "frog_charm"),
+                  ("Farmer", 0, 4, 6, (), "frog_charm")]
+        c, vus = pv(allies + ennemis, 3, 1)
+        self.assertEqual(vus, [23])
+        self.assertEqual([self.trajet(c, n)[0] for n in range(4)], [(0, 5), (2, 4), (4, 2), (0, 4)])
+        self.assertEqual(self.trajet(c, 5)[0], (3, 3))
+
+    def test_trajets_filmes_dans_le_hub(self):
+        """À chemin égal, l'unité prend la case la plus proche du centre du plateau."""
+        carte = stockage.lire_json("cartes.json", {})["Classic"]
+        c = self.jouer(self.unite("Batter", 0, 0, 7), self.unite("Lobber", 1, 4, 0, [1]), carte=carte)
+        self.assertEqual(self.trajet(c, 0), [(0, 6), (0, 5), (1, 5), (1, 4), (2, 4), (2, 3), (3, 3),
+                                             (3, 2), (4, 2), (4, 1)])
+        c = self.jouer(self.unite("Bucketeer", 0, 1, 4), self.unite("Archer", 0, 3, 7),
+                       self.unite("Slinger", 1, 1, 3), self.unite("Lobber", 1, 4, 0), carte=carte)
+        self.assertEqual(self.trajet(c, 3), [(4, 1)])
+        self.assertEqual(self.trajet(c, 1), [(3, 6)])
+        self.assertEqual(self.trajet(c, 0)[:4], [(2, 4), (2, 3), (3, 3), (3, 2)])
+
+    def test_trajets_seul_vers_le_lobber(self):
+        """Quatre trajets filmés sans personne pour gêner, puis q3 et q5 avec des alliés."""
+        carte = stockage.lire_json("cartes.json", {})["Classic"]
+        b, lob = "Bucketeer", "Lobber"
+        for unites, numero, cases in (
+            ([(b, 0, 4, 7), (lob, 1, 0, 0, [1])], 0, "46 45 35 34 24 23 13"),
+            ([(lob, 0, 4, 7, [1]), (b, 1, 0, 0)], 1, "01 02 12 13 23 24 34"),
+            ([(lob, 0, 0, 7, [1]), (b, 1, 4, 0)], 1, "41 42 32 33 23 24 14"),
+            ([(lob, 0, 4, 7, [1]), (b, 1, 0, 3)], 1, "13 23 24 34 35 36"),
+            ([("Archer", 0, 4, 7, [2]), (b, 1, 4, 1), (b, 1, 0, 3)], 2, "13 23 24 34"),
+            ([("Slinger", 0, 2, 7), (b, 1, 2, 1), (b, 1, 0, 3), (b, 1, 4, 0)], 2, "13 14 15"),
+            ([("Slinger", 0, 2, 7), (b, 1, 2, 1), (b, 1, 0, 3), (b, 1, 4, 0)], 3, "41 42 32 33"),
+        ):
+            c = self.jouer(*[self.unite(*u) for u in unites], carte=carte)
+            attendu = [(int(k[0]), int(k[1])) for k in cases.split()]
+            self.assertEqual(self.trajet(c, numero)[:len(attendu)], attendu, unites)
+
+    def test_combats_varies_filmes(self):
+        """Huit combats de 3 à 4 unités filmés en entier : même gagnant, et mêmes morts à peu près au
+        même moment (temps en secondes depuis le lancement, lus sur les films).
+        Seules les morts justes à 1 s près sont vérifiées. Encore fausses de plus d'une seconde :
+        Root Wizard, Assassin et Herbalist du 3e combat, Slinger du 4e, Bucketeer du 5e (il
+        survit ici, il meurt dans le jeu), Root Wizard du 8e (1,3 s trop tard)."""
+        carte = stockage.lire_json("cartes.json", {})["Classic"]
+        for texte, gagnant, morts in (
+            ("Hunter 17 13, Juggernut 24 12, Beekeeper 36 2, Batter 01 2, Mossy Elk 22 1", 0,
+             {"Batter": 12.3, "Mossy Elk": 10.7}),
+            ("Seedling 04 12, Forest Spirit 15 12, Herbalist 36 12, Farmer 44 1, Bucketeer 03 1, "
+             "Slinger 21 2, Batter 43 2", 0, {"Batter": 9.8, "Bucketeer": 14.3}),
+            ("Assassin 35 1, Root Wizard 17 2, Garden Gnome 25 1, Farmer 12 13, Archer 30 2, "
+             "Herbalist 20 1", 1, {"Garden Gnome": 9.1}),
+            ("Mossy Elk 24 23, Lobber 07 1, Slinger 46 13, Juggernut 13 3, Hexcaster 20 1, "
+             "Bucketeer 33 2", 0, {"Mossy Elk": 11.5, "Hexcaster": 14.7}),
+            ("Woodcarver 15 1, Leafblower 36 2, Bucketeer 24 3, Farmer 22 2, Forest Spirit 00 1, "
+             "Assassin 41 3", 0, {"Farmer": 7.8, "Forest Spirit": 11.7}),
+            ("Haymaker 25 1, Dart Thrower 47 13, Herbalist 06 2, Batter 12 3, Hunter 30 2, "
+             "Vagabond 21 2", 1, {"Haymaker": 6.6, "Batter": 8.6, "Dart Thrower": 12.4}),
+            ("Frog Witch 26 2, Farmer 14 1, Farmer 34 2, Scarecrow 22 2, Beekeeper 10 1, "
+             "Seedling 42 3", 0, {"Scarecrow": 9.0, "Seedling": 14.3, "Beekeeper": 18.1}),
+            ("Hexcaster 17 23, Batter 24 12, Root Wizard 37 1, Leafblower 11 13, Mossy Elk 32 2, "
+             "Lobber 40 3", 1, {"Batter": 8.8, "Mossy Elk": 13.8, "Hexcaster": 17.7}),
+        ):
+            unites = []
+            for morceau in texte.split(", "):
+                nom, case, tiers = morceau.rsplit(" ", 2)
+                x, y = int(case[0]), int(case[1])
+                unites.append(self.unite(nom, 0 if y > 3 else 1, x, y, [int(t) for t in tiers]))
+            c = self.jouer(*unites, carte=carte)
+            self.assertEqual(c.gagnant, gagnant, texte)
+            vus = {c.unites[l[2]].nom: l[0] / 1000 for l in c.journal if l[1] == "mort"}
+            for nom, temps in morts.items():
+                self.assertAlmostEqual(vus[nom], temps, delta=1, msg=nom + " dans " + texte)
+
+    def test_vol_du_lobber(self):
+        """Filmé : le tir avance à 5 cases par seconde, il ne dure pas toujours 1 s."""
+        c = self.jouer(self.unite("Lobber", 0, 2, 7), self.unite("Bucketeer", 1, 2, 2),
+                       carte=stockage.lire_json("cartes.json", {})["Classic"])
+        tir = [ligne for ligne in c.journal if ligne[1] == "tir"][0]
+        cases = ((tir[3] - tir[5]) ** 2 + (tir[4] - tir[6]) ** 2) ** 0.5
+        self.assertAlmostEqual(tir[7], cases * 200, delta=1)
+
+    def test_teleportation_de_l_assassin(self):
+        """Filmé 3 fois : il arrive en diagonale dans le dos de l'ennemi le plus éloigné, à gauche."""
+        for x, juggernut, lobber, case in ((2, 2, (2, 1), (1, 0)), (0, 0, (2, 1), (1, 0)),
+                                           (4, 4, (1, 1), (0, 0))):
+            c = self.jouer(self.unite("Assassin", 0, x, 4, [2, 3]), self.unite("Juggernut", 1, juggernut, 3),
+                           self.unite("Lobber", 1, *lobber, [1]),
+                           carte=stockage.lire_json("cartes.json", {})["Classic"])
+            self.assertEqual([tuple(l[3:5]) for l in c.journal if l[1] == "teleporte"][0], case)
+
+    def test_demi_degats(self):
+        """Filmé : 3 dégâts divisés par 2 donnent 1, et un coup fait toujours au moins 1."""
+        c = self.jouer(self.unite("Juggernut", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3))
+        self.assertEqual([degats for _, degats in self.coups(c, 1)][:3], [1, 1, 1])
+        c = self.jouer(self.unite("Farmer", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3, [1]))
+        self.assertEqual(self.coups(c, 1)[0][1], 1)
+
+    def test_poussee_du_mossy_elk(self):
+        """Filmé : placé en biais, il pousse en diagonale, jusqu'au bord du plateau."""
+        c = self.jouer(self.unite("Mossy Elk", 0, 2, 4), self.unite("Bucketeer", 1, 3, 3),
+                       carte=stockage.lire_json("cartes.json", {})["Classic"])
+        poussees = [tuple(ligne[3:5]) for ligne in c.journal if ligne[1] == "recule"]
+        self.assertEqual(poussees[0], (4, 2))
+
+    def test_assassin_prend_son_elan(self):
+        """Filmé : tué juste après avoir lancé son SPECIAL!, il ne s'est pas téléporté."""
+        c = self.jouer(self.unite("Assassin", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3),
+                       self.unite("Bucketeer", 1, 4, 0),
+                       carte=stockage.lire_json("cartes.json", {})["Classic"])
+        genres = [ligne[1] for ligne in c.journal]
+        self.assertNotIn("teleporte", genres)
+        self.assertEqual(c.gagnant, 1)
 
     def cinq_contre_cinq(self):
         """L'exemple de la page, joué 3 fois dans le vrai jeu avec le même résultat."""
@@ -288,10 +415,8 @@ class TestCombat(unittest.TestCase):
                        u("Frog Witch", 1, 2, 1, [1]), u("Slinger", 1, 4, 1, [1], "acorn_bomb"),
                        carte=stockage.lire_json("cartes.json", {})["Classic"])
 
-    @unittest.expectedFailure
     def test_5_contre_5_survivants(self):
-        """Pas encore réussi : dans le vrai jeu, ton Archer et ton Herbalist survivent.
-        Quand ce test réussira, enlever la ligne « expectedFailure »."""
+        """Dans le vrai jeu, l'Archer et l'Herbalist survivent (joué 3 fois)."""
         c = self.cinq_contre_cinq()
         self.assertEqual([x.nom for x in c.unites if x.vivant], ["Archer", "Herbalist"])
         self.assertEqual(self.trajet(c, 2)[:4], [(2, 7), (3, 7), (3, 6), (3, 5)])   # Archer
