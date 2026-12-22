@@ -258,13 +258,14 @@ def entrainer(minutes, matchs_max=None):
 def contre_specialiste(version):
     """Sa part de victoires, sans réfléchir, contre l'IA du site, sur le seul deck que celle-ci connaît."""
     dossier = DOSSIER.parent / "moteur"                       # préparé par evaluer.py
-    autres = sorted(dossier.glob("v[0-9]*.bin"), key=lambda f: int("".join(filter(str.isdigit, f.stem))))
+    site = Path(__file__).parent.parent / "static" / "ia" / "index.json"
+    autre = f"v{json.loads(site.read_text(encoding='utf-8'))['meilleure']}"
     arene = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
-    if autres and arene.exists():
-        r = subprocess.run([str(arene), "regles.bin", "1000", "7", f"../tous/version-{version:04d}.bin~", autres[-1].name + "~"],
+    if (dossier / f"{autre}.bin").exists() and arene.exists():
+        r = subprocess.run([str(arene), "regles.bin", "1000", "7", f"../tous/version-{version:04d}.bin~", f"{autre}.bin~"],
                            cwd=dossier, capture_output=True, text=True)
         if r.returncode == 0:
-            print(f"    contre {autres[-1].stem}, sur son deck : {json.loads(r.stdout)['gagnes']:.0%}", flush=True)
+            print(f"    contre {autre}, sur son deck : {json.loads(r.stdout)['gagnes']:.0%}", flush=True)
 
 
 def enregistrer(reseau, version, matchs):
@@ -275,6 +276,7 @@ def enregistrer(reseau, version, matchs):
 
 def entrainer_juge(minutes):
     """Ses chances juste après un combat (voir juger.py). Écrit cerveau.bin : la version et son juge."""
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)      # pas de mise en veille pendant l'entraînement
     carte = "cuda" if torch.cuda.is_available() else "cpu"
     reseau, version, _ = charger(carte)
     poids, r = a_plat(reseau), regles()
