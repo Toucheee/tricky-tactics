@@ -618,8 +618,8 @@
     ctx.fillStyle = a.camp ? "#ff4a5e" : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
     ctx.fillStyle = "#fff"; ctx.fillRect(bx + l * a.pv / plein, by, l * a.bouclier / plein, h);
     if (a.mana_max) { ctx.fillStyle = "#26c9dc"; ctx.fillRect(bx, by + h + 1, l * a.mana / a.mana_max, h * 0.6); }
-    // Première amélioration en bas à gauche, deuxième en bas à droite. Gear à gauche, comme dans le jeu.
-    a.tiers.forEach((n, i) => ecrire("T" + n, cx + (i ? C * 0.33 : -C * 0.33), cy + C * 0.4, C * 0.18, "#ffd04a"));
+    // Améliorations en bas : T1 à gauche, T2 au milieu, T3 à droite. Gear à gauche, comme dans le jeu.
+    a.tiers.forEach((n) => ecrire("T" + n, cx + (n - 2) * C * 0.33, cy + C * 0.4, C * 0.18, "#ffd04a"));
     if (a.gear) {
       const g = photo(PAGE.gears[a.gear].image);
       if (g) { const cg = C * 0.3; ctx.drawImage(g, cx - C * 0.48, cy - C * 0.22, cg, cg * g.naturalHeight / g.naturalWidth); }
