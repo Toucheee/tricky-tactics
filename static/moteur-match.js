@@ -1,5 +1,5 @@
-// Un match contre l'IA, calculé dans le navigateur, à côté de la page.
-// Python (MicroPython) tient les règles du match. L'IA est en Rust : moteur.wasm, fabriqué depuis moteur/.
+// Un match contre Lorelei, calculé dans le navigateur, à côté de la page.
+// Python (MicroPython) tient les règles du match. Lorelei est en Rust : moteur.wasm, fabriqué depuis moteur/.
 const MICROPYTHON = "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.26.0/micropython.mjs";
 const PLACE = 20000;                              // nombres réservés pour sa réponse
 let partie = null, rust = null, ia = 0, entree = 0, sortie = 0, reglages = null;
@@ -32,7 +32,7 @@ async function charger({ python, cerveau, moteur, regles, reflexion }) {
   [sortie] = ranger(Int32Array, new Int32Array(PLACE));
 }
 
-// L'IA joue sa manche. Rend ses plans, montrés seulement après le combat.
+// Lorelei joue sa manche. Rend ses plans, montrés seulement après le combat.
 function jouerIa() {
   const debut = performance.now(), situation = JSON.parse(partie.situation());
   new Int32Array(rust.memory.buffer, entree, situation.length).set(situation);

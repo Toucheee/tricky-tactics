@@ -1,6 +1,7 @@
 //! La porte d'entrée du moteur, pour Python (moteur.py) et pour le navigateur (moteur.js).
 //! Tout passe par des tableaux de nombres : pas besoin d'autre bibliothèque.
 
+pub mod carnet;
 pub mod combat;
 pub mod entrainement;
 pub mod jeu;
@@ -167,6 +168,36 @@ pub unsafe extern "C" fn generer_apres(
     n as i32
 }
 
+/// Des matchs notés dans le détail (voir carnet.rs). Rend un bloc avec les 5 tableaux à la suite ;
+/// « tailles » reçoit leurs octets. À rendre ensuite avec « oublier ».
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée. tailles : 5 nombres.
+#[no_mangle]
+pub unsafe extern "C" fn observer(
+    regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32, matchs: i32, avec_coups: i32, avec_raisons: i32,
+    graine: i64, fils: i32, tailles: *mut i64,
+) -> *mut u8 {
+    let r = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
+    let Some(cerveau) = reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) else {
+        return std::ptr::null_mut();
+    };
+    let t = carnet::observer(&r, &cerveau, matchs as usize, avec_coups as usize, avec_raisons as usize, graine as u64, fils as usize);
+    for (i, v) in t.iter().enumerate() {
+        *tailles.add(i) = v.len() as i64;
+    }
+    Box::leak(t.concat().into_boxed_slice()).as_mut_ptr()
+}
+
+/// Libère un bloc rendu par « observer ».
+///
+/// # Safety
+/// L'adresse et la taille doivent être celles d'un bloc rendu par « observer ».
+#[no_mangle]
+pub unsafe extern "C" fn oublier(bloc: *mut u8, taille: i64) {
+    drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(bloc, taille as usize)));
+}
+
 /// Réserve de la mémoire. Le navigateur y écrit ses tableaux avant d'appeler les autres fonctions.
 #[no_mangle]
 pub extern "C" fn reserver(octets: usize) -> *mut u8 {
@@ -191,7 +222,7 @@ pub struct Ia {
     cerveau: reseau::Cerveau,
 }
 
-/// L'IA joue une manche. situation : voir « situation » dans ia/reflexion.py. L'IA est toujours le
+/// Lorelei joue une manche. situation : voir « situation » dans ia/reflexion.py. Lorelei est toujours le
 /// camp 0 ici, son plateau est vu de son côté. Écrit les étapes (voir « lire_etapes ») et rend leur taille.
 ///
 /// # Safety

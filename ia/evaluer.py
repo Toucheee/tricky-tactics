@@ -1,9 +1,9 @@
-"""Mesure les versions de l'IA, note des matchs en détail et prépare la page « IA » du site.
+"""Mesure les versions de Lorelei, note des matchs en détail et prépare les pages de Lorelei sur le site.
 
     python evaluer.py [matchs détaillés contre chaque adversaire] [numéro de version à garder]
 
 1. Toutes les versions jouent les unes contre les autres (en Rust) : cela donne leur niveau, comme aux échecs.
-2. La meilleure devient l'IA du site. Elle réfléchit avant chaque combat (voir reflexion.py).
+2. La meilleure devient la Lorelei du site. Elle réfléchit avant chaque combat (voir reflexion.py).
 3. Elle joue des matchs neufs, notés coup par coup dans la base, et une sélection va dans static/ia/.
 """
 
@@ -103,7 +103,7 @@ def niveaux(numeros):
 # --- Les matchs détaillés -----------------------------------------------------------------
 
 def un_match(demande):
-    """demande = (version de l'IA, adversaire, graine). Un adversaire : un bot, « instinct » ou un numéro de version."""
+    """demande = (version de Lorelei, adversaire, graine). Un adversaire : un bot, « instinct » ou un numéro de version."""
     version, adversaire, graine = demande
     if version not in _ias:
         poids = memoryview((RUST / "site.bin").read_bytes()).cast("f")
@@ -122,7 +122,7 @@ def victoires(resultats):
     return round(sum(r == 1 for r in resultats) / len(resultats), 3)
 
 
-# --- Ce que l'IA aime faire ---------------------------------------------------------------
+# --- Ce que Lorelei aime faire ---------------------------------------------------------------
 
 def habitudes(matchs):
     """Des chiffres sur sa façon de jouer, calculés sur les équipes de fin et les décisions."""

@@ -1,6 +1,6 @@
 # Tricky Tactics
 
-Simulateur et IA pour s'entraîner à Tricky Tactics.
+Simulateur, et Lorelei, une IA, pour s'entraîner à Tricky Tactics.
 Projet personnel non officiel, sans lien avec les développeurs du jeu.
 
 **Le site : https://toucheee.github.io/tricky-tactics/**
@@ -33,7 +33,7 @@ Les deux côtés se lisent depuis la coupure du milieu. Ton côté : la lettre d
  a4  b4  c4  d4  e4
 ```
 
-Dans la base de données de l'IA, ses cases sont notées de son côté : a1 = devant elle à gauche.
+Dans la base de données de Lorelei, ses cases sont notées de son côté : a1 = devant elle à gauche.
 
 ## Les fichiers
 
@@ -46,10 +46,10 @@ Dans la base de données de l'IA, ses cases sont notées de son côté : a1 = de
 | `champs.py` | La liste des informations à relever |
 | `combat.py` | Le moteur de combat : toutes les règles du jeu, sans affichage |
 | `match.py` | Un match complet : énergie, cartes, relances, Gears, cœurs |
-| `bots.py` | Trois bots simples, pour tester les règles et mesurer l'IA |
-| `moteur/` | Le même moteur de combat, en Rust : beaucoup plus rapide, pour l'IA. `fabriquer.bat` le compile |
+| `bots.py` | Trois bots simples, pour tester les règles et mesurer Lorelei |
+| `moteur/` | Le même moteur de combat, en Rust : beaucoup plus rapide, pour Lorelei. `fabriquer.bat` le compile |
 | `moteur.py` | Appelle le moteur Rust depuis Python |
-| `ia/` | L'IA : voir « L'IA » plus bas |
+| `ia/` | Lorelei, l'IA : voir plus bas |
 | `plateau.py` | Le dessin de la portée d'une unité |
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
@@ -63,9 +63,15 @@ Dans la base de données de l'IA, ses cases sont notées de son côté : a1 = de
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
 
-## L'IA
+## Lorelei
 
-Premier essai : une carte (Lineup), un deck, le même pour les deux joueurs. Elle joue en deux temps, comme Stockfish :
+Lorelei est l'IA du projet. Elle a deux cerveaux :
+
+- **Lineup** : une carte, un deck, le même pour les deux joueurs. C'est elle qu'on affronte dans « Jouer contre Lorelei ».
+- **Toutes unités** : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Elle joue à l'instinct. C'est d'elle que
+  viennent les pages « Ses données ».
+
+Elle joue en deux temps, comme Stockfish :
 
 1. **L'instinct** : un réseau de neurones propose des coups. Il a appris seul, en jouant des millions de matchs contre
    lui-même et ses anciennes versions : +1 si le match est gagné, -1 s'il est perdu, rien d'autre.
@@ -77,7 +83,7 @@ Premier essai : une carte (Lineup), un deck, le même pour les deux joueurs. Ell
 
 Ce qu'on peut faire :
 
-- **Jouer contre elle** : page « L'IA » du site. Après chaque combat, elle montre ce qu'elle a comparé.
+- **Jouer contre elle** : partie « Lorelei » du site. Après chaque combat, elle montre ce qu'elle a comparé.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Elle reprend où elle en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.
@@ -89,13 +95,30 @@ Ce qu'on peut faire :
 | `ia/vue.py` | Ce qu'elle voit et les décisions possibles (198 numéros, dont 128 jouables sur Lineup) |
 | `ia/apprendre.py` | L'entraînement de l'instinct (PPO, sur la carte graphique) |
 | `ia/juger.py` | L'entraînement du juge |
-| `ia/tous.py`, `moteur/src/tous.rs` | La future IA : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
+| `ia/tous.py`, `moteur/src/tous.rs` | La Lorelei « toutes unités » : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
 | `moteur/src/recherche.rs` | La réflexion |
+| `moteur/src/carnet.rs` | Note tout pendant qu'elle joue : équipes, combats, décisions, hésitations, raisons |
+| `ia/donnees.py`, `ia/donnees.bat` | Remplit et vérifie la grande base `ia/resultats/lorelei.db`, et mesure l'évolution des versions |
+| `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Ses données » qui les montrent |
+| `donnees/tags.json`, `ia/etiquettes.py` | Le rôle et les tags de chaque unité |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
 | `ia/reseau.py` | L'instinct sans PyTorch |
 | `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
 | `ia/partie.py`, `static/moteur-match.js`, `static/ia/moteur.wasm` | Le match contre elle, dans le navigateur |
 | `ia/tests_ia.py`, `ia/comparer_match.py`, `moteur/comparer.py` | Ses vérifications, et Rust comparé à Python |
+
+### Ses données
+
+Lorelei « toutes unités » rejoue 200 000 matchs contre elle-même, et tout est noté dans une base SQLite. Le site en tire
+les pages « Ses données » : classement des unités, placements, améliorations, Gears, duos, trios, duels, cartes,
+pensées, matchs commentés, évolution, et un laboratoire pour poser ses propres questions.
+
+- **Tout refaire** : double-clic sur `ia/donnees.bat`. Rien n'est remplacé si un contrôle échoue.
+- **Ouvrir la base** : avec DB Browser for SQLite. La table `description` explique les autres, et les vues `v_...` sont
+  déjà en clair.
+- **Ses raisons sont mesurées** : on lui cache un élément (une unité, la carte, le score...) et on regarde si elle joue
+  encore pareil. Ce n'est pas elle qui les écrit.
+- Ces chiffres décrivent **son** jeu dans le simulateur, pas celui des vrais joueurs.
 
 Les outils (PyTorch pour carte graphique NVIDIA, numpy) sont dans un dossier à part : `tricky-ia-gpu`, dans le dossier de
 l'utilisateur. Le moteur demande Rust (https://rustup.rs).
@@ -103,7 +126,7 @@ Elle joue bien **dans le simulateur** : si le simulateur se trompe, elle apprend
 
 ## Limites
 
-- Ne jamais utiliser l'IA contre d'autres joueurs ni pendant un match en ligne.
+- Ne jamais utiliser Lorelei contre d'autres joueurs ni pendant un match en ligne.
 - Pas de bot connecté au vrai jeu.
 - Pas de reverse engineering : relever les stats affichées, mesurer le reste en filmant le bac à sable.
 - Ne jamais inventer une stat : une valeur inconnue reste vide, une supposition va dans les doutes.
@@ -114,7 +137,7 @@ Elle joue bien **dans le simulateur** : si le simulateur se trompe, elle apprend
 2. [x] Coder le combat (`combat.py`) et la page du simulateur
 3. [ ] Comparer au vrai jeu et corriger les écarts (une dizaine de combats et des trajets filmés rejoués, voir ci-dessous)
 4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs (première version : bouton « Chercher un meilleur placement »)
-5. [ ] Entraîner l'IA (premier essai fait : une carte, un deck ; Stable-Baselines3 remplacé par un moteur en Rust et un entraînement sur la carte graphique, bien plus rapides)
+5. [ ] Entraîner Lorelei (premier essai fait : une carte, un deck ; Stable-Baselines3 remplacé par un moteur en Rust et un entraînement sur la carte graphique, bien plus rapides)
 6. [x] Ajouter les Gears, le terrain et les autres unités (faits dès l'étape 2)
 
 ## Fidélité du moteur
@@ -167,10 +190,10 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : bonus de vitesse additionnés, puis temps = base ÷ (1 + bonus). Dégâts et soins arrondis au plus proche.
 - 22/12/2026 : casser un obstacle compte comme 2 cases de marche par coup nécessaire (mesuré dans le Hub).
 - 22/12/2026 : les essais dans le jeu se font uniquement dans le Tactics Hub, jamais pendant un match en ligne.
-- 22/12/2026 : un seul moteur, en Python, pour le site, les tests et la future IA. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
+- 22/12/2026 : un seul moteur, en Python, pour le site, les tests et la future Lorelei. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
 - 22/12/2026 : tous les « GO! » passent avant le reste. Seuls ceux du Haymaker, du Garden Gnome et du Beekeeper ont un délai, comme Acorn Bomb ; un Frog Charm les annule (règle du joueur, filmée).
 - 22/12/2026 : l'énergie de l'adversaire n'est plus affichée, ses deux troupes de départ le sont.
-- 22/12/2026 : l'IA peut bouger ses unités de la manche autant qu'elle veut avant le combat (erreur signalée par le joueur). Avant la version 7, elle ne pouvait bouger chaque unité de départ qu'une fois.
+- 22/12/2026 : Lorelei peut bouger ses unités de la manche autant qu'elle veut avant le combat (erreur signalée par le joueur). Avant la version 7, elle ne pouvait bouger chaque unité de départ qu'une fois.
 
 ## Images
 

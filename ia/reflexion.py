@@ -1,6 +1,6 @@
-"""Fait le lien entre un match (match.py) et la recherche de l'IA en Rust (moteur/src/recherche.rs).
+"""Fait le lien entre un match (match.py) et la recherche de Lorelei en Rust (moteur/src/recherche.rs).
 
-Avant chaque combat, l'IA imagine des équipes adverses, essaie ses achats et ses placements dans le
+Avant chaque combat, Lorelei imagine des équipes adverses, essaie ses achats et ses placements dans le
 simulateur, et garde le plan qui lui laisse les meilleures chances. Ici, on lui décrit la situation en
 nombres, puis on traduit sa réponse. Ce fichier tourne aussi dans le navigateur : pas de numpy.
 """

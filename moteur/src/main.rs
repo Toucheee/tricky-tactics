@@ -1,4 +1,4 @@
-//! Fait jouer l'IA contre elle-même, sur tous les cœurs du PC.
+//! Fait jouer Lorelei contre elle-même, sur tous les cœurs du PC.
 //!
 //! arene <regles.bin> <matchs> <graine> <joueur A> <joueur B> [fichier de leçons]
 //! Un joueur : cerveau.bin (instinct seul, toujours son coup préféré), cerveau.bin~ (instinct qui varie ses
@@ -41,7 +41,7 @@ fn participant(texte: &str) -> Participant {
     Participant { cerveau, reglages, varie }
 }
 
-/// Une leçon : ce que l'IA voyait, ce qui était permis, sa décision, le résultat du match.
+/// Une leçon : ce que Lorelei voyait, ce qui était permis, sa décision, le résultat du match.
 fn ecrire(sortie: &mut Vec<u8>, general: bool, r: &Regles, camp: usize, etapes: &[Etape], resultat: f32) {
     for e in etapes {
         for (m, action) in e.decisions(r, camp) {

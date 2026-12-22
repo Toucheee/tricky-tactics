@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}Jouer contre l'IA{% endblock %}
+{% block titre %}Jouer contre Lorelei{% endblock %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
 {% include "ia_menu.html" %}
 <div class="partie">
-<div class="titre-partie"><h1>Jouer contre elle</h1><p class="aide">Même carte ({{ ia.carte }}) et même deck pour les deux. Le premier qui perd ses 3 cœurs a perdu.</p></div>
+<div class="titre-partie"><h1>Jouer contre Lorelei</h1><p class="aide">Même carte ({{ ia.carte }}) et même deck pour les deux. Le premier qui perd ses 3 cœurs a perdu.</p></div>
 <div id="partie">
   <section aria-label="Plateau">
-    <div class="bandeau rouge"><b>L'IA</b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
+    <div class="bandeau rouge"><b>Lorelei</b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
     <div id="scene">
       <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
       <iframe id="film" title="Le combat" hidden></iframe>
@@ -35,7 +35,7 @@
     <div id="historique"></div>
     <details><summary>Règles de ce match</summary>
       <p>Les deux joueurs ont le même deck : {{ ia.deck|join(", ") }}. 3 cœurs chacun, 7 d'énergie par manche, 1 de plus après une défaite.</p>
-      <p>L'IA ne voit jamais tes cartes, tes Gears cachés ni tes achats en cours. Elle voit ce que toi tu vois d'elle.</p>
+      <p>Lorelei ne voit jamais tes cartes, tes Gears cachés ni tes achats en cours. Elle voit ce que toi tu vois d'elle.</p>
       <p>À égalité parfaite, le joueur qui agit en premier est tiré au sort. Si les deux équipes tombent ensemble, chacun perd un cœur (supposé).</p>
     </details>
   </section>

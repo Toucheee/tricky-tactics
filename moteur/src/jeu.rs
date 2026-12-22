@@ -1,4 +1,4 @@
-//! Un match complet et ce que l'IA en voit : le jumeau de match.py et de ia/vue.py.
+//! Un match complet et ce que Lorelei en voit : le jumeau de match.py et de ia/vue.py.
 //! Chaque joueur voit le plateau de son côté : ses lignes sont 4 (devant) à 7 (au fond).
 
 use crate::combat::{Combat, Fiche, Pion, CASES};
@@ -267,7 +267,7 @@ impl Partie {
         recu - self.vus[autre].liste().iter().map(|p| r.couts[autre][p.nom as usize] * (1 + p.tiers.count_ones() as i32)).sum::<i32>()
     }
 
-    // --- Ce que l'IA voit et peut faire (vue.py)
+    // --- Ce que Lorelei voit et peut faire (vue.py)
 
     /// Les nombres donnés au réseau. Une carte pas encore tirée compte pour un sixième de chaque unité.
     pub fn voir(&self, r: &Regles, camp: usize) -> [f32; VUE] {

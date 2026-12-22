@@ -1,0 +1,106 @@
+// Le laboratoire : des milliers de matchs entiers, que le navigateur filtre lui-même.
+// Le fichier est rangé colonne par colonne (voir laboratoire() dans ia/statistiques.py).
+let labo = null;
+const demande = { carte: "", manche: "", conditions: [], detail: "allies" };
+
+async function lireLabo() {
+  const recu = new Uint8Array(await (await fetch(D.dossier + "labo.bin.gz?v=" + D.version)).arrayBuffer());
+  // Certains serveurs décompressent déjà le fichier : on regarde ses deux premiers octets.
+  const brut = recu[0] === 0x1f && recu[1] === 0x8b ? new Uint8Array(await new Response(new Blob([recu]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : recu;
+  const [matchs, manches, poses] = new Uint32Array(brut.buffer.slice(0, 12));
+  let o = 12;
+  const lire = (n, combien) => Array.from({ length: combien }, () => { const c = brut.subarray(o, o + n); o += n; return c; });
+  const p = lire(matchs, 19), m = lire(manches, 4), q = lire(poses, 6);
+  // De quel match vient chaque combat, et où commencent les unités de chaque camp.
+  const match = new Uint32Array(manches), numero = new Uint8Array(manches), debuts = new Uint32Array(manches * 2 + 1);
+  let c = 0, d = 0;
+  for (let i = 0; i < matchs; i++) for (let j = 1; j <= p[2][i]; j++) { match[c] = i; numero[c] = j; debuts[2 * c] = d; d += m[2][c]; debuts[2 * c + 1] = d; d += m[3][c]; c++; }
+  debuts[2 * manches] = d;
+  if (c !== manches || d !== poses || o !== brut.length) throw new Error("fichier du laboratoire abîmé");
+  return { matchs, manches, p, m, q, match, numero, debuts };
+}
+
+const LIEUX = [["", "n'importe où"], ...[1, 2, 3, 4].map((l) => ["l" + l, `ligne ${l}${l === 1 ? " (devant)" : l === 4 ? " (au fond)" : ""}`]), ...[..."abcde"].map((l, i) => ["c" + i, "colonne " + l]), ...Array.from({ length: 20 }, (_, n) => ["n" + n, nomCase(n % 5, 4 + Math.floor(n / 5))])];
+
+// Compte tout ce qui répond aux conditions. Chaque combat est vu deux fois : une fois par camp.
+function chercher(f) {
+  const { p, m, q, match, numero, debuts } = labo, [unites, , ameliorations] = q, places = q[1];
+  const conditions = f.conditions.filter((c) => c.unite !== "").map((c) => ({ ...c, unite: +c.unite, gear: c.gear === "" ? -1 : +c.gear, tier: c.tier === "" ? 0 : 1 << (+c.tier - 1), sorte: c.place[0], ou: +c.place.slice(1) }));
+  const vue = () => ({ n: 0, gagne: 0, match: 0, matchs: 0 }), total = vue(), temoin = vue();
+  const compte = (taille) => ({ n: new Uint32Array(taille), g: new Uint32Array(taille) });
+  const d = { allies: compte(24), adverses: compte(24), cartes: compte(23), manches: compte(6), gears: compte(12), tiers: compte(8), cases: compte(20), taille: compte(7) };
+  let duree = 0, dernier = -1;
+  const ajouter = (t, i, g) => { t.n[i]++; t.g[i] += g; };
+  const premiere = conditions.find((c) => c.camp === "elle" && c.presence === "avec");
+  for (let k = 0; k < labo.manches; k++) {
+    const x = match[k];
+    if ((f.carte !== "" && p[0][x] !== +f.carte) || (f.manche !== "" && numero[k] !== +f.manche)) continue;
+    const gagnant = (m[0][k] >> 1) - 1;
+    for (let camp = 0; camp < 2; camp++) {
+      const g = gagnant === camp ? 1 : 0;
+      temoin.n++; temoin.gagne += g;
+      const a = debuts[2 * k + camp], b = debuts[2 * k + camp + 1], ea = debuts[2 * k + 1 - camp], eb = debuts[2 * k + 2 - camp];
+      let bon = true, sienne = -1;
+      for (const c of conditions) {
+        let trouvee = -1;
+        for (let i = c.camp === "elle" ? a : ea, fin = c.camp === "elle" ? b : eb; i < fin; i++) {
+          if (unites[i] !== c.unite || (c.tier && !(ameliorations[i] & c.tier)) || (c.gear >= 0 && ameliorations[i] >> 3 !== c.gear)) continue;
+          const n = places[i] & 31;
+          if (c.sorte === "l" ? Math.floor(n / 5) + 1 !== c.ou : c.sorte === "c" ? n % 5 !== c.ou : c.sorte === "n" && n !== c.ou) continue;
+          trouvee = i; break;
+        }
+        if ((trouvee >= 0) !== (c.presence === "avec")) { bon = false; break; }
+        if (c === premiere) sienne = trouvee;
+      }
+      if (!bon) continue;
+      total.n++; total.gagne += g; duree += m[1][k] / 4;
+      const vuePar = x * 2 + camp;
+      if (vuePar !== dernier) { total.matchs++; total.match += p[1][x] === camp + 1 ? 1 : 0; dernier = vuePar; }
+      for (let i = a; i < b; i++) ajouter(d.allies, unites[i], g);
+      for (let i = ea; i < eb; i++) ajouter(d.adverses, unites[i], g);
+      ajouter(d.cartes, p[0][x], g); ajouter(d.manches, numero[k], g); ajouter(d.taille, Math.min(6, b - a), g);
+      if (sienne >= 0) { ajouter(d.gears, ameliorations[sienne] >> 3, g); ajouter(d.tiers, ameliorations[sienne] & 7, g); ajouter(d.cases, places[sienne] & 31, g); }
+    }
+  }
+  return { total, temoin, d, duree: duree / Math.max(1, total.n), premiere, conditions };
+}
+
+const DETAILS = { allies: "Avec quelles unités", adverses: "Contre quelles unités", cases: "Où elle est posée", tiers: "Ses améliorations", gears: "Son Gear", cartes: "Sur quelle carte", manches: "À quelle manche", taille: "Taille de l'équipe" };
+
+PAGES.labo = async () => {
+  labo ??= await lireLabo();
+  const zone = el("div"), conditions = el("div", { class: "conditions" });
+  const noms = G.noms.map((n, i) => [i, n]).sort((a, b) => a[1].localeCompare(b[1])), gears = [["", "avec ou sans Gear"], [0, "sans Gear"], ...G.gears.map((g, i) => [i + 1, NOM_GEAR(g)])];
+  const montrer = () => {
+    const r = chercher(demande), t = r.total, taux = t.gagne / Math.max(1, t.n), base = r.temoin.gagne / Math.max(1, r.temoin.n);
+    if (t.n < 30) { zone.replaceChildren(el("p", { class: "note" }, `Seulement ${t.n} combats répondent à ces conditions : trop peu pour en tirer quelque chose. Enlève une condition.`)); return; }
+    const suffisant = (n) => n >= 40;
+    const lignes = (cle) => { const c = r.d[cle], sortie = []; for (let i = 0; i < c.n.length; i++) if (suffisant(c.n[i])) sortie.push({ i, n: c.n[i], v: c.g[i] / c.n[i] }); return sortie; };
+    const NOMS = { allies: (i) => lienUnite(G.noms[i]), adverses: (i) => lienUnite(G.noms[i]), cartes: (i) => el("a", { href: "#cartes/" + encodeURIComponent(G.cartes[i]) }, G.cartes[i]), manches: (i) => "Manche " + i, taille: (i) => (i === 6 ? "6 unités" : `${i} unité${i > 1 ? "s" : ""}`),
+      gears: (i) => (i ? el("span", { class: "unite-lien" }, imageGear(G.gears[i - 1]), NOM_GEAR(G.gears[i - 1])) : "Sans Gear"), tiers: (i) => [1, 2, 3].filter((k) => i >> (k - 1) & 1).map((k) => "T" + k).join(" et ") || "Aucune" };
+    const TEXTE = { allies: (i) => G.noms[i], adverses: (i) => G.noms[i], cartes: (i) => G.cartes[i], manches: (i) => "" + i, taille: (i) => "" + i, gears: (i) => (i ? NOM_GEAR(G.gears[i - 1]) : " "), tiers: (i) => "" + i };
+    const cles = Object.keys(DETAILS).filter((k) => r.premiere || !["cases", "tiers", "gears"].includes(k)), cle = cles.includes(demande.detail) ? demande.detail : "allies", dejaPrises = new Set(r.conditions.filter((c) => c.presence === "avec" && c.camp === (cle === "allies" ? "elle" : "face")).map((c) => c.unite));
+    const l = lignes(cle).filter((x) => !(["allies", "adverses"].includes(cle) && dejaPrises.has(x.i)));
+    const max = Math.max(0.05, ...l.map((x) => Math.abs(x.v - taux))), qui = r.premiere ? G.noms[r.premiere.unite] : "";
+    let detail;
+    if (cle === "cases") { const c = r.d.cases, m = 0.15; detail = [el("p", { class: "aide" }, `Les combats gagnés selon la case de ${qui}, en points d'écart avec ${pourcent(taux, 1)}.`), demiPlateau({ couleur: (n) => (suffisant(c.n[n]) ? teinte(c.g[n] / c.n[n] - taux, m) : "transparent"), texte: (n) => (suffisant(c.n[n]) ? points(c.g[n] / c.n[n] - taux, 0) : ""), aide: (n) => `${nombre(c.n[n])} combats${suffisant(c.n[n]) ? `\n${pourcent(c.g[n] / c.n[n], 1)} gagnés` : ""}` }), echelle(m)]; }
+    else detail = tableau([{ titre: DETAILS[cle], valeur: (x) => TEXTE[cle](x.i), case: (x) => NOMS[cle](x.i) }, { titre: "Combats gagnés", n: true, valeur: (x) => x.v, case: (x) => pourcent(x.v, 1) }, { titre: "Marge", n: true, valeur: (x) => -x.n, case: (x) => "± " + virgule(erreurType(x.v, x.n) * 100) },
+      { titre: "Écart", valeur: (x) => x.v, case: (x) => barreEcart(x.v - taux, max, `${points(x.v - taux)} points\nPar rapport à ta sélection (${pourcent(taux, 1)})`) }, { titre: "Combats", n: true, valeur: (x) => x.n, case: (x) => nombre(x.n) }], l, ["manches", "taille", "tiers"].includes(cle) ? { tri: 0, sens: 1 } : { tri: 1 });
+    zone.replaceChildren(el("div", { class: "tuiles" }, tuile(pourcent(taux, 1), "de combats gagnés", `± ${virgule(erreurType(taux, t.n) * 100)}`), tuile(points(taux - base), "points d'écart", "avec les mêmes manches, sans tes unités"), tuile(pourcent(t.match / Math.max(1, t.matchs), 1), "de matchs gagnés", `sur ${nombre(t.matchs)} matchs`), tuile(nombre(t.n), "combats trouvés", `sur ${nombre(r.temoin.n)}`), tuile(virgule(r.duree) + " s", "par combat")),
+      el("h2", {}, "Dans le détail"), el("div", { class: "filtres" }, choix(cles.map((k) => [k, DETAILS[k]]), cle, (v) => { demande.detail = v; montrer(); }, "Détail")), ...[detail].flat());
+  };
+  const dessiner = () => {
+    conditions.replaceChildren(...demande.conditions.map((c, i) => el("div", { class: "condition" + (c.camp === "face" ? " adverse" : "") },
+      liste([["elle", "Dans son équipe"], ["face", "En face"]], c.camp, (v) => { c.camp = v; dessiner(); }, "Camp"), liste([["avec", "avec"], ["sans", "sans"]], c.presence, (v) => { c.presence = v; montrer(); }, "Présence"),
+      liste([["", "Choisis une unité"], ...noms], c.unite, (v) => { c.unite = v; montrer(); }, "Unité"), liste([["", "toutes améliorations"], [1, "avec T1"], [2, "avec T2"], [3, "avec T3"]], c.tier, (v) => { c.tier = v; montrer(); }, "Amélioration"),
+      liste(gears, c.gear, (v) => { c.gear = v; montrer(); }, "Gear"), liste(LIEUX, c.place, (v) => { c.place = v; montrer(); }, "Place"), el("button", { type: "button", "aria-label": "Enlever cette condition", onclick: () => { demande.conditions.splice(i, 1); dessiner(); } }, "×"))));
+    montrer();
+  };
+  const ajouter = (camp) => { demande.conditions.push({ camp, presence: "avec", unite: "", tier: "", gear: "", place: "" }); dessiner(); };
+  if (!demande.conditions.length) demande.conditions.push({ camp: "elle", presence: "avec", unite: String(G.noms.indexOf("Hunter")), tier: "", gear: "", place: "" });
+  dessiner();
+  return [titre("Laboratoire", `Pose ta question à ${nombre(labo.matchs)} matchs. Les places sont notées du côté de l'unité : a1 = devant à gauche.`),
+    el("div", { class: "filtres" }, liste([["", "Toutes les cartes"], ...G.cartes.map((c, i) => [i, c])], demande.carte, (v) => { demande.carte = v; montrer(); }, "Carte"), liste([["", "Toutes les manches"], ...[1, 2, 3, 4, 5].map((i) => [i, "Manche " + i])], demande.manche, (v) => { demande.manche = v; montrer(); }, "Manche"),
+      el("button", { type: "button", onclick: () => ajouter("elle") }, "+ Une unité à elle"), el("button", { type: "button", onclick: () => ajouter("face") }, "+ Une unité en face")), conditions,
+    el("p", { class: "aide" }, "Attention : une unité améliorée ou équipée a souvent coûté plus cher, ce qui aide déjà à gagner. Choisis une manche précise pour comparer plus justement."), zone];
+};

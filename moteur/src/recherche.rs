@@ -1,4 +1,4 @@
-//! L'IA réfléchit : elle essaie des façons de jouer dans le simulateur, comme un moteur d'échecs.
+//! Lorelei réfléchit : elle essaie des façons de jouer dans le simulateur, comme un moteur d'échecs.
 //!
 //! 1. Elle imagine des équipes que l'adversaire pourrait poser, avec ce qu'elle a le droit de savoir.
 //! 2. Pour ses 3 cartes, elle passe en revue tous les achats possibles.
@@ -230,7 +230,7 @@ impl<'a> Recherche<'a> {
         Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new() }
     }
 
-    /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que l'IA.
+    /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que Lorelei.
     /// Si son deck est caché, chaque équipe imaginée complète au hasard ce qu'il a déjà montré.
     fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
         let (autre, styles) = (1 - camp, self.cerveau.adversaires());

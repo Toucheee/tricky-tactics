@@ -1,9 +1,9 @@
-"""Entraîne l'IA avec le moteur Rust et la carte graphique, sans internet et sans Claude.
+"""Entraîne Lorelei avec le moteur Rust et la carte graphique, sans internet et sans Claude.
 
     python apprendre.py 60        s'entraîne 60 minutes, en reprenant là où elle en était
 
 On peut arrêter à tout moment avec Ctrl+C : la dernière version enregistrée est gardée.
-Méthode : PPO, écrit ici en entier. À chaque leçon, l'IA joue des milliers de matchs contre
+Méthode : PPO, écrit ici en entier. À chaque leçon, Lorelei joue des milliers de matchs contre
 elle-même et ses anciennes versions, puis renforce les décisions qui ont mieux marché que prévu.
 """
 

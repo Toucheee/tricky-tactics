@@ -1,0 +1,10 @@
+{
+  "aide": "Le rôle est un classement du site, pas du jeu. Les capacités sont lues dans les textes du jeu par ia/etiquettes.py, et le comportement vient des statistiques de Lorelei.",
+  "roles": {
+    "Tank": ["Bucketeer", "Farmer", "Scarecrow", "Mossy Elk", "Juggernut"],
+    "Combattant": ["Batter", "Haymaker", "Woodcarver", "Vagabond", "Assassin"],
+    "Tireur": ["Archer", "Garden Gnome", "Dart Thrower", "Slinger", "Hunter", "Lobber", "Leafblower"],
+    "Soutien": ["Herbalist", "Forest Spirit", "Beekeeper"],
+    "Contrôle": ["Seedling", "Hexcaster", "Root Wizard", "Frog Witch"]
+  }
+}

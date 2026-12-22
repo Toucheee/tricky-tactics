@@ -1,4 +1,4 @@
-//! Le cerveau de l'IA : de petits réseaux. Un pour choisir, un pour estimer ses chances pendant les
+//! Le cerveau de Lorelei : de petits réseaux. Un pour choisir, un pour estimer ses chances pendant les
 //! achats, et un « juge » (facultatif) pour estimer ses chances juste après un combat.
 
 use crate::jeu::{Hasard, Partie, Regles, ACTIONS, VUE};
@@ -108,6 +108,14 @@ impl Cerveau {
         y.iter_mut().for_each(|v| *v = v.tanh());
         couches[2].passer(&y, &mut x);
         x
+    }
+
+    /// Le cerveau « toutes unités », si c'en est un.
+    pub fn toutes_unites(&self) -> Option<&General> {
+        match &self.reseaux {
+            Reseaux::General(g) => Some(g),
+            _ => None,
+        }
     }
 
     /// Ses chances, de -1 (perdu) à 1 (gagné).

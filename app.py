@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 import time
+import zlib
 from pathlib import Path
 
 from flask import Flask, Response, abort, redirect, render_template, request, url_for
@@ -154,9 +155,9 @@ def simulateur():
     return render_template("simulateur.html", page=page)
 
 
-# Combien l'IA réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
+# Combien Lorelei réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
 REFLEXION = {"adversaires": 32, "essais": 160, "mains": 5}
-# Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre l'IA.
+# Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Lorelei.
 POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",
                    "reflexion": "ia/reflexion.py", "partie": "ia/partie.py"}
 
@@ -267,13 +268,13 @@ def doutes():
     return render_template("doutes.html", categories=categories, resolus=resolus)
 
 
-# --- L'IA -----------------------------------------------------------------------------
+# --- Lorelei -----------------------------------------------------------------------------
 
 BASE_IA = Path(__file__).parent / "ia" / "resultats" / "matchs.db"
 
 
 def images_ia(donnees, noms):
-    """Les images dont les pages de l'IA ont besoin."""
+    """Les images dont les pages de Lorelei ont besoin."""
     return {"images": {nom: image("unites", nom) for nom in noms},
             "tiers": {nom: [image("effets", nom, f"-t{t}") for t in (1, 2, 3)] for nom in noms},
             "portees": {nom: donnees["tricksters"][nom]["portee"] for nom in noms},
@@ -282,7 +283,7 @@ def images_ia(donnees, noms):
 
 
 def lire_ia():
-    """La sélection fabriquée par ia/evaluer.py, ou None si l'IA n'a pas encore été mesurée."""
+    """La sélection fabriquée par ia/evaluer.py, ou None si Lorelei n'a pas encore été mesurée."""
     fichier = Path(app.static_folder) / "ia" / "index.json"
     return json.loads(fichier.read_text(encoding="utf-8")) if fichier.is_file() else None
 
@@ -317,6 +318,21 @@ def jouer_contre_ia():
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
             "simulateur": url_for("simulateur"), **images_ia(donnees, index["deck"])}
     return render_template("jouer.html", ia=index, page=page)
+
+
+@app.get("/ia/donnees")
+def donnees_ia():
+    """Toutes les statistiques de Lorelei (voir ia/statistiques.py et static/donnees.js)."""
+    general = Path(app.static_folder) / "ia" / "donnees" / "general.json"
+    if not general.is_file():
+        abort(404)
+    donnees = stockage.charger()
+    fiches = donnees["tricksters"]
+    page = {"dossier": url_for("static", filename="ia/donnees/"), "version": zlib.crc32(general.read_bytes()),
+            "simulateur": url_for("simulateur"), "fiches": {nom: url_for("trickster", nom=nom) for nom in fiches},
+            "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
+            "plateaux": stockage.lire_json("cartes.json", {}), **images_ia(donnees, fiches)}
+    return render_template("donnees.html", page=page)
 
 
 @app.get("/ia/direct")

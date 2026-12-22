@@ -1,12 +1,16 @@
-"""Vérifications de l'IA, à lancer avec le Python du dossier tricky-ia-gpu : python tests_ia.py"""
+"""Vérifications de Lorelei, à lancer avec le Python du dossier tricky-ia-gpu : python tests_ia.py"""
 
 import random
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
 import monde    # en premier : il indique où se trouve le reste du projet
 import bots
+import donnees
+import tous
 from match import tourner
 
 
@@ -100,16 +104,29 @@ class TestMonde(unittest.TestCase):
 
 class TestRust(unittest.TestCase):
     def test_memes_matchs(self):
-        """Les règles du match et la vue de l'IA sont les mêmes en Rust et en Python."""
+        """Les règles du match et la vue de Lorelei sont les mêmes en Rust et en Python."""
         import comparer_match
         for graine in range(900_000, 900_020):
             self.assertIsInstance(comparer_match.un_match(graine), int)
 
 
+class TestDonnees(unittest.TestCase):
+    def test_base_et_controles(self):
+        """Une petite base complète : si un seul contrôle échoue, remplir_base s'arrête sur une erreur."""
+        t = donnees.observer(tous.a_plat(tous.Reseau()), 200, 40, 10)
+        ancienne = donnees.BASE
+        with tempfile.TemporaryDirectory() as dossier:
+            donnees.BASE = Path(dossier) / "essai.db"
+            try:
+                infos = donnees.remplir_base(t, 0, 0)
+            finally:
+                donnees.BASE = ancienne
+        self.assertEqual({x["nom"]: x["lignes"] for x in infos["tables"]}["parties"], 200)
+        self.assertGreaterEqual(len(infos["controles"]), 11)
+
+
 class TestCerveau(unittest.TestCase):
     def test_meme_reponse_que_pytorch(self):
-        import tempfile
-        from pathlib import Path
         import torch
         import apprendre
         from reseau import Cerveau

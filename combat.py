@@ -2,7 +2,7 @@
 
 Ce fichier sert à deux endroits :
 - dans le navigateur, pour la page du simulateur (grâce à MicroPython) ;
-- sur le PC, pour les tests et plus tard pour entraîner l'IA.
+- sur le PC, pour les tests et plus tard pour entraîner Lorelei.
 C'est pourquoi il n'utilise presque aucun module et ne lit aucun fichier.
 
 Repères :
@@ -1702,7 +1702,7 @@ def charger_stats(texte):
 def simuler(texte):
     """Un combat complet, avec son journal et le gagnant dans les 2 cas possibles."""
     demande = json.loads(texte)
-    premier = demande.get("premier", 0)      # dans un match contre l'IA, il est tiré au sort
+    premier = demande.get("premier", 0)      # dans un match contre Lorelei, il est tiré au sort
     combat = Combat(STATS, demande["equipes"], demande.get("carte"), 1, premier)
     gagnants = [combat.jouer()]
     gagnants.append(Combat(STATS, demande["equipes"], demande.get("carte"), 1, 1 - premier, False).jouer())

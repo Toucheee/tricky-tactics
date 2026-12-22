@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titre %}Les données de Lorelei{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='donnees.css') }}">{% endblock %}
+{% block contenu %}
+{% include "ia_menu.html" %}
+<nav id="menu-donnees" aria-label="Les données"></nav>
+<main id="donnees-page" aria-live="polite"><p class="aide">Chargement…</p></main>
+<div id="infobulle" role="tooltip" hidden></div>
+<script type="application/json" id="donnees">{{ page|tojson }}</script>
+{% for nom in ("cases", "graphiques", "donnees", "donnees-unites", "donnees-pensees", "donnees-matchs", "donnees-labo") %}
+<script src="{{ url_for('static', filename=nom ~ '.js') }}"></script>
+{% endfor %}
+{% endblock %}

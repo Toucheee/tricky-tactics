@@ -1,4 +1,4 @@
-// Les pages de l'IA : revoir ses matchs coup par coup, ses habitudes, ses progrès.
+// Les pages de Lorelei : revoir ses matchs coup par coup, ses habitudes, ses progrès.
 (function () {
   const PAGE = JSON.parse(document.getElementById("donnees").textContent);
   const el = (id) => document.getElementById(id);

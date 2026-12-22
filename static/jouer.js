@@ -1,4 +1,4 @@
-// Jouer un match contre l'IA. Les règles sont dans match.py : ici, seulement l'affichage et les clics.
+// Jouer un match contre Lorelei. Les règles sont dans match.py : ici, seulement l'affichage et les clics.
 (function () {
   const PAGE = JSON.parse(document.getElementById("donnees").textContent);
   const el = (id) => document.getElementById(id);
@@ -21,7 +21,7 @@
   let e = null;            // l'état du match, donné par partie.py
   let geste = null;        // ce que tu tiens : { genre: "carte", place } ou { genre: "gear", gear } ou { genre: "unite", nom }
   let occupe = true;
-  const manches = [];      // les décisions de l'IA, montrées après chaque combat
+  const manches = [];      // les décisions de Lorelei, montrées après chaque combat
 
   // Un bouton avec une icône : son nom est dans la bulle et pour les lecteurs d'écran. suite : un nombre, une image...
   const dessin = (nom) => { const s = creer("span", { className: "ico" }); s.innerHTML = `<svg aria-hidden="true"><use href="#b-${nom}"/></svg>`; return s; };
@@ -183,7 +183,7 @@
     if (occupe) return;
     occupe = true;
     el("achats").hidden = true;
-    message("L'IA réfléchit : elle essaie des milliers de combats...");
+    message("Lorelei réfléchit : elle essaie des milliers de combats...");
     let r;
     try { r = await demander("combattre"); }
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
@@ -205,7 +205,7 @@
     const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
     const { plans } = r.pensee, { compares } = plans[plans.length - 1];
     el("historique").prepend(creer("details", { open: true },
-      creer("summary", {}, `Manche ${n} ${fin} : ce que l'IA a fait`),
+      creer("summary", {}, `Manche ${n} ${fin} : ce que Lorelei a fait`),
       creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après elle avant ce combat. ",
         creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
       creer("ol", {}, ...plans.flatMap((p) => p.phrases.map((texte) => creer("li", {}, texte)))),
@@ -219,7 +219,7 @@
     el("info-adverse").textContent = "";
     message("");
     el("apres").replaceChildren(
-      creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "L'IA gagne le match." : "Match nul."),
+      creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "Lorelei gagne le match." : "Match nul."),
       boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: commencer }));
   }
 
@@ -238,5 +238,5 @@
   preparerFilm();
   demander("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles, reflexion: PAGE.reflexion, python: Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)])) })
     .then(commencer)
-    .catch((erreur) => { message("L'IA n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); });
+    .catch((erreur) => { message("Lorelei n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); });
 })();

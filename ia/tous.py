@@ -1,4 +1,4 @@
-"""Entraîne l'IA « toutes unités » : 24 unités, 11 Gears, 23 cartes. À chaque match, tout est tiré au hasard.
+"""Entraîne Lorelei « toutes unités » : 24 unités, 11 Gears, 23 cartes. À chaque match, tout est tiré au hasard.
 
     python tous.py nuit 480     s'entraîne 480 minutes, puis son juge ; se relance seule en cas de panne
     python tous.py 60           s'entraîne 60 minutes, en reprenant là où elle en était
@@ -269,7 +269,7 @@ def entrainer(minutes, deja=0.0):
 
 
 def contre_specialiste(version):
-    """Sa part de victoires, sans réfléchir, contre l'IA du site, sur le seul deck que celle-ci connaît."""
+    """Sa part de victoires, sans réfléchir, contre la Lorelei du site, sur le seul deck que celle-ci connaît."""
     dossier = DOSSIER.parent / "moteur"                       # préparé par evaluer.py
     site = Path(__file__).parent.parent / "static" / "ia" / "index.json"
     autre = f"v{json.loads(site.read_text(encoding='utf-8'))['meilleure']}"

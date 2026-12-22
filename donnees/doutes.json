@@ -27,7 +27,7 @@
     "id": "egalite",
     "categorie": "Déroulement du match",
     "titre": "Manche à égalité",
-    "constat": "À la fin du temps, les deux derniers Farmers tombent en même temps. Le Hub ne montre pas qui perd un cœur. En match, c'est très rare : 3 manches sur 1 605 dans mes matchs simulés entre bots. Ce point gênera donc peu l'IA.",
+    "constat": "À la fin du temps, les deux derniers Farmers tombent en même temps. Le Hub ne montre pas qui perd un cœur. En match, c'est très rare : 3 manches sur 1 605 dans mes matchs simulés entre bots. Ce point gênera donc peu Lorelei.",
     "supposition": "Les deux joueurs perdent un cœur.",
     "verifier": "Si ça t'arrive en match, dis-moi ce qui se passe.",
     "unites": [],

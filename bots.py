@@ -1,4 +1,4 @@
-"""Trois bots pour Tricky Tactics. Ils servent à tester les règles et, plus tard, à mesurer l'IA.
+"""Trois bots pour Tricky Tactics. Ils servent à tester les règles et, plus tard, à mesurer Lorelei.
 
 Un bot est une fonction : bot(match, camp). Elle fait tous les achats d'une manche.
 Elle ne regarde jamais les cartes ni le deck de l'adversaire : seulement match.vue_adverse(camp).

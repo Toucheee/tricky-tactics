@@ -1,10 +1,10 @@
-"""Ce que l'IA voit et ce qu'elle peut faire pendant un match.
+"""Ce que Lorelei voit et ce qu'elle peut faire pendant un match.
 
-L'IA prend une petite décision à la fois : acheter une unité sur une case, améliorer, relancer...
-Chaque décision a un numéro. Pour ce premier essai, l'IA et son adversaire ont le même deck.
+Lorelei prend une petite décision à la fois : acheter une unité sur une case, améliorer, relancer...
+Chaque décision a un numéro. Pour ce premier essai, Lorelei et son adversaire ont le même deck.
 Elle ne voit que ce qu'un joueur voit : jamais les cartes ni les achats en cours de l'adversaire.
 
-Ce fichier tourne aussi dans le navigateur (MicroPython), pour jouer contre l'IA : pas de numpy ici.
+Ce fichier tourne aussi dans le navigateur (MicroPython), pour jouer contre Lorelei : pas de numpy ici.
 """
 
 from match import tourner
@@ -27,8 +27,8 @@ JETER = DEPLACER + 2 * 20         # poser puis revendre une carte, pour vider sa
 ACTIONS = JETER + 6
 
 # Dans le jeu, on déplace autant qu'on veut avant le combat les unités arrivées dans la manche.
-# Pour que l'IA ne tourne pas en rond : 12 déplacements par manche au plus, et pas de retour sur une
-# case que l'unité vient de quitter, tant que l'IA n'a rien fait d'autre (acheter, relancer...).
+# Pour que Lorelei ne tourne pas en rond : 12 déplacements par manche au plus, et pas de retour sur une
+# case que l'unité vient de quitter, tant que Lorelei n'a rien fait d'autre (acheter, relancer...).
 MAX_DEPLACEMENTS = 12
 
 
@@ -87,7 +87,7 @@ def permises(match, camp):
 
 
 def jouer(match, camp, action):
-    """Fait la décision. Rend True si l'IA est prête pour le combat."""
+    """Fait la décision. Rend True si Lorelei est prête pour le combat."""
     j = match.joueurs[camp]
     deplacement = DEPLACER <= action < JETER or (ACHETER <= action < AMELIORER and neuve(
         match, j.unite(NOMS[(action - ACHETER) // 20])))
@@ -165,7 +165,7 @@ VUE = 14 + 6 + 2 + 2 + 5 * 2 + 150 + 150
 
 
 def voir(match, camp):
-    """Ce que l'IA voit : une liste de nombres, presque tous entre 0 et 1."""
+    """Ce que Lorelei voit : une liste de nombres, presque tous entre 0 et 1."""
     j, adverse = match.joueurs[camp], match.vue_adverse(camp)
     o = [0.0] * VUE
     o[min(match.manche, 5) - 1] = 1

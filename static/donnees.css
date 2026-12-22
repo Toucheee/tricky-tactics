@@ -1,0 +1,165 @@
+/* Les pages de données de Lorelei. */
+#menu-donnees { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 -24px 18px; padding: 0 24px; background: var(--ligne); border-bottom: 1px solid var(--bord); }
+#menu-donnees a { padding: 8px 13px; color: var(--discret); text-decoration: none; border-bottom: 3px solid transparent; }
+#menu-donnees a:hover { color: #fff; background: #34405a; }
+#menu-donnees .ici { color: #fff; font-weight: bold; border-color: var(--jaune); }
+#donnees-page h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 4px; font-size: 28px; }
+#donnees-page h1 + p { margin: 0 0 16px; max-width: 860px; }
+#donnees-page h2 { margin: 26px 0 4px; }
+#donnees-page h2 + .aide { margin: 0 0 10px; max-width: 760px; }
+#donnees-page section > h2:first-child { margin-top: 0; }
+#donnees-page :is(select, input) { height: 34px; padding: 0 8px; color: var(--texte); background: var(--panneau); border: 1px solid var(--bord); font: inherit; }
+#donnees-page .lien { padding: 0; color: var(--lien); background: none; border: 0; text-decoration: underline; font: inherit; cursor: pointer; }
+.cliquable { cursor: pointer; }
+.bloc { padding: 14px 16px; background: var(--panneau); border: 1px solid var(--bord); min-width: 0; }
+.colonnes { columns: 380px; column-gap: 16px; margin-top: 16px; }
+.colonnes > * { break-inside: avoid; margin-bottom: 16px; }
+.colonnes .large { column-span: all; }
+#infobulle { position: fixed; z-index: 50; max-width: 320px; padding: 7px 11px; background: #0a0c10; border: 1px solid var(--discret); pointer-events: none; font-size: 12px; line-height: 1.45; }
+#infobulle p { margin: 1px 0 0; }
+#infobulle b { color: #fff; }
+
+.tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tuile-nombre { padding: 10px 14px; background: var(--panneau); border: 1px solid var(--bord); }
+.tuile-nombre b { display: block; font: 27px/1.25 "Lilita One", Verdana, sans-serif; white-space: nowrap; }
+.tuile-nombre span { display: block; }
+.tuile-nombre small { color: var(--discret); }
+
+.visage-u { width: 34px; height: 34px; object-fit: contain; vertical-align: middle; }
+.visage-u.sans-image { display: inline-flex; font-size: 14px; }
+.unite-lien { display: inline-flex; align-items: center; gap: 8px; font-weight: bold; color: var(--texte); text-decoration: none; white-space: nowrap; }
+td .unite-lien { margin-right: 14px; }
+.unite-lien:hover { color: var(--jaune); }
+.tag { display: inline-block; margin: 0 4px 4px 0; padding: 1px 8px; font-size: 11px; color: var(--texte); background: #2d3543; border: 1px solid var(--bord); white-space: nowrap; }
+button.tag { cursor: pointer; }
+.tag sup { color: var(--jaune); font-size: 9px; }
+.tag.role { color: #000; background: var(--c, #ccc); border-color: transparent; font-weight: bold; }
+.tag[aria-pressed="true"] { color: #000; background: var(--jaune); }
+.barre-simple, .barre-ecart { position: relative; display: inline-block; vertical-align: middle; width: 100%; min-width: 60px; height: 8px; background: #2f3745; }
+.barre-simple i { display: block; height: 100%; }
+.barre-ecart::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--discret); }
+.barre-ecart i { position: absolute; top: 0; height: 100%; }
+.ligne-barre { display: grid; grid-template-columns: minmax(130px, auto) 1fr 58px; align-items: center; gap: 10px; padding: 3px 0; }
+.ligne-barre > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.ligne-barre img { width: 26px; height: 26px; object-fit: contain; }
+.ligne-barre .unite-lien { font-weight: normal; }
+
+/* Le classement en rangs */
+.rangs { border: 1px solid var(--bord); }
+.rang { display: grid; grid-template-columns: 64px 1fr; border-bottom: 2px solid var(--fond); }
+.rang > b { display: flex; flex-direction: column; align-items: center; justify-content: center; font: 28px "Lilita One", Verdana, sans-serif; color: #0a0c10; background: var(--c); }
+.rang > b small { font: 10px Verdana, sans-serif; }
+.rang > div { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--panneau); }
+.carte-u { display: flex; flex-direction: column; align-items: center; width: 84px; padding: 5px 2px 4px; color: #fff; text-align: center; text-decoration: none; background: var(--bleu); border: 2px solid #0a0c10; }
+.carte-u:hover { background: #2874c2; border-color: var(--jaune); }
+.carte-u img, .carte-u .sans-image { width: 48px; height: 48px; object-fit: contain; }
+.carte-u span:not(.sans-image) { font: 12px "Lilita One", Verdana, sans-serif; white-space: nowrap; }
+.carte-u small { font-size: 11px; }
+.a-retenir { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.a-retenir > * { display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: var(--texte); text-decoration: none; background: var(--panneau); border: 1px solid var(--bord); border-left: 4px solid var(--jaune); }
+.a-retenir > a:hover { background: #34405a; }
+.a-retenir img { width: 44px; height: 44px; object-fit: contain; }
+.a-retenir .images { display: flex; flex: none; }
+.a-retenir .images img + img { margin-left: -10px; }
+
+/* Filtres */
+.filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.choix { display: inline-flex; flex-wrap: wrap; }
+.choix button { height: 34px; margin: 0; padding: 0 13px; color: var(--discret); background: var(--panneau); border: 1px solid var(--bord); border-left-width: 0; font: inherit; }
+.choix button:first-child { border-left-width: 1px; }
+.choix button:hover { color: #fff; }
+.choix button[aria-pressed="true"] { color: #fff; font-weight: bold; background: var(--bleu); }
+
+/* Grilles de couleurs */
+.matrice { border-collapse: separate; border-spacing: 2px; }
+.matrice th { padding: 0; background: none; border: 0; }
+.matrice th img, .matrice th .sans-image { display: block; width: 30px; height: 30px; object-fit: contain; }
+.sans-image { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+:is(.matrice, .liste-parties, .carte-u, .ligne-barre) .sans-image { font-size: 13px; }
+.liste-parties .sans-image { width: 24px; height: 24px; }
+.matrice th .sans-image { display: flex; }
+.matrice td { width: 30px; min-width: 26px; height: 30px; padding: 0; border: 0; text-align: center; font-size: 11px; }
+.matrice td.cliquable:hover { outline: 2px solid var(--jaune); }
+.matrice td.vide { background: none !important; }
+.matrice tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--fond); }
+.bloc .matrice tr > th:first-child { background: var(--panneau); }
+.matrice.mots { width: 100%; max-width: 900px; }
+.cote-a-cote { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-start; }
+.cote-a-cote > :first-child { max-width: 100%; }
+.cote-a-cote > :last-child { flex: 1 1 380px; min-width: 0; margin-top: 0; }
+.matrice.mots td { min-width: 60px; vertical-align: middle; height: 32px; font-size: 12px; color: #fff; }
+.matrice.mots th:first-child { width: 1%; white-space: nowrap; }
+.matrice.mots th { padding: 2px 8px; font-size: 12px; font-weight: normal; }
+.echelle { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--discret); }
+.echelle i { width: 150px; height: 9px; background: linear-gradient(90deg in oklab, #dc4a4b, #343b47, #338ced); }
+.plateau-chaleur td { position: relative; width: 54px; height: 46px; padding: 0; color: #fff; font: 14px "Lilita One", Verdana, sans-serif; text-shadow: 0 0 3px #000, 0 0 2px #000; border: 1px solid var(--fond); }
+.plateau-chaleur td small { position: absolute; left: 3px; bottom: 1px; font: 9px Verdana, sans-serif; opacity: .75; }
+.plateau-chaleur tr:first-child td { border-top: 3px solid var(--jaune); }
+.plateau-chaleur tr:nth-child(4) td { border-bottom: 1px solid var(--fond); }
+.plateau-chaleur .obstacle { background: #232a35; padding: 6px; }
+.plateau-chaleur .obstacle svg { margin: auto; width: 30px; height: 30px; }
+.plateau-chaleur.petit td { width: 30px; height: 26px; font-size: 0; }
+.plateau-chaleur.petit td small { display: none; }
+.plateau-chaleur.petit .obstacle svg { width: 18px; height: 18px; }
+
+/* Courbes et nuages */
+.courbes { margin: 0; min-width: 0; }
+.courbes svg { display: block; }
+.courbes text { fill: var(--discret); font-size: 11px; }
+.courbes .nom-serie { fill: var(--texte); font-size: 12px; }
+.courbes .repere { stroke: #303846; }
+.courbes .milieu { stroke: var(--discret); }
+.courbes .viseur { stroke: var(--texte); }
+.nuage image { cursor: pointer; }
+
+/* Fiche d'une unité */
+.tete-unite { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-bottom: 14px; }
+.tete-unite > img, .tete-unite > .sans-image { width: 96px; height: 96px; object-fit: contain; background: var(--bleu); border: 2px solid #0a0c10; }
+.tete-unite h1 { margin: 0 0 6px !important; }
+
+/* Les matchs */
+.table-matchs { display: grid; grid-template-columns: 280px max-content minmax(300px, 1fr); gap: 0 24px; align-items: start; --case: clamp(40px, calc((100vh - 330px) / 8), 68px); }
+.liste-parties { max-height: calc(var(--case) * 8 + 90px); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.liste-parties button { display: block; width: 100%; margin: 0 0 4px; padding: 6px 9px; text-align: left; color: var(--texte); background: var(--panneau); border: 0; border-left: 4px solid #338ced; }
+.liste-parties button.rouge { border-left-color: #dc4a4b; }
+.liste-parties button:hover, .liste-parties button[aria-pressed="true"] { background: #34405a; }
+.liste-parties button[aria-pressed="true"] { outline: 2px solid var(--jaune); outline-offset: -2px; }
+.liste-parties img { width: 24px; height: 24px; object-fit: contain; }
+.liste-parties .face { display: flex; align-items: center; gap: 1px; }
+.liste-parties .face i { margin: 0 4px; font-style: normal; color: var(--discret); }
+.fil { max-height: 250px; overflow-y: auto; margin: 8px 0; }
+.fil .tour { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 4px 8px; border-left: 4px solid #338ced; background: var(--panneau); margin-bottom: 2px; }
+.fil .tour.rouge { border-left-color: #dc4a4b; }
+.fil .tour > b { width: 74px; font: 13px "Lilita One", Verdana, sans-serif; }
+.fil button { padding: 1px; background: none; border: 2px solid transparent; }
+.fil button:hover { border-color: var(--discret); }
+.fil button[aria-current="true"] { border-color: var(--jaune); background: #5a4a14; }
+.pion.elimine { opacity: .35; }
+.pensee h2 { display: flex; align-items: center; gap: 10px; }
+.pensee .icone-coup { width: 36px; height: 36px; }
+
+/* Le labo */
+.conditions { display: grid; gap: 6px; margin-bottom: 10px; }
+.condition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 9px; background: var(--panneau); border: 1px solid var(--bord); border-left: 4px solid #338ced; }
+.condition.adverse { border-left-color: #dc4a4b; }
+.schema td:first-child { font-family: Consolas, monospace; font-weight: bold; }
+pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12px/1.5 Consolas, monospace; background: #0f1217; border: 1px solid var(--bord); white-space: pre-wrap; }
+
+@media (max-width: 1180px) {
+  .table-matchs { grid-template-columns: max-content minmax(280px, 1fr); }
+  .table-matchs > :first-child { grid-column: 1 / -1; min-width: 0; margin-bottom: 12px; }
+  .liste-parties { display: flex; gap: 6px; max-height: none; overflow-x: auto; }
+  .liste-parties li { flex: none; width: 270px; }
+}
+@media (max-width: 760px) {
+  #menu-donnees { margin: 0 -10px 14px; padding: 0 10px; flex-wrap: nowrap; overflow-x: auto; }
+  #menu-donnees a { flex: none; padding: 8px 10px; }
+  .table-matchs { display: flex; flex-direction: column; --case: min(calc((100vw - 28px) / 5), 60px); }
+  .table-matchs > * { width: 100%; }
+  .table-matchs #vu { width: max-content; margin: 0 auto; }
+  .raisons .unite-lien { white-space: normal; }
+  .plateau-chaleur:not(.petit) td { width: 48px; height: 42px; }
+  .carte-u { width: 72px; }
+  .rang { grid-template-columns: 44px 1fr; }
+  .ligne-barre { grid-template-columns: minmax(110px, auto) 1fr 52px; }
+}

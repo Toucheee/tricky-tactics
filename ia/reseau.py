@@ -1,4 +1,4 @@
-"""Le cerveau de l'IA, en version simple et rapide (sans PyTorch), pour jouer des matchs.
+"""Le cerveau de Lorelei, en version simple et rapide (sans PyTorch), pour jouer des matchs.
 
 Deux petits réseaux : un pour choisir, un pour estimer ses chances de gagner.
 """

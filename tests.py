@@ -3,6 +3,7 @@
 Elles utilisent un dossier temporaire : tes vraies données ne sont pas touchées.
 """
 
+import gzip
 import json
 import random
 import re
@@ -994,6 +995,71 @@ class TestMatch(unittest.TestCase):
 
 
 @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué (voir moteur/fabriquer.bat)")
+class TestDonneesLorelei(unittest.TestCase):
+    """Les fichiers des pages « Ses données », fabriqués par ia/statistiques.py."""
+
+    DOSSIER = Path(__file__).parent / "static" / "ia" / "donnees"
+
+    def lire(self, nom):
+        return json.loads((self.DOSSIER / f"{nom}.json").read_text(encoding="utf-8"))
+
+    def test_la_page_et_ses_fichiers(self):
+        page = app.test_client().get("/ia/donnees")
+        self.assertEqual(page.status_code, 200)
+        general, unites = self.lire("general"), self.lire("unites")
+        self.assertEqual([u["nom"] for u in unites], general["noms"])
+        self.assertEqual(set(general["noms"]), set(stockage.charger()["tricksters"]))
+        self.assertEqual([c["nom"] for c in self.lire("cartes")], list(stockage.lire_json("cartes.json", {})))
+        self.assertEqual([g["cle"] for g in self.lire("gears")], general["gears"])
+        for ligne in general["parties"]:
+            self.assertTrue((self.DOSSIER / f"match-{ligne[0]}.json").is_file())
+        # Tout le monde joue contre soi-même : la moyenne des unités est donc de 50 %.
+        self.assertAlmostEqual(sum(u["victoires"] for u in unites) / 24, 0.5, delta=0.01)
+        for i, u in enumerate(unites):
+            self.assertAlmostEqual(sum(u["cases"]), 1, delta=0.01)
+            for j, autre in enumerate(unites):
+                self.assertEqual(u["duos"][j], autre["duos"][i])                  # un duo n'a pas de sens
+                if i != j and u["duels"][j] is not None:
+                    self.assertAlmostEqual(u["duels"][j], -autre["duels"][i], delta=0.02)   # ce que l'une gagne, l'autre le perd
+
+    def test_les_matchs_commentes_se_rejouent(self):
+        """Les combats montrés donnent le même gagnant et la même durée avec combat.py."""
+        general, stats = self.lire("general"), {n: f for n, f in stockage.charger()["tricksters"].items()}
+        cartes = list(stockage.lire_json("cartes.json", {}).values())
+        for numero in range(0, 60, 6):
+            match = self.lire(f"match-{numero}")
+            for c in match["manches"]:
+                equipes = []
+                for camp in (0, 1):
+                    for u, n, tiers, gear, *_ in c["equipes"][camp]:
+                        x, y = n % 5, 4 + n // 5
+                        equipes.append({"nom": general["noms"][u], "camp": camp, "x": 4 - x if camp else x, "y": 7 - y if camp else y,
+                                        "tiers": [t for t in (1, 2, 3) if tiers >> (t - 1) & 1], "gear": general["gears"][gear - 1] if gear else None})
+                combat_ = combat.Combat(stats, equipes, cartes[match["carte"]], premier=c["premier"], journal=False)
+                self.assertEqual((combat_.jouer(), combat_.t), (c["gagnant"] if c["gagnant"] >= 0 else None, c["duree"]), f"match {numero}")
+
+    def test_le_laboratoire_dit_la_meme_chose(self):
+        """Les victoires de chaque unité, recomptées à partir du fichier du laboratoire."""
+        octets = gzip.decompress((self.DOSSIER / "labo.bin.gz").read_bytes())
+        n, manches, poses = (int.from_bytes(octets[i:i + 4], "little") for i in (0, 4, 8))
+        self.assertEqual(len(octets), 12 + 19 * n + 4 * manches + 6 * poses)
+        colonnes = [octets[12 + n * i:12 + n * (i + 1)] for i in range(19)]
+        self.assertEqual(sum(colonnes[2]), manches)
+        for i, u in enumerate(self.lire("unites")):
+            pour = contre = 0
+            for match in zip(*colonnes):
+                a, b = i in match[3:9], i in match[11:17]
+                if a != b and match[1]:
+                    gagne = match[1] == (1 if a else 2)
+                    pour, contre = pour + gagne, contre + (not gagne)
+            self.assertAlmostEqual(pour / (pour + contre), u["victoires"], delta=0.03, msg=u["nom"])
+
+    def test_elle_s_appelle_lorelei(self):
+        dossier = Path(__file__).parent
+        for fichier in [*dossier.glob("templates/*.html"), *dossier.glob("static/*.js")]:
+            self.assertIsNone(re.search(r"\b[lL]['’]IA\b", fichier.read_text(encoding="utf-8")), fichier.name)
+
+
 class TestMoteurRust(unittest.TestCase):
     """Le moteur Rust doit donner exactement les mêmes combats que combat.py."""
 
@@ -1005,7 +1071,7 @@ class TestMoteurRust(unittest.TestCase):
 
 
 class TestPartieContreIA(unittest.TestCase):
-    """ia/partie.py et ia/reflexion.py, comme la page « Jouer contre l'IA » les utilise."""
+    """ia/partie.py et ia/reflexion.py, comme la page « Jouer contre Lorelei » les utilise."""
 
     def setUp(self):
         sys.path.insert(0, str(Path(__file__).parent / "ia"))
@@ -1079,10 +1145,10 @@ class TestPartieContreIA(unittest.TestCase):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))
         avant = self.partie.etat()
         bots.bot_simple(self.partie.m, 1)
-        self.assertEqual(avant, self.partie.etat())              # le joueur ne voit pas ceux de l'IA
+        self.assertEqual(avant, self.partie.etat())              # le joueur ne voit pas ceux de Lorelei
         avant = self.partie.situation()
         bots.bot_simple(self.partie.m, 0)
-        self.assertEqual(avant, self.partie.situation())         # et l'IA ne voit pas ceux du joueur
+        self.assertEqual(avant, self.partie.situation())         # et Lorelei ne voit pas ceux du joueur
 
     def test_achat_interdit(self):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))

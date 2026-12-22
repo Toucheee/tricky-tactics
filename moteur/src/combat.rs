@@ -285,6 +285,8 @@ pub struct Unite {
     pub recu: i64,
     pub soigne: i64,
     pub eliminations: i64,
+    /// L'instant de sa mort (0 = encore en vie). Seulement pour les statistiques.
+    pub mort_a: i64,
 }
 
 impl Unite {
@@ -302,7 +304,7 @@ impl Unite {
             feu: 0, fin_poussee: 0, roulade: None, disparu: -1, cible_2: None, a_frappe: false, fin_marche: 0.0, vu: 0,
             vise: None, heure_coup: 0, geste: None, jeton: 0, vivant: true, blesse: false,
             attaques: 0, patience: 0, piranha: true, coup_double: false, epouvantails: 0,
-            zone: None, inflige: 0, recu: 0, soigne: 0, eliminations: 0,
+            zone: None, inflige: 0, recu: 0, soigne: 0, eliminations: 0, mort_a: 0,
         };
         if u.nom == BATTER && u.a(1) {
             u.degats += 1.0;
@@ -919,6 +921,7 @@ impl<'a> Combat<'a> {
 
     fn mourir(&mut self, u: usize, tueur: Option<usize>) {
         self.unites[u].vivant = false;
+        self.unites[u].mort_a = self.t;
         self.unites[u].jeton += 1;
         let (nom, camp, pos, t3) = (self.unites[u].nom, self.unites[u].camp, self.unites[u].pos(), self.unites[u].a(3));
         if self.occupant(pos) == Some(u) {

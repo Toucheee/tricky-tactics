@@ -1,4 +1,4 @@
-"""Relie la vue de l'IA (vue.py) aux données du projet et à numpy, pour l'entraînement sur le PC."""
+"""Relie la vue de Lorelei (vue.py) aux données du projet et à numpy, pour l'entraînement sur le PC."""
 
 import sys
 from pathlib import Path

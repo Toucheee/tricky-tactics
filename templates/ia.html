@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}L'IA{% endblock %}
+{% block titre %}Lorelei{% endblock %}
 {% macro pour_cent(v) %}{{ (v * 100)|round|int }} %{% endmacro %}
 {% macro milliers(n) %}{{ "{:,}".format(n).replace(",", " ") }}{% endmacro %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
@@ -8,7 +8,7 @@
 {% include "ia_menu.html" %}
 
 <section id="matchs" class="partie">
-  <div class="titre-partie"><h1>Ses matchs</h1>
+  <div class="titre-partie"><h1>Les matchs de Lorelei</h1>
     <p class="aide">Suis un match coup par coup : ce qu'elle voit, ce qu'elle compare, ce qu'elle choisit.</p></div>
   <div id="revoir">
     <div id="choix-match">
@@ -21,7 +21,7 @@
     <div id="table-match">
       <div class="bandeau rouge"><b id="nom-adverse"></b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
       <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
-      <div class="bandeau"><b>L'IA</b><span id="coeurs-ia" class="coeurs"></span><span id="info-ia"></span></div>
+      <div class="bandeau"><b>Lorelei</b><span id="coeurs-ia" class="coeurs"></span><span id="info-ia"></span></div>
       <div id="legende-portees" class="legende-portees"></div>
       <p class="aide" id="astuce-portees">Clique sur une unité pour voir sa portée et ses effets.</p>
     </div>
@@ -39,7 +39,7 @@
 </section>
 
 <section id="habitudes" class="partie" hidden>
-  <div class="titre-partie"><h1>Ses habitudes</h1>
+  <div class="titre-partie"><h1>Les habitudes de Lorelei</h1>
     <p class="aide">Version {{ ia.meilleure }}, sur {{ ia.habitudes.matchs }} matchs. Les plateaux montrent où elle place chaque unité, de son côté.</p></div>
   <div class="unites-ia">
     {% for nom, h in ia.habitudes.unites.items() %}
@@ -71,7 +71,7 @@
 </section>
 
 <section id="progres" class="partie" hidden>
-  <div class="titre-partie"><h1>Ses progrès</h1>
+  <div class="titre-partie"><h1>Les progrès de Lorelei</h1>
     <p class="aide">Elle apprend seule, en jouant contre elle-même : {{ milliers(ia.progres[-1].matchs) }} matchs jusqu'ici, sur une seule carte ({{ ia.carte }}) et avec un seul deck, le même que son adversaire.</p></div>
   <ul class="jauges">
     {% for nom, texte in [("instinct", "Elle-même, sans réfléchir"), (ia.ancienne, "Sa version " ~ ia.ancienne ~ ", la première du site"), ("calcul", "Bot qui calcule"), ("simple", "Bot au plan simple"), ("hasard", "Bot au hasard")] if nom in ia.notes %}

@@ -1,4 +1,4 @@
-//! Des milliers de matchs de l'IA contre elle-même, pour l'entraînement (ia/apprendre.py).
+//! Des milliers de matchs de Lorelei contre elle-même, pour l'entraînement (ia/apprendre.py).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;

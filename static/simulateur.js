@@ -23,7 +23,7 @@
       u("Batter", 0, 4, 7), u("Lobber", 1, 0, 0, [1])] },
   };
 
-  // Vrai quand cette page est montrée dans la page « Jouer contre l'IA » (voir tout en bas).
+  // Vrai quand cette page est montrée dans la page « Jouer contre Lorelei » (voir tout en bas).
   const integre = window.parent !== window && location.search === "?match";
 
   // ---------------------------------------------------------------- État
@@ -778,7 +778,7 @@
     boutons(); dessiner();
   });
 
-  // ---------------------------------------------------------------- Dans la page « Jouer contre l'IA »
+  // ---------------------------------------------------------------- Dans la page « Jouer contre Lorelei »
   // Cette page montre ses combats ici, dans un cadre : elle envoie les équipes, on lance tout de suite.
   if (integre) {
     document.body.classList.add("integre");
