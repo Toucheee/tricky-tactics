@@ -369,7 +369,7 @@ class TestCombat(unittest.TestCase):
                 self.assertAlmostEqual(vus[nom], temps, delta=1, msg=nom + " dans " + texte)
 
     def test_combats_filmes_autres_cartes(self):
-        """Filmés sur quatorze autres cartes, avec des Gears : même gagnant.
+        """Filmés sur dix-sept autres cartes, avec des Gears : même gagnant.
         Quand les survivants ne sont pas vérifiés (None), une ou plusieurs unités ne meurent pas
         encore au bon moment. Collapse est un combat très serré :
         0,1 s de retard au départ suffit à changer le gagnant."""
@@ -432,6 +432,19 @@ class TestCombat(unittest.TestCase):
              "Hunter 37 13, Bucketeer 13 3 honey_band_aid, Forest Spirit 30 3 strawman, "
              "Herbalist 32 13, Scarecrow 23 13", 0,
              ["Archer", "Herbalist", "Hunter"]),
+            # Filmés sur un vrai téléphone, prédits avant : 2 justes sur 3 (Beaver Hideout corrigé ensuite).
+            ("Canals", "Root Wizard 16 2 strawman, Lobber 46 23 piranha, Seedling 04 13, "
+             "Batter 14 13, Mossy Elk 43 3 frog_charm, Haymaker 33 3 strawman, "
+             "Beekeeper 13 13, Root Wizard 31 3", 1,
+             None),
+            ("Temenos", "Mossy Elk 45 1 acorn_bomb, Lobber 36 13 turtle_charm, Beekeeper 14 2, "
+             "Root Wizard 26 2, Archer 21 1 honey_band_aid, Juggernut 12 1 magical_hourglass, "
+             "Assassin 43 12, Hunter 11 3", 1,
+             None),
+            ("Beaver Hideout", "Haymaker 25 2 shell_sprout, Farmer 44 2 honey_band_aid, Assassin 35 2, "
+             "Herbalist 05 1, Beekeeper 43 3 acorn_bomb, Seedling 12 1 turtle_charm, "
+             "Batter 13 3, Garden Gnome 02 23", 0,
+             None),
         ):
             c = self.combat_filme(nom_carte, texte)
             self.assertEqual(c.gagnant, gagnant, nom_carte)
@@ -461,6 +474,13 @@ class TestCombat(unittest.TestCase):
                               "Vagabond 34 3 piranha, Bucketeer 13 1, Slinger 10 3 shell_sprout, "
                               "Beekeeper 23 2, Hunter 11 1 magical_hourglass")
         self.assertEqual(self.trajet(c, 3)[:3], [(3, 5), (2, 5), (2, 4)])
+
+    def test_choisit_le_vrai_chemin(self):
+        """Filmé à Beaver Hideout : l'Assassin va vers le Batter, pas vers le Beekeeper caché par des haies."""
+        c = self.combat_filme("Beaver Hideout", "Haymaker 25 2 shell_sprout, Farmer 44 2 honey_band_aid, "
+                              "Assassin 35 2, Herbalist 05 1, Beekeeper 43 3 acorn_bomb, "
+                              "Seedling 12 1 turtle_charm, Batter 13 3, Garden Gnome 02 23")
+        self.assertEqual(self.trajet(c, 2)[:2], [(2, 5), (2, 4)])
 
     def test_rebond_et_chapeau(self):
         """Filmé à Lineup : le Forest Spirit (Frog Charm) rebondit sur l'eau, le chapeau du Garden
@@ -859,6 +879,18 @@ class TestMatch(unittest.TestCase):
                        (m.revendre, 0, "Farmer"), (m.poser_gear, 0, "piranha", "Farmer")):
             with self.assertRaises(ValueError):
                 action[0](*action[1:])
+
+    def test_reprendre_un_gear(self):
+        """Possible pendant la préparation, plus après le début du combat."""
+        m = self.match_filme("Lineup", ["Lobber", "Farmer", "Leafblower", "Gnome", "Haymaker", "Herbalist"],
+                             ["honey_band_aid", "spicy_pepper"], "Farmer Haymaker Gnome Gnome")
+        m.poser_gear(0, "honey_band_aid", "Farmer")
+        m.reprendre_gear(0, "Farmer")
+        self.assertEqual(sorted(m.joueurs[0].gears), ["honey_band_aid", "spicy_pepper"])
+        m.poser_gear(0, "spicy_pepper", "Lobber")
+        m.finir_manche(0)
+        with self.assertRaises(ValueError):
+            m.reprendre_gear(0, "Lobber")
 
     def test_bots(self):
         """Des matchs entiers entre bots : les règles tiennent, et l'énergie adverse se calcule juste."""

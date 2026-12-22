@@ -128,13 +128,23 @@ class Match:
         u["tiers"] = sorted(u["tiers"] + [tier])
 
     def poser_gear(self, camp, gear, nom, joueur=None):
-        """Un Gear ne coûte pas d'énergie. Un seul par unité. Supposé : on ne peut plus le reprendre."""
+        """Un Gear ne coûte pas d'énergie. Un seul par unité."""
         j = joueur or self.joueurs[camp]
         u = j.unite(nom)
         if gear not in j.gears or u is None or u["gear"]:
             raise ValueError("Gear impossible")
         j.gears.remove(gear)
         u["gear"] = gear
+        u["gear_manche"] = self.manche
+
+    def reprendre_gear(self, camp, nom, joueur=None):
+        """On peut reprendre un Gear posé, mais plus une fois que le combat a commencé."""
+        j = joueur or self.joueurs[camp]
+        u = j.unite(nom)
+        if u is None or not u["gear"] or u["gear_manche"] != self.manche:
+            raise ValueError("Gear déjà utilisé")
+        j.gears.append(u["gear"])
+        u["gear"] = None
 
     def deplacer(self, camp, nom, x, y, joueur=None):
         """Seulement pendant la manche où l'unité est arrivée."""
@@ -147,7 +157,7 @@ class Match:
     def revendre(self, camp, nom, joueur=None):
         """Rend tout le coût d'une unité achetée dans la manche. La carte, elle, est perdue (filmé).
 
-        Supposé : les deux unités offertes au départ ne se revendent pas, et le Gear revient.
+        Les deux unités de départ ne se revendent pas. Supposé : le Gear posé dessus revient.
         """
         j = joueur or self.joueurs[camp]
         u = j.unite(nom)

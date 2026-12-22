@@ -280,18 +280,24 @@ class Combat:
                 and (invisibles or (e.fin_poussee <= self.t and not self.a_effet(e, "invisible")))]
 
     def par_distance(self, u, liste, marche=False):
-        """Du plus proche au plus loin : en nombre de pas pour la mêlée, à vol d'oiseau pour les
+        """Du plus proche au plus loin : en nombre de pas pour la mêlée (obstacles compris, jusqu'à
+        une case d'où elle peut frapper, quand elle choisit vers qui marcher), à vol d'oiseau pour les
         tireurs (filmé avec l'Archer et l'Hexcaster). À égalité : le plus proche en ligne droite, le plus en
         avant, puis le plus à sa droite (vu avec des tireurs et des squelettes).
 
         Pour choisir vers qui marcher, une unité de mêlée regarde d'abord lequel est le plus
         proche du centre du plateau (vu dans 9 films)."""
         centre = marche and u.portee == 1
+        chemins = self.longueurs(u) if centre else {}
 
         def ordre(e):
             x, y = self.vue(e)
             vol_d_oiseau = (x - u.x) ** 2 + (y - u.y) ** 2
-            return (distance(u.pos, (x, y)) if u.portee == 1 else vol_d_oiseau,
+            pas = distance(u.pos, (x, y))
+            if centre:
+                pas = min([chemins[c] for c in chemins if c != (x, y) and self.touche_case(u, c, (x, y))]
+                          + [pas + 100])          # + 100 : inaccessible, derrière l'eau
+            return (pas if u.portee == 1 else vol_d_oiseau,
                     loin_du_centre((x, y)) if centre else 0,
                     vol_d_oiseau, -u.devant * y, -self.droite(u) * x)
         return sorted(liste, key=ordre)
@@ -961,6 +967,27 @@ class Combat:
                         and self.terrain.get(c, ".") != "E"):
                     heapq.heappush(file, (total, c))
         return couts
+
+    def longueurs(self, u):
+        """Le nombre de pas de l'unité jusqu'à chaque case, en comptant les obstacles.
+
+        Filmé avec l'Assassin : il va vers l'ennemi le plus proche par le chemin, pas vers celui
+        qui est derrière une haie. Les autres unités ne comptent pas.
+        """
+        degats = max(1, arrondi(self.puissance(u)))
+        pas = {}
+        file = [(0, u.pos)]
+        while file:
+            total, case = heapq.heappop(file)
+            if case in pas:
+                continue
+            pas[case] = total
+            x, y = case
+            for c in ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)):
+                if (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES and c not in pas
+                        and self.terrain.get(c, ".") != "E"):
+                    heapq.heappush(file, (total + self.cout(c, degats), c))
+        return pas
 
     def prochain_pas(self, u):
         """La case voisine à rejoindre (ou l'obstacle à casser) pour s'approcher, ou None.

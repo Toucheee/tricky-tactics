@@ -71,6 +71,7 @@ Comparé image par image aux vidéos :
 - 8 combats variés de 5 à 7 unités sur Classic : même gagnant 8 fois sur 8 (pour deux d'entre eux, le film s'arrête juste avant la fin). La plupart des morts tombent à 1 s près ; les écarts plus grands sont notés dans `tests.py` (`test_combats_varies_filmes`).
 - 8 combats de 7 ou 8 unités avec Gears, sur 8 autres cartes : même gagnant 8 fois sur 8, après réglage sur ces mêmes films. Collapse est très serré : 0,1 s de retard au départ peut changer le gagnant.
 - 6 combats de 8 unités tirés au hasard sur 6 autres cartes, résultat noté avant de filmer : 5 gagnants justes sur 6. Le sixième a servi à corriger le simulateur.
+- 3 autres combats tirés au hasard, filmés sur un vrai téléphone : 2 gagnants justes sur 3 avant correction. Total à l'aveugle : 7 sur 9.
 - Roulade du Haymaker filmée sur 9 cartes (eau, haies, rochers, barils, ronces) : même arrivée et même premier pas, 20 fois sur 20.
 - Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 
