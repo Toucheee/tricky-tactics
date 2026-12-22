@@ -20,6 +20,7 @@ a { color: #0000cc; }
 a:visited { color: #551a8b; }
 .liste a:visited { color: #0000cc; }
 .aide { color: #555; font-size: 12px; }
+#bas { margin-top: 36px; border-top: 1px solid #a5aa9f; padding-top: 6px; }
 .erreur { color: #b00000; font-weight: bold; }
 .note { margin: 0; padding: 3px 8px; background: #fff6cc; border: 1px solid #b8a24a; border-top-width: 0; }
 h1 + .note { border-top-width: 1px; }
@@ -28,7 +29,8 @@ h1 + .note { border-top-width: 1px; }
 table { border-collapse: collapse; }
 th, td { padding: 4px 7px; border: 1px solid #a5aa9f; text-align: left; vertical-align: top; }
 th { background: #dfe3da; }
-.liste th a { color: #000; }
+.tri { padding: 0; font-weight: bold; text-decoration: underline; background: none; border: 0; }
+.texte { white-space: pre-line; }
 .liste th { white-space: nowrap; }
 .liste tr:nth-child(odd) td { background: #f5f6f3; }
 .liste tr:hover td { background: #fff6cc; }
@@ -78,3 +80,5 @@ summary { padding: 4px 7px; cursor: pointer; font-weight: bold; background: #dfe
   input, select, textarea { font-size: 16px; } /* évite le zoom automatique sur téléphone */
   .legende tr { display: flex; flex-wrap: wrap; }
 }
+th[aria-sort="ascending"]::after { content: " ▲"; }
+th[aria-sort="descending"]::after { content: " ▼"; }

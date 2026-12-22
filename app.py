@@ -11,6 +11,11 @@ from plateau import dessiner_portee
 
 app = Flask(__name__)
 
+# True pendant la fabrication de la version web (voir exporter.py) :
+# cette version est en lecture seule, les formulaires sont remplacés par des liens GitHub.
+app.config["VERSION_WEB"] = False
+DEPOT = "https://github.com/Toucheee/tricky-tactics"
+
 # Les colonnes du tableau d'accueil : clé dans les données -> titre affiché.
 COLONNES = {
     "nom": "Nom", "cout": "Coût", "vie": "PV", "degats": "Dégâts",
@@ -21,8 +26,9 @@ COLONNES = {
 
 @app.context_processor
 def variables_communes():
-    """Disponible dans toutes les pages : le compteur du bouton d'avertissement."""
-    return {"doutes_ouverts": stockage.nombre_doutes_ouverts()}
+    """Disponible dans toutes les pages."""
+    return {"doutes_ouverts": stockage.nombre_doutes_ouverts(),
+            "version_web": app.config["VERSION_WEB"], "depot": DEPOT}
 
 
 @app.template_filter("fr")
@@ -47,18 +53,9 @@ def accueil():
     donnees = stockage.charger()
     unites = [{"nom": nom, "dps": dps(fiche), **fiche}
               for nom, fiche in donnees["tricksters"].items()]
-
-    # Tri du tableau quand on clique sur un titre de colonne.
-    tri = request.args.get("tri", "")
-    inverse = request.args.get("sens") == "desc"
-    if tri in COLONNES:
-        connues = [u for u in unites if u[tri] is not None]
-        inconnues = [u for u in unites if u[tri] is None]
-        unites = sorted(connues, key=lambda u: u[tri], reverse=inverse) + inconnues
-
     return render_template(
         "accueil.html", donnees=donnees, bilan=stockage.bilan(donnees), unites=unites,
-        colonnes=COLONNES, tri=tri, inverse=inverse, sections=SECTIONS,
+        colonnes=COLONNES, sections=SECTIONS,
         minimum=TRICKSTERS_MINIMUM, erreur=request.args.get("erreur"),
     )
 

@@ -36,6 +36,14 @@
 </form>
 {% endmacro %}
 
+{% macro lecture(groupes, valeurs) %}
+<table class="saisie">
+  {% for champs in groupes.values() %}{% for champ in champs %}
+  <tr><td class="libelle">{{ champ.nom }}</td><td class="texte">{{ valeurs[champ.cle] or "?" }}</td></tr>
+  {% endfor %}{% endfor %}
+</table>
+{% endmacro %}
+
 {% macro grille(lignes, description) %}
 <table class="grille" role="img" aria-label="{{ description }}">
   {% for ligne in lignes %}

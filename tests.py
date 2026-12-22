@@ -3,10 +3,12 @@
 Elles utilisent un dossier temporaire : tes vraies données ne sont pas touchées.
 """
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
 
+import exporter
 import stockage
 from app import app
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
@@ -36,7 +38,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/?tri=vie&sens=desc", "/?tri=nimporte", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
+        pages = ["/", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
@@ -119,6 +121,23 @@ class TestVraiesDonnees(unittest.TestCase):
         self.assertEqual(len({d["id"] for d in doutes}), len(doutes))
         for doute in doutes:
             self.assertLessEqual(set(doute["unites"]), set(stockage.charger()["tricksters"]))
+
+
+class TestVersionWeb(unittest.TestCase):
+    def test_export(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            sortie = Path(dossier) / "site"
+            exporter.exporter(sortie)
+            pages = list(sortie.rglob("*.html"))
+            self.assertGreater(len(pages), 30)
+            for page in pages:
+                html = page.read_text(encoding="utf-8")
+                self.assertNotIn("<form", html, page.name)  # lecture seule
+                # Chaque lien interne doit mener à un fichier qui existe.
+                for lien in re.findall(r'(?:href|src)="(/[^"#]*)', html):
+                    self.assertTrue(lien.startswith(exporter.PREFIXE + "/"), lien)
+                    self.assertTrue(exporter.fichier_pour(lien, sortie).is_file(), lien)
+        self.assertFalse(app.config["VERSION_WEB"])
 
 
 class TestPortee(unittest.TestCase):

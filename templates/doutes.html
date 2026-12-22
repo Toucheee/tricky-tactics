@@ -9,6 +9,9 @@
   <tr><td class="libelle">À vérifier</td><td>{{ d.verifier }}</td></tr>
   {% if d.unites %}<tr><td class="libelle">Unités</td><td>
     {% for nom in d.unites %}<a href="{{ url_for('trickster', nom=nom) }}">{{ nom }}</a>{{ ", " if not loop.last }}{% endfor %}</td></tr>{% endif %}
+  {% if version_web %}
+  <tr><td class="libelle">Réponse</td><td>{% if d.reponse %}<div class="texte">{{ d.reponse }}</div>{% endif %}<a href="{{ depot }}/issues/new?title={{ ('Doute : ' ~ d.titre)|urlencode }}&amp;body={{ ('Référence : ' ~ d.id ~ '\n\nMa réponse : ')|urlencode }}">Répondre sur GitHub</a></td></tr>
+  {% else %}
   <tr><td class="libelle"><label for="r-{{ d.id }}">Ta réponse</label></td><td>
     <form method="post" action="{{ url_for('repondre_doute', id=d.id) }}">
       <textarea id="r-{{ d.id }}" name="reponse" rows="2">{{ d.reponse }}</textarea>
@@ -16,13 +19,15 @@
       {% else %}<button name="action" value="garder">Enregistrer</button>
       <button name="action" value="resoudre">Marquer comme réglé</button>{% endif %}
     </form></td></tr>
+  {% endif %}
 </table>
 {% endmacro %}
 
 {% block contenu %}
 <h1>Doutes à vérifier ({{ doutes_ouverts }})</h1>
-<p>Ce que je n'ai pas pu lire ou ce que j'ai dû deviner. Réponds ici, puis dis-moi de relire la page :
-  je mettrai les données à jour.</p>
+<p>Ce que je n'ai pas pu lire ou ce que j'ai dû deviner. {% if version_web %}Le lien « Répondre sur GitHub » ouvre
+  un message déjà préparé, visible par tout le monde.{% else %}Réponds ici, puis dis-moi de relire la page :
+  je mettrai les données à jour.{% endif %}</p>
 {% if categories %}
 <ul>
   {% for categorie, liste in categories.items() %}

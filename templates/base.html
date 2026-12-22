@@ -17,6 +17,7 @@
        aria-label="Doutes à vérifier : {{ doutes_ouverts }}">&#9888;&#xFE0E; {{ doutes_ouverts }}</a>
   </div>
   {% block contenu %}{% endblock %}
+  {% if version_web %}<p id="bas" class="aide">Projet personnel non officiel, sans lien avec les développeurs du jeu.</p>{% endif %}
 </div>
 </body>
 </html>

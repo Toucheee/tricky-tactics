@@ -1,15 +1,21 @@
 # Tricky Tactics
 
-Simulateur et IA pour s'entraîner à Tricky Tactics, en usage privé.
+Simulateur et IA pour s'entraîner à Tricky Tactics.
+Projet personnel non officiel, sans lien avec les développeurs du jeu.
+
+**Le site : https://toucheee.github.io/tricky-tactics/**
 
 ## Lancer le site
 
 **Sur le PC** : double-clic sur `lancer.bat`. Le site s'ouvre sur http://127.0.0.1:5050.
 Fermer la fenêtre noire l'arrête.
 
-**Ailleurs, dans un navigateur** : sur la page GitHub du projet, bouton **Code**, onglet
-**Codespaces**, **Create codespace**. Le site se lance tout seul. Il n'est visible que par toi.
-Pour garder les changements faits là-bas, il faut les enregistrer dans Git (commit puis push).
+C'est la version complète, avec les formulaires.
+
+**Sur le web** : https://toucheee.github.io/tricky-tactics/, en lecture seule. GitHub la refait tout seul
+à chaque envoi sur la branche `main`, si les tests passent (onglet **Actions**).
+
+**Version complète ailleurs que sur le PC** : bouton **Code**, onglet **Codespaces** (pas encore testé).
 
 ## Les fichiers
 
@@ -23,6 +29,8 @@ Pour garder les changements faits là-bas, il faut les enregistrer dans Git (com
 | `plateau.py` | Calcul des distances et des portées |
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
+| `exporter.py` | Fabrique la version web dans `site/` |
+| `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
 
 ## Limites
@@ -58,3 +66,4 @@ Pour garder les changements faits là-bas, il faut les enregistrer dans Git (com
 - 22/12/2026 : stats relevées sur la v1.41, dans une vidéo du Tactics Hub. Textes gardés en anglais, comme dans le jeu.
 - 22/12/2026 : les améliorations s'appellent T1, T2 et T3.
 - 22/12/2026 : portée au contact = les 8 cases autour. À distance = écart en colonnes + écart en lignes.
+- 22/12/2026 : dépôt public et version web sur GitHub Pages. Les réponses aux doutes passent par les Issues GitHub.

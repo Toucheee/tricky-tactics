@@ -37,9 +37,13 @@
 {% endif %}
 </div>
 
+{% if version_web %}
+<p><a href="{{ depot }}/edit/main/donnees/jeu.json">Modifier les données sur GitHub</a></p>
+{% else %}
 <details {% if erreurs or fiche.vie is none %}open{% endif %}>
   <summary>Modifier cette fiche</summary>
   <p class="aide">Laisse vide ce que tu ne sais pas.</p>
   {{ m.formulaire(groupes, valeurs, erreurs) }}
 </details>
+{% endif %}
 {% endblock %}
