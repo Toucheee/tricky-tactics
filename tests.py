@@ -9,6 +9,7 @@ import random
 import re
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -17,7 +18,7 @@ import combat
 import exporter
 import moteur
 import stockage
-from app import app, bulles, colorer_effet, image
+from app import app, bulles, colorer_effet, image, lire_journal
 from match import Match
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
 from plateau import COLONNES, LIGNES, a_portee, dessiner_portee
@@ -52,6 +53,14 @@ class TestSite(unittest.TestCase):
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
         self.assertEqual(self.client.get("/trickster/Inconnu").status_code, 404)
+
+    def test_journal_de_l_entrainement(self):
+        texte = ("01/01 20:00:00 version 9 | 1 min | 50 matchs | anciennes 10% | hasard 20% | erreur 0.1\n01/01 22:00:00 === nuit de 480 minutes\n"
+                 "01/01 22:05:00 version 2 | 5 min | 4096 matchs | anciennes 71% | hasard 90% | changement 0.0035\n")
+        lu = lire_journal(texte, time.time())
+        self.assertEqual((lu["matchs"], lu["versions"], lu["points"]), (4096, 2, [{"x": 4096, "elle": 0.71, "hasard": 0.9}]))
+        self.assertTrue(lu["en_cours"])
+        self.assertFalse(lire_journal(texte + "01/01 23:00:00 === terminé, 0 panne(s), juge fait", time.time())["en_cours"])
 
     def test_virgule_et_case_vide(self):
         self.client.post("/trickster/Archer", data={"intervalle_attaque": "1,5", "intervalle_deplacement": "0"})

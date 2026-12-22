@@ -343,9 +343,24 @@ def direct():
                                                 **images_ia(donnees, donnees["tricksters"])})
 
 
+JOURNAL_IA = BASE_IA.parent / "tous" / "journal.txt"        # l'entraînement « toutes unités » (ia/tous.py)
+
+
+def lire_journal(texte, modifie):
+    """Les versions du dernier entraînement : « version 5 | 11 min | 724992 matchs | anciennes 71% | hasard 90% | ... »"""
+    dernier = texte[texte.rfind("=== nuit"):] if "=== nuit" in texte else texte
+    points = [{"x": int(m), "elle": int(a) / 100, "hasard": int(h) / 100}
+              for m, a, h in re.findall(r"version \d+ \| \d+ min \| (\d+) matchs \| anciennes (\d+)% \| hasard (\d+)%", dernier)]
+    versions = re.findall(r"version (\d+)", dernier)
+    return {"matchs": points[-1]["x"] if points else 0, "versions": int(versions[-1]) if versions else 0, "points": points, "heure": time.time(),
+            "toutes": True, "en_cours": "=== terminé" not in dernier and time.time() - modifie < 900}
+
+
 @app.get("/ia/direct.json")
 def direct_json():
     vide = {"matchs": 0, "versions": 0, "points": [], "en_cours": False, "heure": time.time()}
+    if JOURNAL_IA.is_file() and (not BASE_IA.is_file() or JOURNAL_IA.stat().st_mtime > BASE_IA.stat().st_mtime):
+        return lire_journal(JOURNAL_IA.read_text(encoding="utf-8"), JOURNAL_IA.stat().st_mtime)
     if not BASE_IA.is_file():
         return vide
     base = sqlite3.connect(f"file:{BASE_IA.as_posix()}?mode=ro", uri=True)

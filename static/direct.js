@@ -12,7 +12,7 @@
       const vitesse = avant && d.heure > avant.heure ? (d.matchs - avant.matchs) / (d.heure - avant.heure) : null;
       if (!avant || d.matchs !== avant.matchs) avant = { heure: d.heure, matchs: d.matchs, vitesse: vitesse ?? null };
       el("etat").textContent = !d.matchs ? "Aucun match pour l'instant."
-        : d.en_cours ? "Lorelei s'entraîne en ce moment. La page se met à jour toute seule." : "L'entraînement est arrêté.";
+        : (d.en_cours ? "Lorelei s'entraîne en ce moment. La page se met à jour toute seule." : "L'entraînement est arrêté.") + (d.toutes ? " Cerveau « toutes unités » : une nouvelle version toutes les 4 minutes environ." : "");
       el("chiffres").replaceChildren(
         creer("li", {}, creer("b", {}, nombre(d.matchs)), " matchs joués"),
         creer("li", {}, creer("b", {}, nombre(d.versions)), d.versions > 1 ? " versions enregistrées" : " version enregistrée"),
