@@ -1,0 +1,184 @@
+// Jouer un match contre l'IA. Les règles sont dans match.py : ici, seulement l'affichage et les clics.
+(function () {
+  const PAGE = JSON.parse(document.getElementById("donnees").textContent);
+  const el = (id) => document.getElementById(id);
+  const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
+  const image = (adresse, titre, classe = "") => creer("img", { src: adresse, alt: titre, title: titre, className: classe });
+
+  // ---------------------------------------------------------------- Moteur
+  const ouvrier = new Worker(PAGE.static + "moteur-match.js", { type: "module" });
+  const attentes = {};
+  let numero = 0;
+  function demander(genre, contenu = {}) {
+    return new Promise((ok, non) => { attentes[++numero] = { ok, non }; ouvrier.postMessage({ genre, numero, ...contenu }); });
+  }
+  ouvrier.onmessage = ({ data }) => {
+    const { ok, non } = attentes[data.numero];
+    delete attentes[data.numero];
+    data.erreur ? non(new Error(data.erreur)) : ok(data.resultat);
+  };
+
+  let e = null;            // l'état du match, donné par partie.py
+  let geste = null;        // ce que tu tiens : { genre: "carte", place } ou { genre: "gear", gear } ou { genre: "unite", nom }
+  let occupe = true;
+  const manches = [];      // les décisions de l'IA, montrées après chaque combat
+
+  function message(texte, erreur) {
+    el("message").textContent = texte;
+    el("message").className = erreur ? "erreur" : "aide";
+  }
+  async function agir(...action) {
+    if (occupe) return;
+    occupe = true;
+    try { e = await demander("agir", { action }); geste = null; }
+    catch (erreur) { message("Ce n'est pas possible.", true); console.error(erreur); occupe = false; return; }
+    occupe = false;
+    montrer();
+  }
+
+  // ---------------------------------------------------------------- Affichage
+  const maUnite = (nom) => e.unites.find((u) => u.nom === nom);
+  const prix = (n) => creer("span", { className: "cout" }, String(n));
+
+  function pion(u, rouge) {
+    const p = creer("div", { className: "pion" + (rouge ? " rouge" : "") }, image(PAGE.images[u.nom], u.nom));
+    if (u.gear) p.append(image(PAGE.gears[u.gear].image, PAGE.gears[u.gear].nom, "gear-pose"));
+    p.append(creer("span", { className: "tiers" }, ...u.tiers.map((t) => image(PAGE.tiers[u.nom][t - 1], `Amélioration ${t}`))));
+    return p;
+  }
+
+  function plateau() {
+    const tenue = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
+    const poser = geste && (geste.genre === "carte" ? !maUnite(e.main[geste.place]) : tenue && tenue.neuve);
+    el("vu").tBodies[0].replaceChildren(...PAGE.carte.map((ligne, y) => creer("tr", {}, ...[...ligne].map((c, x) => {
+      const td = creer("td"), b = creer("button", { type: "button", onclick: () => cliquer(x, y) });
+      if (c !== ".") b.innerHTML = `<svg class="terrain" aria-hidden="true"><use href="#t-${c}"/></svg>`;
+      const mienne = e.unites.find((u) => u.x === x && u.y === y), adverse = e.adverses.find((u) => u.x === x && u.y === y);
+      if (mienne) b.append(pion(mienne, false));
+      if (adverse) b.append(pion(adverse, true));
+      const libre = e.libres.some(([a, d]) => a === x && d === y);
+      b.disabled = !mienne && !(poser && libre);
+      if (poser && libre) td.className = "libre";
+      if (mienne && geste && (geste.genre === "gear" ? !mienne.gear : geste.nom === mienne.nom)) td.className = "libre";
+      b.setAttribute("aria-label", mienne ? mienne.nom : `Colonne ${x + 1}, ligne ${y + 1}`);
+      td.append(b);
+      return td;
+    }))));
+  }
+
+  function cliquer(x, y) {
+    const u = e.unites.find((v) => v.x === x && v.y === y);
+    if (u && geste && geste.genre === "gear") { u.gear ? message("Cette unité a déjà un Gear.", true) : agir("poser_gear", geste.gear, u.nom); return; }
+    if (u) { geste = geste && geste.nom === u.nom ? null : { genre: "unite", nom: u.nom }; montrer(); return; }
+    if (geste && geste.genre === "carte") agir("acheter", geste.place, x, y);
+    if (geste && geste.genre === "unite") agir("deplacer", geste.nom, x, y);
+  }
+
+  function coeurs(n) { return "♥".repeat(Math.max(0, n)) + "♡".repeat(3 - Math.max(0, n)); }
+
+  function montrer() {
+    el("film").hidden = true;
+    el("vu").hidden = false;
+    el("achats").hidden = false;
+    el("apres").hidden = true;
+    el("info-toi").textContent = `${coeurs(e.coeurs)}  ${e.energie} énergie`;
+    el("info-adverse").textContent = `${coeurs(e.coeurs_adverses)}  ${e.energie_adverse} énergie, ${e.manche > 1 ? "équipe du dernier combat" : "équipe encore cachée"}`;
+    plateau();
+
+    el("main").replaceChildren(...e.main.map((nom, place) => {
+      if (!nom) return creer("span", { className: "vide" }, creer("small", {}, "vide"));
+      const posee = maUnite(nom), trop = PAGE.couts[nom] > e.energie, plein = posee && !e.possibles[nom].length;
+      const b = creer("button", { type: "button", disabled: trop || plein, onclick: () => { geste = geste && geste.place === place ? null : { genre: "carte", place }; montrer(); } },
+        image(PAGE.images[nom], ""), prix(PAGE.couts[nom]), creer("small", {}, nom), creer("small", { className: "aide" }, plein ? "au maximum" : trop ? "trop cher" : posee ? "améliorer" : "poser"));
+      b.setAttribute("aria-pressed", String(Boolean(geste && geste.place === place)));
+      return b;
+    }));
+
+    const carte = geste && geste.genre === "carte" ? e.main[geste.place] : null;
+    el("ameliorer").replaceChildren(...(carte && maUnite(carte) ? e.possibles[carte].map((t) => creer("button", { type: "button", className: "choix-tier", onclick: () => agir("ameliorer", geste.place, t) },
+      image(PAGE.tiers[carte][t - 1], ""), creer("span", {}, PAGE.textes[carte][t - 1] || "?"))) : []));
+
+    el("tes-gears").replaceChildren(...(e.gears.length ? e.gears.map((g) => {
+      const b = creer("button", { type: "button", className: "gear-choix", onclick: () => { geste = geste && geste.gear === g ? null : { genre: "gear", gear: g }; montrer(); } }, image(PAGE.gears[g].image, ""), PAGE.gears[g].nom);
+      b.setAttribute("aria-pressed", String(Boolean(geste && geste.gear === g)));
+      return b;
+    }) : [creer("span", { className: "aide" }, "Tes deux Gears sont posés.")]));
+
+    const u = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
+    el("unite").replaceChildren(...(u ? [creer("h2", {}, u.nom), creer("div", { className: "barre" },
+      ...(u.neuve && !u.offerte ? [creer("button", { type: "button", onclick: () => agir("revendre", u.nom) }, `Revendre (+${PAGE.couts[u.nom] * (1 + u.tiers.length)})`)] : []),
+      ...(u.gear_neuf ? [creer("button", { type: "button", onclick: () => agir("reprendre_gear", u.nom) }, "Reprendre le Gear")] : []))] : []));
+
+    el("relancer").textContent = `Relancer les cartes (${e.relances})`;
+    el("relancer").disabled = !e.relances;
+    message(!geste ? `Manche ${e.manche}. Choisis une carte, un Gear ou une de tes unités.`
+      : geste.genre === "gear" ? "Clique sur l'unité qui le portera."
+      : carte ? (maUnite(carte) ? "Choisis l'amélioration." : "Clique sur une case jaune pour la poser.")
+      : u.neuve ? "Clique sur une case jaune pour la déplacer." : "Elle ne peut plus bouger : elle a déjà combattu.");
+  }
+
+  // ---------------------------------------------------------------- Combat
+  let filmPret = null;
+  function preparerFilm() {
+    filmPret = new Promise((ok) => window.addEventListener("message", (ev) => {
+      if (ev.origin === location.origin && ev.source === el("film").contentWindow && ev.data === "pret") ok();
+    }));
+    el("film").src = PAGE.simulateur + "?match";
+  }
+
+  el("pret").onclick = async () => {
+    if (occupe) return;
+    occupe = true;
+    el("achats").hidden = true;
+    message("L'IA fait ses choix...");
+    let r;
+    try { r = await demander("combattre"); }
+    catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
+    e = r.etat;
+    manches.push(r);
+    el("vu").hidden = true;
+    el("film").hidden = false;
+    await filmPret;
+    el("film").contentWindow.postMessage({ carte: PAGE.ia.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
+    const suite = creer("button", { type: "button", id: "suite", onclick: apresCombat }, "Continuer");
+    el("apres").replaceChildren(suite);
+    el("apres").hidden = false;
+    message("Regarde le combat, puis continue.");
+  };
+
+  function apresCombat() {
+    const r = manches[manches.length - 1], n = manches.length;
+    const pourcent = (v) => Math.round(v * 100) + " %";
+    const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
+    el("historique").prepend(creer("details", { open: true },
+      creer("summary", {}, `Manche ${n} ${fin} : ce que l'IA a fait`),
+      creer("p", { className: "aide" }, `Avant ce combat, elle pensait avoir ${pourcent(r.decisions[r.decisions.length - 1].chances)} de chances de gagner le match.`),
+      creer("ol", {}, ...r.decisions.map((d) => creer("li", {}, d.phrase + " ", creer("span", { className: "aide" }, `sûre à ${pourcent(d.confiance)}`))))));
+    [...el("historique").children].slice(1).forEach((d) => { d.open = false; });
+    occupe = false;
+    if (!e.fini) { montrer(); return; }
+    el("info-toi").textContent = coeurs(e.coeurs);
+    el("info-adverse").textContent = coeurs(e.coeurs_adverses);
+    message("");
+    el("apres").replaceChildren(
+      creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "L'IA gagne le match." : "Match nul."),
+      creer("button", { type: "button", id: "suite", onclick: commencer }, "Nouveau match"));
+  }
+
+  async function commencer() {
+    occupe = true;
+    manches.length = 0;
+    el("historique").replaceChildren();
+    e = await demander("nouvelle", { partie: { stats: PAGE.stats, couts: PAGE.couts, carte: PAGE.carte, graine: Math.floor(Math.random() * 1e9) } });
+    geste = null;
+    occupe = false;
+    montrer();
+  }
+
+  el("relancer").onclick = () => agir("relancer");
+  const adresse = (a) => new URL(a, location.href).href;
+  preparerFilm();
+  demander("charger", { cerveau: adresse(PAGE.cerveau), python: Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)])) })
+    .then(commencer)
+    .catch((erreur) => { message("L'IA n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); });
+})();

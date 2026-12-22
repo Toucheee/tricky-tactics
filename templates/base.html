@@ -18,6 +18,7 @@
   <a href="{{ url_for('regles', cle='gears') }}" {% if ici == '/regles/gears' %}class="ici"{% endif %}>Gears</a>
   <a href="{{ url_for('cartes') }}" {% if ici == '/cartes' %}class="ici"{% endif %}>Cartes</a>
   <a href="{{ url_for('toutes_les_regles') }}" {% if ici.startswith('/regles') and ici != '/regles/gears' %}class="ici"{% endif %}>Règles</a>
+  {% if ia_prete %}<a href="{{ url_for('ia') }}" {% if ici in ('/ia', '/jouer', '/ia/direct') %}class="ici"{% endif %}>L'IA</a>{% endif %}
   <a id="alerte" href="{{ url_for('doutes') }}" title="Doutes à vérifier"
      aria-label="Doutes à vérifier : {{ doutes_ouverts }}">&#9888;&#xFE0E; {{ doutes_ouverts }}</a>
 </div>

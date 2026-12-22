@@ -1,6 +1,9 @@
 """Le site local. Pour le lancer : double-clic sur lancer.bat."""
 
+import json
 import re
+import sqlite3
+import time
 from pathlib import Path
 
 from flask import Flask, Response, abort, redirect, render_template, request, url_for
@@ -33,6 +36,7 @@ def variables_communes():
     """Disponible dans toutes les pages."""
     return {"doutes_ouverts": stockage.nombre_doutes_ouverts(),
             "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image,
+            "ia_prete": lire_ia() is not None,
             "bulles": bulles()}
 
 
@@ -145,14 +149,18 @@ def simulateur():
              for champ in SECTIONS["gears"]["champs"]}
     page = {"unites": unites, "stats": stats, "gears": gears,
             "cartes": stockage.lire_json("cartes.json", {}), "terrains": TERRAINS,
-            "moteur": url_for("moteur"), "static": url_for("static", filename="")}
+            "moteur": url_for("moteur", nom="combat"), "static": url_for("static", filename="")}
     return render_template("simulateur.html", page=page)
 
 
-@app.get("/combat.py")
-def moteur():
-    """Le moteur de combat, lu par le navigateur."""
-    texte = Path(combat.__file__).read_text(encoding="utf-8")
+# Les fichiers Python lus par le navigateur. Les deux derniers servent à jouer contre l'IA.
+POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py", "partie": "ia/partie.py"}
+
+
+@app.get("/<any(" + ", ".join(POUR_NAVIGATEUR) + "):nom>.py")
+def moteur(nom):
+    """Le moteur de combat et les règles du match."""
+    texte = (Path(__file__).parent / POUR_NAVIGATEUR[nom]).read_text(encoding="utf-8")
     return Response(texte, mimetype="text/plain")
 
 
@@ -253,6 +261,86 @@ def doutes():
         else:
             categories.setdefault(doute["categorie"], []).append(doute)
     return render_template("doutes.html", categories=categories, resolus=resolus)
+
+
+# --- L'IA -----------------------------------------------------------------------------
+
+BASE_IA = Path(__file__).parent / "ia" / "resultats" / "matchs.db"
+PAQUET = 4000          # un point de la courbe = 4000 matchs
+
+
+def images_ia(donnees, noms):
+    """Les images dont les pages de l'IA ont besoin."""
+    return {"images": {nom: image("unites", nom) for nom in noms},
+            "tiers": {nom: [image("effets", nom, f"-t{t}") for t in (1, 2, 3)] for nom in noms},
+            "gears": {champ["cle"]: {"nom": champ["nom"], "image": image("gears-plats", champ["nom"])}
+                      for champ in SECTIONS["gears"]["champs"]}}
+
+
+def lire_ia():
+    """La sélection fabriquée par ia/evaluer.py, ou None si l'IA n'a pas encore été mesurée."""
+    fichier = Path(app.static_folder) / "ia" / "index.json"
+    return json.loads(fichier.read_text(encoding="utf-8")) if fichier.is_file() else None
+
+
+@app.get("/ia")
+def ia():
+    donnees, index = stockage.charger(), lire_ia()
+    if index is None:
+        abort(404)
+    carte = stockage.lire_json("cartes.json", {})[index["carte"]]
+    page = {"ia": index, "carte": carte, "dossier": url_for("static", filename="ia/"),
+            "simulateur": url_for("simulateur"), **images_ia(donnees, index["deck"])}
+    return render_template("ia.html", ia=index, page=page)
+
+
+@app.get("/jouer")
+def jouer_contre_ia():
+    donnees, index = stockage.charger(), lire_ia()
+    if index is None:
+        abort(404)
+    fiches = {nom: donnees["tricksters"][nom] for nom in index["deck"]}
+    page = {"ia": {cle: index[cle] for cle in ("carte", "deck", "meilleure")},
+            "carte": stockage.lire_json("cartes.json", {})[index["carte"]],
+            "stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in fiches.items()},
+            "couts": {nom: f["cout"] for nom, f in fiches.items()},
+            "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
+            "python": {nom: url_for("moteur", nom=nom) for nom in POUR_NAVIGATEUR},
+            "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
+            "simulateur": url_for("simulateur"), **images_ia(donnees, index["deck"])}
+    return render_template("jouer.html", ia=index, page=page)
+
+
+@app.get("/ia/direct")
+def direct():
+    """L'entraînement en direct. Seulement sur le PC : la base n'est pas sur internet."""
+    donnees = stockage.charger()
+    return render_template("direct.html", page={"source": url_for("direct_json"),
+                                                **images_ia(donnees, donnees["tricksters"])})
+
+
+@app.get("/ia/direct.json")
+def direct_json():
+    if not BASE_IA.is_file():
+        return {"matchs": 0, "versions": 0, "points": [], "derniers": [], "en_cours": False, "heure": time.time()}
+    base = sqlite3.connect(f"file:{BASE_IA.as_posix()}?mode=ro", uri=True)
+    try:
+        points = []
+        for paquet, *scores in base.execute(
+                "select id / ?, avg(case adversaire when 'hasard' then resultat = 1 end),"
+                " avg(case adversaire when 'simple' then resultat = 1 end),"
+                " avg(case when adversaire not in ('hasard', 'simple') then resultat = 1 end)"
+                " from matchs where genre = 'entrainement' group by 1 having count(*) > 1000", (PAQUET,)):
+            points.append(dict(zip(("hasard", "simple", "elle"), scores), x=(paquet + 1) * PAQUET))
+        derniers = [{"adversaire": a, "resultat": r, "manches": m, "equipe": json.loads(e), "equipe_adverse": json.loads(f)}
+                    for a, r, m, e, f in base.execute("select adversaire, resultat, manches, equipe, equipe_adverse"
+                                                      " from matchs where genre = 'entrainement' order by id desc limit 12")]
+        return {"matchs": base.execute("select count(*) from matchs").fetchone()[0],
+                "versions": base.execute("select count(*) from versions").fetchone()[0],
+                "points": points, "derniers": derniers, "heure": time.time(),
+                "en_cours": time.time() - BASE_IA.stat().st_mtime < 60}
+    finally:
+        base.close()
 
 
 @app.post("/doutes/<id>")

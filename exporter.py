@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 import stockage
-from app import app
+from app import POUR_NAVIGATEUR, app, lire_ia
 from champs import SECTIONS
 
 # L'adresse du site : https://toucheee.github.io/tricky-tactics/
@@ -25,7 +25,9 @@ def fichier_pour(adresse, sortie):
 
 
 def exporter(sortie):
-    pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes"]
+    pages = ["/", "/unites", "/regles-du-jeu", "/cartes", "/doutes"]
+    pages += [f"/{nom}.py" for nom in POUR_NAVIGATEUR]
+    pages += ["/ia", "/jouer"] if lire_ia() else []
     pages += [f"/regles/{cle}" for cle in SECTIONS]
     pages += [f"/trickster/{quote(nom)}" for nom in stockage.charger()["tricksters"]]
 

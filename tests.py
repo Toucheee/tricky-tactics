@@ -6,6 +6,7 @@ Elles utilisent un dossier temporaire : tes vraies données ne sont pas touchée
 import json
 import random
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,7 +44,8 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
+        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes",
+                 "/match.py", "/vue.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
@@ -910,6 +912,54 @@ class TestMatch(unittest.TestCase):
                     self.assertEqual(len(cases), len(set(cases)))
                     self.assertTrue(all(4 <= y <= 7 and len(u["tiers"]) <= 2 for u in j.unites for y in [u["y"]]))
             self.assertLessEqual(len(m.resultats), 5)
+
+
+class TestPartieContreIA(unittest.TestCase):
+    """ia/partie.py et ia/vue.py, comme la page « Jouer contre l'IA » les utilise."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).parent / "ia"))
+        import partie
+        self.partie = partie
+        donnees = stockage.charger()["tricksters"]
+        self.depart = {"stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in donnees.items()},
+                       "couts": {nom: f["cout"] for nom, f in donnees.items()},
+                       "carte": stockage.lire_json("cartes.json", {})["Lineup"]}
+
+    def test_matchs_entiers(self):
+        hasard = random.Random(7)
+        for graine in range(6):
+            etat = json.loads(self.partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
+            while not etat["fini"]:
+                for place, nom in enumerate(etat["main"]):       # le joueur pose ce qu'il peut
+                    if nom and self.depart["couts"][nom] <= etat["energie"] and not any(u["nom"] == nom for u in etat["unites"]):
+                        etat = json.loads(self.partie.agir(json.dumps(["acheter", place, *etat["libres"][0]])))
+                        break
+                prete = False
+                while not prete:                                 # l'IA joue n'importe quoi de permis
+                    vue, permises = json.loads(self.partie.vue_ia())
+                    self.assertEqual(len(vue), self.partie.vue.VUE)
+                    prete, _ = json.loads(self.partie.jouer_ia(hasard.choice(permises)))
+                fait = json.loads(self.partie.combattre())
+                etat = json.loads(self.partie.etat())
+                self.assertEqual(etat["resultats"][-1], fait["gagnant"])
+                # Le simulateur de la page doit montrer le même gagnant.
+                combat.STATS.update(self.depart["stats"])
+                vu = json.loads(combat.simuler(json.dumps({"equipes": fait["equipes"], "carte": self.depart["carte"], "premier": fait["premier"]})))
+                self.assertEqual(vu["gagnant"], fait["gagnant"])
+
+    def test_le_joueur_ne_voit_pas_les_achats_en_cours(self):
+        self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))
+        avant = self.partie.etat()
+        while not json.loads(self.partie.jouer_ia(json.loads(self.partie.vue_ia())[1][-1]))[0]:
+            if len(json.loads(self.partie.vue_ia())[1]) == 1:
+                break
+        self.assertEqual(avant, self.partie.etat())
+
+    def test_achat_interdit(self):
+        self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))
+        with self.assertRaises(ValueError):
+            self.partie.agir(json.dumps(["acheter", 0, 0, 0]))   # chez l'adversaire
 
 
 if __name__ == "__main__":

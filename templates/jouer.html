@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block titre %}Jouer contre l'IA{% endblock %}
+{% block contenu %}
+<div id="partie">
+  <section aria-label="Plateau">
+    <h1>Jouer contre l'IA</h1>
+    <p class="camp adverse"><b>L'IA</b> <span id="info-adverse"></span></p>
+    <div id="scene">
+      <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
+      <iframe id="film" title="Le combat" hidden></iframe>
+    </div>
+    <p class="camp toi"><b>Toi</b> <span id="info-toi"></span></p>
+  </section>
+  <section id="commandes" aria-label="Tes choix">
+    <p id="message" role="status">Chargement...</p>
+    <div id="achats" hidden>
+      <h2>Tes cartes</h2>
+      <div id="main" class="main-ia"></div>
+      <div id="ameliorer"></div>
+      <h2>Tes Gears</h2>
+      <div id="tes-gears" class="barre"></div>
+      <div id="unite"></div>
+      <div class="barre fin-manche">
+        <button type="button" id="pret">Combat !</button>
+        <button type="button" id="relancer"></button>
+      </div>
+    </div>
+    <div id="apres" hidden></div>
+    <div id="historique"></div>
+    <details><summary>Règles de ce match</summary>
+      <p>Les deux joueurs ont le même deck : {{ ia.deck|join(", ") }}. 3 cœurs chacun, 7 d'énergie par manche, 1 de plus après une défaite.</p>
+      <p>L'IA ne voit jamais tes cartes, tes Gears cachés ni tes achats en cours. Elle voit ce que toi tu vois d'elle.</p>
+      <p>À égalité parfaite, le joueur qui agit en premier est tiré au sort. Si les deux équipes tombent ensemble, chacun perd un cœur (supposé).</p>
+    </details>
+  </section>
+</div>
+<script type="application/json" id="donnees">{{ page|tojson }}</script>
+<script src="{{ url_for('static', filename='jouer.js') }}"></script>
+{% endblock %}

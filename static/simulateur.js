@@ -23,6 +23,9 @@
       u("Batter", 0, 4, 7), u("Lobber", 1, 0, 0, [1])] },
   };
 
+  // Vrai quand cette page est montrée dans la page « Jouer contre l'IA » (voir tout en bas).
+  const integre = window.parent !== window && location.search === "?match";
+
   // ---------------------------------------------------------------- État
   let equipes = [], carte = Object.keys(PAGE.cartes)[0];
   let armee = null;        // nom de l'unité prise dans la réserve
@@ -156,7 +159,7 @@
     montrerPortee();
     boutons();
     history.replaceState(null, "", versLien());
-    ecrireMemoire("dernier", copie());
+    if (!integre) ecrireMemoire("dernier", copie());
     dessiner();
   }
 
@@ -447,7 +450,8 @@
   });
 
   // ---------------------------------------------------------------- Lecture du combat
-  const copieMoteur = () => ({ carte: lignes(), equipes: copie().equipes });
+  const copieMoteur = () => ({ carte: lignes(), equipes: copie().equipes, premier: premierCamp });
+  let premierCamp = 0;     // le camp qui agit en premier au même instant (choisi par la page du match)
 
   el("lancer").addEventListener("click", async () => {
     if (combat) {
@@ -772,6 +776,21 @@
     el("temps").value = t;
     boutons(); dessiner();
   });
+
+  // ---------------------------------------------------------------- Dans la page « Jouer contre l'IA »
+  // Cette page montre ses combats ici, dans un cadre : elle envoie les équipes, on lance tout de suite.
+  if (integre) {
+    document.body.classList.add("integre");
+    const prevenir = (quoi) => window.parent.postMessage(quoi, location.origin);
+    window.addEventListener("message", (ev) => {
+      if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data.equipes) return;
+      charger({ carte: ev.data.carte, equipes: ev.data.equipes });
+      premierCamp = ev.data.premier;
+      const attendre = () => (moteurPret ? el("lancer").click() : setTimeout(attendre, 100));
+      attendre();
+    });
+    window.addEventListener("load", () => prevenir("pret"));
+  }
 
   // ---------------------------------------------------------------- Départ
   const premier = depuisLien(location.hash) || verifier(lireMemoire("dernier", null)) || verifier(EXEMPLES["Exemple : 5 contre 5"]);

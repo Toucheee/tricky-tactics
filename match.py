@@ -191,7 +191,8 @@ class Match:
     def combattre(self):
         """Joue le combat de la manche, puis prépare la suivante. Rend le camp gagnant."""
         # À égalité parfaite, on ne sait pas qui joue en premier : tiré au sort (supposé).
-        c = combat.Combat(self.stats, self.equipe(0) + self.equipe(1), self.carte, 1, self.hasard(2), False)
+        self.premier = self.hasard(2)
+        c = combat.Combat(self.stats, self.equipe(0) + self.equipe(1), self.carte, 1, self.premier, False)
         self.finir_manche(c.jouer())
         return self.resultats[-1]
 

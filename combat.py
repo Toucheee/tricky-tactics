@@ -1628,11 +1628,10 @@ def charger_stats(texte):
 def simuler(texte):
     """Un combat complet, avec son journal et le gagnant dans les 2 cas possibles."""
     demande = json.loads(texte)
-    combat = Combat(STATS, demande["equipes"], demande.get("carte"))
+    premier = demande.get("premier", 0)      # dans un match contre l'IA, il est tiré au sort
+    combat = Combat(STATS, demande["equipes"], demande.get("carte"), 1, premier)
     gagnants = [combat.jouer()]
-    for cote, premier in VARIANTES[1:]:
-        gagnants.append(Combat(STATS, demande["equipes"], demande.get("carte"),
-                               cote, premier, False).jouer())
+    gagnants.append(Combat(STATS, demande["equipes"], demande.get("carte"), 1, 1 - premier, False).jouer())
     return json.dumps({"gagnant": gagnants[0], "gagnants": gagnants, "duree": combat.t,
                        "unites": combat.depart, "journal": combat.journal,
                        "bilan": combat.bilan()})

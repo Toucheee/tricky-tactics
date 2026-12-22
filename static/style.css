@@ -290,3 +290,98 @@ button:disabled:hover { background: var(--bleu); }
   #cote-resultat { margin-top: 18px; }
   #verdict { min-height: 0; }
 }
+
+/* L'IA */
+.scores { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.scores li { padding: 8px 14px; background: var(--panneau); border: 1px solid var(--bord); }
+.scores b { font: 24px "Lilita One", Verdana, sans-serif; margin-right: 4px; }
+.gros-bouton { display: inline-block; padding: 8px 16px; font: 17px "Lilita One", Verdana, sans-serif; color: #fff; text-decoration: none; background: #2f8a45; border: 1px solid #0a0c10; }
+.gros-bouton:hover { background: #3aa856; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.legende span { display: flex; align-items: center; gap: 7px; }
+.legende i { width: 16px; height: 3px; }
+#courbe { padding: 10px 14px; background: var(--panneau); border: 1px solid var(--bord); }
+#courbe svg { display: block; max-width: 100%; }
+#courbe text { fill: var(--discret); font-size: 11px; }
+#courbe .repere { stroke: var(--bord); }
+#courbe .viseur { stroke: var(--texte); }
+.equipe-fin span { display: inline-flex; align-items: center; margin-right: 12px; }
+.equipe-fin img:not(.mini) { width: 20px; height: 20px; }
+/* Revoir un match, ou jouer contre elle */
+#revoir { --case: clamp(40px, calc((100vh - 260px) / 8), 72px); display: grid; grid-template-columns: 230px auto minmax(280px, 1fr); gap: 0 26px; align-items: start; }
+#partie { --case: clamp(40px, calc((100vh - 210px) / 8), 86px); display: grid; grid-template-columns: auto minmax(300px, 620px); gap: 0 32px; align-items: start; padding-top: 12px; }
+#partie h1 { margin: 0 0 6px; font-size: 24px; }
+#partie h2 { margin: 16px 0 8px; }
+#vu { margin: 0; border: 4px solid #2f6b3a; }
+#vu td { position: relative; width: var(--case); height: var(--case); padding: 0; border: 0; }
+#vu :where(td) { background: #9fbdc2; }
+#vu :where(tr:nth-child(odd) td:nth-child(even), tr:nth-child(even) td:nth-child(odd)) { background: #86a0a4; }
+#vu td > .terrain, #vu button > .terrain { padding: 8%; }
+#vu button { position: absolute; inset: 0; width: 100%; padding: 0; background: none; border: 0; }
+#vu button:disabled { opacity: 1; }
+#vu td.libre { box-shadow: inset 0 0 0 3px var(--jaune); }
+#vu td.libre:hover { background: #d9c98a; }
+#vu em { position: absolute; z-index: 2; left: 3px; top: 1px; font: bold 11px Verdana, sans-serif; color: #000; background: var(--jaune); padding: 0 3px; }
+.pion { position: absolute; inset: 0; background: radial-gradient(closest-side, #2f7ee0 78%, transparent 80%); }
+.pion.rouge { background: radial-gradient(closest-side, #c22747 78%, transparent 80%); }
+.pion.fantome { opacity: .7; outline: 3px dashed var(--jaune); outline-offset: -3px; }
+.pion > img:first-child { display: block; width: 100%; height: 100%; padding: 12%; object-fit: contain; }
+.pion .tiers { position: absolute; left: 0; right: 0; bottom: 1px; display: flex; justify-content: center; gap: 1px; }
+.pion .tiers img { width: 28%; }
+.pion .gear-pose { position: absolute; right: 0; top: 0; width: 36%; }
+#liste-matchs { max-height: calc(var(--case) * 8 + 40px); margin: 8px 0; padding: 0; overflow-y: auto; list-style: none; }
+#liste-matchs button { display: grid; width: 100%; margin-bottom: 3px; padding: 5px 9px; text-align: left; background: var(--panneau); }
+#liste-matchs button:hover { background: #34405a; }
+#liste-matchs button[aria-pressed="true"] { background: #34405a; outline: 2px solid var(--jaune); outline-offset: -2px; }
+#liste-matchs small, .aide small { color: var(--discret); }
+#filtre { width: 100%; }
+#etape { flex: 1; min-width: 60px; accent-color: var(--jaune); }
+#pensee h4 { margin: 16px 0 6px; font: 15px "Lilita One", Verdana, sans-serif; }
+.manches button { display: grid; background: #2d3543; }
+.manches button[aria-pressed="true"] { outline: 2px solid var(--jaune); }
+.issue { margin: 14px 0; font: 24px/1.2 "Lilita One", Verdana, sans-serif; }
+.barres { margin: 0; padding: 0; list-style: none; max-width: 520px; }
+.barres li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-bottom: 7px; }
+.barres div { grid-column: 1 / -1; height: 8px; background: var(--ligne); }
+.barres i { display: block; height: 100%; background: #5b6a80; }
+.barres .choisi i { background: var(--jaune); }
+.barres.chances i { background: #3987e5; }
+.main-ia { display: flex; flex-wrap: wrap; gap: 8px; }
+.main-ia > * { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 96px; min-height: 92px; padding: 6px 4px; text-align: center; background: var(--panneau); border: 1px solid var(--bord); }
+#partie .main-ia > * { width: 124px; min-height: 134px; }
+.main-ia img { width: 56px; height: 56px; object-fit: contain; }
+#partie .main-ia img { width: 72px; height: 72px; }
+.main-ia button { background: var(--bleu); border: 2px solid #0a0c10; }
+.main-ia button[aria-pressed="true"], .gear-choix[aria-pressed="true"] { background: #b98a00; border-color: var(--jaune); }
+.main-ia .aide { color: #dbe6f3; }
+.main-ia .vide { color: var(--discret); border-style: dashed; }
+.choix-tier { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 6px; padding: 7px 10px; text-align: left; line-height: 1.4; }
+.choix-tier img { flex: none; width: 42px; height: 42px; }
+.gear-choix { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; }
+.gear-choix img { width: 36px; height: 36px; object-fit: contain; }
+.fin-manche { margin-top: 20px; }
+#pret, #suite { padding: 9px 22px; font: 19px "Lilita One", Verdana, sans-serif; background: #2f8a45; }
+#pret:hover, #suite:hover { background: #3aa856; }
+#historique li { margin: 2px 0; }
+#film { display: block; width: calc(var(--case) * 5 + 8px); height: calc(var(--case) * 8 + 58px); border: 0; }
+#film[hidden], #vu[hidden] { display: none; }
+.places { display: grid; grid-template-columns: repeat(5, 13px); gap: 1px; }
+.places i { height: 13px; background: var(--jaune); }
+#habitudes .effet div { white-space: nowrap; }
+#par-manche { width: auto; margin-top: 14px; }
+/* Le simulateur montré dans la page du match : seulement le plateau et la lecture */
+.integre #haut, .integre #reserve, .integre #cote-resultat, .integre #bas, .integre h1, .integre .camp, .integre #arene > .barre:not(#lecture), .integre #retour, .integre #message { display: none; }
+.integre #page { padding: 0; }
+.integre #simu { --case: calc((100vw - 8px) / 5); display: block; padding: 0; }
+.integre #plateau button { pointer-events: none; }
+.integre #lecture { margin-top: 8px; flex-wrap: nowrap; }
+@media (max-width: 1080px) {
+  #revoir { grid-template-columns: auto minmax(260px, 1fr); }
+  #revoir > section:first-child { grid-column: 1 / -1; }
+  #liste-matchs { display: flex; gap: 6px; overflow-x: auto; }
+  #liste-matchs button { width: 170px; }
+}
+@media (max-width: 760px) {
+  #revoir, #partie { --case: min(calc((100vw - 28px) / 5), 64px); display: block; }
+  #partie .main-ia > * { flex: 1; width: 0; }
+}

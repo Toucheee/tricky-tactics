@@ -29,6 +29,7 @@ C'est la version complète, avec les formulaires.
 | `combat.py` | Le moteur de combat : toutes les règles du jeu, sans affichage |
 | `match.py` | Un match complet : énergie, cartes, relances, Gears, cœurs |
 | `bots.py` | Trois bots simples, pour tester les règles et mesurer l'IA |
+| `ia/` | L'IA : voir « L'IA » plus bas |
 | `plateau.py` | Le dessin de la portée d'une unité |
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
@@ -39,6 +40,30 @@ C'est la version complète, avec les formulaires.
 | `exporter.py` | Fabrique la version web dans `site/` |
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
+
+## L'IA
+
+Elle apprend seule, en jouant dans le simulateur : +1 si elle gagne le match, -1 si elle le perd, rien d'autre.
+Premier essai : une carte (Lineup), un deck, le même pour les deux joueurs.
+
+- **Jouer contre elle** : page « L'IA » du site, bouton « Jouer contre elle ».
+- **Revoir ses matchs** : même page. Chaque décision montre ses hésitations et ses chances de gagner, selon elle.
+- **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Elle reprend où elle en était.
+- **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.
+- **Mesurer les nouvelles versions et mettre à jour la page** : double-clic sur `ia/evaluer.bat`.
+- **Toute la base** : `ia/resultats/matchs.db` (SQLite, seulement sur le PC). Les tables sont décrites dans `ia/journal.py`.
+
+| Fichier | Rôle |
+|---|---|
+| `ia/vue.py` | Ce qu'elle voit et les décisions possibles (199 numéros, dont 128 jouables sur Lineup) |
+| `ia/duel.py`, `ia/entrainer.py` | Les matchs d'entraînement et la méthode (PPO, avec Stable-Baselines3) |
+| `ia/reseau.py` | Son cerveau, sans PyTorch : deux réseaux de 2 couches de 256 neurones |
+| `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
+| `ia/partie.py`, `static/moteur-match.js` | Le match contre elle, dans le navigateur |
+| `ia/tests_ia.py` | Ses vérifications |
+
+Les outils (PyTorch, Gymnasium, Stable-Baselines3) sont dans un dossier à part : `tricky-ia`, dans le dossier de l'utilisateur.
+Elle joue bien **dans le simulateur** : si le simulateur se trompe, elle apprend l'erreur aussi.
 
 ## Limites
 
@@ -53,7 +78,7 @@ C'est la version complète, avec les formulaires.
 2. [x] Coder le combat (`combat.py`) et la page du simulateur
 3. [ ] Comparer au vrai jeu et corriger les écarts (une dizaine de combats et des trajets filmés rejoués, voir ci-dessous)
 4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs (première version : bouton « Chercher un meilleur placement »)
-5. [ ] Environnement Gymnasium et entraînement avec Stable-Baselines3
+5. [ ] Environnement Gymnasium et entraînement avec Stable-Baselines3 (premier essai fait : une carte, un deck)
 6. [x] Ajouter les Gears, le terrain et les autres unités (faits dès l'étape 2)
 
 ## Fidélité du moteur
