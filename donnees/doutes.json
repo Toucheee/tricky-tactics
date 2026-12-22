@@ -62,30 +62,26 @@
   {
     "id": "vitesse-deplacement",
     "categorie": "Infos absentes des vidéos",
-    "titre": "Vitesse de déplacement des autres unités",
+    "titre": "Vitesse de déplacement",
     "constat": "Tu as raison, elles n'ont pas toutes la même vitesse. Temps par case : 0,7 s (Batter, Farmer, Woodcarver, Assassin), 0,75 s (Bucketeer, Mossy Elk), 0,95 s (Juggernut).",
     "supposition": "",
     "verifier": "Oui, il faut un essai de chaque unité restante, avec au moins 2 sauts. Mets un seul Lobber (T1) ennemi dans un coin du haut, et 5 unités sur ta ligne du bas : celles à longue portée du côté opposé au Lobber, les autres près de lui. 4 essais suffisent.",
-    "unites": [
-      "Archer",
-      "Garden Gnome",
-      "Haymaker",
-      "Dart Thrower",
-      "Slinger",
-      "Scarecrow",
-      "Herbalist",
-      "Leafblower",
-      "Forest Spirit",
-      "Hunter",
-      "Seedling",
-      "Vagabond",
-      "Frog Witch",
-      "Beekeeper",
-      "Hexcaster",
-      "Lobber",
-      "Root Wizard"
-    ],
+    "unites": [],
     "prioritaire": true,
+    "reponse": "Mesuré dans tes vidéos pour les 24 unités : 0,7 s par case pour 17 unités ; 0,75 s pour Bucketeer, Mossy Elk, Scarecrow, Vagabond et Frog Witch ; 0,95 s pour Juggernut et Hunter.",
+    "resolu": true
+  },
+  {
+    "id": "marche-frog-witch",
+    "categorie": "Infos absentes des vidéos",
+    "titre": "Marche de la Frog Witch",
+    "constat": "Ses sauts sont irréguliers : 0,79 s, 0,92 s, 0,78 s puis 0,72 s. Elle a été touchée par le Lobber et elle suivait le Hunter, plus lent.",
+    "supposition": "0,75 s par case, car ses sauts durent autant que ceux des autres unités à 0,75 s.",
+    "verifier": "Filme-la seule sur ta ligne du bas, contre un Lobber sans T1 placé dans le coin opposé en haut.",
+    "unites": [
+      "Frog Witch"
+    ],
+    "prioritaire": false,
     "reponse": "",
     "resolu": false
   },
@@ -266,8 +262,8 @@
       "Leafblower"
     ],
     "prioritaire": true,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Ta réponse : tout est correct.\nStun : ne bouge plus et n'attaque plus. Root : ne bouge plus, mais attaque. Shield : des PV en plus, perdus en premier. Invisible : ne peut pas être visé. Anti-Heal : ne reçoit plus de soins.",
+    "resolu": true
   },
   {
     "id": "gain-mana",
@@ -343,19 +339,18 @@
     "verifier": "Vérifie sur 2 ou 3 fiches que le dessin de portée du site est le même que dans le jeu.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Ta réponse : ça a l'air correct.",
+    "resolu": true
   },
   {
     "id": "zones-ameliorees",
     "categorie": "Portées et zones",
-    "titre": "Zones agrandies",
-    "constat": "« Bigger area » (Seedling T2) et « small area [+4 tiles] » (Herbalist T2) n'ont pas de taille précise. Pour Juggernut, « within 2 tiles » peut être un carré ou un losange.",
-    "supposition": "Herbalist T2 : la cible et les 4 cases qui la touchent. Juggernut : losange.",
-    "verifier": "Active l'amélioration dans le Hub et fais une capture de la zone dessinée.",
+    "titre": "Zones de Juggernut et de Seedling",
+    "constat": "Tu as répondu que les zones sont des croix. C'est réglé pour Herbalist T2 : la cible et les 4 cases qui la touchent. Mais à 2 cases ou plus, une croix peut avoir deux formes.",
+    "supposition": "Un losange (13 cases à 2 de distance), comme la zone du Seedling vue en vidéo, et non une croix fine (9 cases). Avec T1, Juggernut passe à 3 de distance.",
+    "verifier": "Juggernut : un ennemi placé 1 case en diagonale est-il touché ? Si oui, c'est un losange. Pour Seedling T2, jusqu'à combien de cases va l'explosion ?",
     "unites": [
       "Seedling",
-      "Herbalist",
       "Juggernut"
     ],
     "prioritaire": false,
@@ -411,7 +406,7 @@
       "Root Wizard"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Ta réponse : ok. Ses stats seront relues à la prochaine version du jeu.",
+    "resolu": true
   }
 ]

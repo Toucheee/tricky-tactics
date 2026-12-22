@@ -112,7 +112,7 @@ th[aria-sort="descending"]::after { content: " ▼"; }
 .panneau h2 { margin: 0 0 8px; }
 .panneau table { width: 100%; }
 .panneau ul { margin: 6px 0; padding-left: 20px; }
-#gears { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 16px; }
+div#gears { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .gear { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--panneau); border: 1px solid var(--bord); }
 .gear img { width: 84px; height: 84px; object-fit: contain; }
 .gear p { margin: 0; color: var(--discret); }
@@ -123,6 +123,19 @@ th[aria-sort="descending"]::after { content: " ▼"; }
 .doute { margin-bottom: 16px; background: var(--panneau); }
 .doute:target th { background: #7d6620; }
 .doute form button { margin-top: 5px; }
+/* Doutes : jaune = à vérifier, vert = réglé */
+#bilan { display: flex; flex-wrap: wrap; gap: 8px; }
+#bilan a { padding: 5px 14px; color: #000; text-decoration: none; }
+#bilan b { font-size: 17px; }
+#bilan .ouvert, .bande.ouvert { background: var(--jaune); }
+#bilan .regle, .bande.regle { background: var(--vert); }
+.bande { padding: 7px 12px; color: #000; }
+.bande.regle { margin-top: 48px; }
+.doutes + h3 { margin-top: 14px; }
+#table-regles { width: 100%; }
+#table-regles td:first-child { width: 26%; }
+#table-regles tr:target td { background: #7d6620; }
+#table-regles td + td { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; border-width: 0 0 1px; }
 .prioritaire { padding: 0 5px; font-size: 11px; font-weight: normal; color: #fff; background: #b3173a; }
 
 /* Formulaires (version PC) */

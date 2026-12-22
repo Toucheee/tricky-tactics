@@ -3,10 +3,10 @@
 
 {% macro bloc(d) %}
 <table class="doute" id="{{ d.id }}">
-  <tr><th colspan="2">{{ d.titre }}{% if d.prioritaire and not d.resolu %} <span class="prioritaire">prioritaire</span>{% endif %}</th></tr>
+  <tr><th colspan="2">{{ d.titre }}{% if d.prioritaire %} <span class="prioritaire">prioritaire</span>{% endif %}</th></tr>
   <tr><td class="libelle">Constat</td><td>{{ d.constat }}</td></tr>
   {% if d.supposition %}<tr><td class="libelle">Je suppose</td><td>{{ d.supposition }}</td></tr>{% endif %}
-  {% if not d.resolu %}<tr><td class="libelle">À vérifier</td><td>{{ d.verifier }}</td></tr>{% endif %}
+  <tr><td class="libelle">À vérifier</td><td>{{ d.verifier }}</td></tr>
   {% if d.unites %}<tr><td class="libelle">Unités</td><td>
     {% for nom in d.unites %}<a href="{{ url_for('trickster', nom=nom) }}">{{ nom }}</a>{{ ", " if not loop.last }}{% endfor %}</td></tr>{% endif %}
   {% if version_web %}
@@ -15,34 +15,40 @@
   <tr><td class="libelle"><label for="r-{{ d.id }}">Ta réponse</label></td><td>
     <form method="post" action="{{ url_for('repondre_doute', id=d.id) }}">
       <textarea id="r-{{ d.id }}" name="reponse" rows="2">{{ d.reponse }}</textarea>
-      {% if d.resolu %}<button name="action" value="rouvrir">Rouvrir</button>
-      {% else %}<button name="action" value="garder">Enregistrer</button>
-      <button name="action" value="resoudre">Marquer comme réglé</button>{% endif %}
+      <button name="action" value="garder">Enregistrer</button>
+      <button name="action" value="resoudre">Marquer comme réglé</button>
     </form></td></tr>
   {% endif %}
 </table>
 {% endmacro %}
 
 {% block contenu %}
-<h1>Doutes à vérifier ({{ doutes_ouverts }})</h1>
+<h1>Doutes</h1>
+<p id="bilan"><a class="ouvert" href="#a-verifier"><b>{{ doutes_ouverts }}</b> à vérifier</a>
+  <a class="regle" href="#regles"><b>{{ resolus|length }}</b> réglés</a></p>
+
+<h2 id="a-verifier" class="bande ouvert">À vérifier ({{ doutes_ouverts }})</h2>
 <p>Ce que je n'ai pas pu lire ou ce que j'ai dû deviner. {% if version_web %}Le lien « Répondre sur GitHub » ouvre
   un message déjà préparé, visible par tout le monde.{% else %}Réponds ici, puis dis-moi de relire la page :
   je mettrai les données à jour.{% endif %}</p>
-{% if categories %}
-<ul>
-  {% for categorie, liste in categories.items() %}
-  <li><a href="#cat-{{ loop.index }}">{{ categorie }}</a> ({{ liste|length }})</li>
-  {% endfor %}
-</ul>
-{% else %}<p><b>Aucun doute en attente.</b></p>{% endif %}
+{% if not categories %}<p><b>Aucun doute en attente.</b></p>{% endif %}
 
 {% for categorie, liste in categories.items() %}
-<h2 id="cat-{{ loop.index }}">{{ categorie }}</h2>
+<h3>{{ categorie }}</h3>
 <div class="doutes">{% for d in liste|sort(attribute="prioritaire", reverse=true) %}{{ bloc(d) }}{% endfor %}</div>
 {% endfor %}
 
 {% if resolus %}
-<h2>Réglés</h2>
-<div class="doutes">{% for d in resolus %}{{ bloc(d) }}{% endfor %}</div>
+<h2 id="regles" class="bande regle">Réglés ({{ resolus|length }})</h2>
+<p>Rien à faire ici : ces réponses sont déjà dans les données.</p>
+<table id="table-regles">
+  <tr><th>Doute</th><th>Réponse retenue</th></tr>
+  {% for d in resolus %}
+  <tr id="{{ d.id }}"><td>{{ d.titre }}</td><td>
+    <div class="texte">{{ d.reponse }}</div>
+    {% if not version_web %}<form method="post" action="{{ url_for('repondre_doute', id=d.id) }}">
+      <input type="hidden" name="reponse" value="{{ d.reponse }}"><button name="action" value="rouvrir">Rouvrir</button></form>{% endif %}</td></tr>
+  {% endfor %}
+</table>
 {% endif %}
 {% endblock %}

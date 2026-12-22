@@ -42,7 +42,7 @@ C'est la version complète, avec les formulaires.
 
 ## Plan
 
-1. [ ] Relever les données (il reste la vitesse de marche de 17 unités)
+1. [x] Relever les données (les détails à confirmer sont dans la page Doutes)
 2. [ ] Coder le combat seul, avec 3 ou 4 Tricksters
 3. [ ] Comparer au vrai jeu et corriger les écarts
 4. [ ] Simuler des milliers de placements au hasard et garder les meilleurs
@@ -54,11 +54,11 @@ C'est la version complète, avec les formulaires.
 - [x] Taille et forme du plateau : 5 colonnes, 8 lignes, cases carrées
 - [x] Stats de base, passifs et améliorations de 24 unités
 - [x] PV gagnés par amélioration
-- [ ] Vitesse de déplacement (7 unités sur 24)
+- [x] Vitesse de déplacement (24 unités ; Frog Witch à confirmer)
 - [x] Déroulement d'une manche : ressources, nombre d'unités, condition de victoire
 - [x] Règles de ciblage et de déplacement (sauf les égalités)
 - [x] Effets du terrain et des Gears
-- [ ] Mots-clés : il manque Stun, Root, Shield, Invisible et Anti-Heal
+- [x] Mots-clés (Stun, Root, Shield, Invisible et Anti-Heal confirmés par le joueur, en français ; les autres sont les textes du jeu)
 
 ## Décisions
 
