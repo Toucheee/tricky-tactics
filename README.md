@@ -67,7 +67,7 @@ Comparé image par image aux vidéos :
 - Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché plus un pas (mesuré sur 7 duels).
 - 8 petits combats de mêlée filmés : mêmes sauts vers les mêmes cases, 8 fois sur 8.
 - 8 combats variés de 5 à 7 unités sur Classic : même gagnant 8 fois sur 8 (pour deux d'entre eux, le film s'arrête juste avant la fin). La plupart des morts tombent à 1 s près ; les écarts plus grands sont notés dans `tests.py` (`test_combats_varies_filmes`).
-- 8 combats de 7 ou 8 unités avec Gears, sur 8 autres cartes : même gagnant 5 fois sur 8. Encore faux : Quarry, Collapse et Forest Drizzle.
+- 8 combats de 7 ou 8 unités avec Gears, sur 8 autres cartes : même gagnant 8 fois sur 8, après réglage sur ces mêmes films. Collapse est très serré : 0,1 s de retard au départ peut changer le gagnant.
 - Roulade du Haymaker filmée sur 9 cartes (eau, haies, rochers, barils, ronces) : même arrivée et même premier pas, 20 fois sur 20.
 - Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 

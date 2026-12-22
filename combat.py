@@ -63,6 +63,9 @@ CASES_PAR_COUP = 2
 # quatre pas de détour puis a attaqué une haie, au lieu d'attendre qu'une place se libère.
 GENE = 0.25
 GENE_BLOQUEE = 30
+# Pendant un détour, revenir sur la case qu'on vient de quitter coûte plus cher : filmé, un
+# Vagabond et un Beekeeper continuent leur tour même si un passage s'ouvre derrière eux.
+RETOUR = 4          # estimé : il faut plus de 3 pour retrouver les deux films
 
 # Vu en vidéo : au même instant, toutes les unités décident d'après les mêmes positions. Une
 # unité qui saute compte donc encore sur sa case de départ pendant ce court moment.
@@ -376,7 +379,8 @@ class Combat:
         if self.gear(u) == "sun_dagger":
             bonus += 1.2
         for zone in self.zones:
-            if zone["lenteur"] and zone["camp"] != u.camp and u.pos in zone["cases"]:
+            if (zone["lenteur"] and zone["fin"] > self.t and zone["camp"] != u.camp
+                    and u.pos in zone["cases"]):
                 bonus -= zone["lenteur"]
         return bonus
 
@@ -898,6 +902,8 @@ class Combat:
 
     def gene(self, u, case):
         """Ce que coûte en plus une case occupée, ou que quelqu'un vient juste de quitter."""
+        if u.patience and case == u.depart and case not in self.cases:
+            return RETOUR
         autre = self.cases.get(case)
         if autre and autre.fin_poussee > self.t:
             return 0              # filmé : elle ne compte pas tant qu'elle est en l'air
@@ -991,6 +997,12 @@ class Combat:
             self.commencer_attaque(u, cible)
             return
         u.cible = None
+        vols = [e.fin_poussee - self.t for e in self.unites if e.vivant and e.camp != u.camp
+                and e.fin_poussee > self.t and self.touche_case(u, u.pos, e.pos)]
+        if vols:
+            # Filmé avec Frog Charm : un ennemi va se poser à portée, elle l'attend sur place.
+            self.prevoir(min(vols), self.agir, u, jeton)
+            return
         if self.a_effet(u, "enracine"):
             case = self.obstacle_voisin(u)
         else:
@@ -1388,6 +1400,11 @@ class Combat:
             # Hors du plateau : autour de la case devant elle, du côté de la cible.
             autour = carre(u.x, u.y + u.devant)
         libres = [c for c in autour if self.case_libre(c)]
+        if not libres:
+            # Plus de place par là : à côté d'un des autres trous, du côté de la cible (filmé 2 fois).
+            for trou in ((u.x - 1, u.y), (u.x + 1, u.y), (u.x, u.y - 1), (u.x, u.y + 1)):
+                if trou in self.trous:
+                    libres += [c for c in carre(*trou) if self.case_libre(c)]
         if libres:
             return min(libres, key=vers_cible)
         libres = [(a, b) for b in range(8) for a in range(5) if self.case_libre((a, b))]

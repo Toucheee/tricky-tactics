@@ -367,9 +367,10 @@ class TestCombat(unittest.TestCase):
                 self.assertAlmostEqual(vus[nom], temps, delta=1, msg=nom + " dans " + texte)
 
     def test_combats_filmes_autres_cartes(self):
-        """Filmés sur cinq autres cartes, avec des Gears : même gagnant.
-        Les survivants sont vérifiés aussi, sauf à Hoops (le Juggernut meurt dans le jeu, pas ici).
-        Trois autres films donnent encore un autre gagnant : Quarry, Collapse et Forest Drizzle."""
+        """Filmés sur huit autres cartes, avec des Gears : même gagnant.
+        Les survivants sont vérifiés dans quatre combats. Dans les quatre autres (None), une ou
+        plusieurs unités ne meurent pas encore au bon moment. Collapse est un combat très serré :
+        0,1 s de retard au départ suffit à changer le gagnant."""
         for nom_carte, texte, gagnant, survivants in (
             ("Hoops", "Archer 17 13, Farmer 14 2 honey_band_aid, Forest Spirit 36 1, "
              "Juggernut 34 2 strawman, Batter 23 12, Leafblower 20 1 spicy_pepper, "
@@ -391,6 +392,18 @@ class TestCombat(unittest.TestCase):
              "Hexcaster 06 1, Farmer 23 3 strawman, Garden Gnome 32 2, "
              "Assassin 13 1 honey_band_aid, Forest Spirit 41 2", 0,
              ["Archer", "Haymaker", "Hexcaster", "Mossy Elk"]),
+            ("Quarry", "Scarecrow 24 1, Dart Thrower 36 2 frog_charm, Frog Witch 37 2, "
+             "Vagabond 34 3 piranha, Bucketeer 13 1, Slinger 10 3 shell_sprout, "
+             "Beekeeper 23 2, Hunter 11 1 magical_hourglass", 0,
+             None),
+            ("Collapse", "Herbalist 06 13, Farmer 25 12 shadow_veil, Juggernut 34 13, "
+             "Lobber 46 2 spicy_pepper, Scarecrow 22 3, Batter 12 23 frog_charm, "
+             "Root Wizard 31 12, Frog Witch 01 1 acorn_bomb", 0,
+             None),
+            ("Forest Drizzle", "Bucketeer 24 12 piranha, Garden Gnome 35 12, Beekeeper 25 3 shell_sprout, "
+             "Slinger 16 2, Woodcarver 11 12 magical_hourglass, Seedling 13 2 sun_dagger, "
+             "Hunter 20 3", 0,
+             None),
         ):
             c = self.combat_filme(nom_carte, texte)
             self.assertEqual(c.gagnant, gagnant, nom_carte)
@@ -413,9 +426,35 @@ class TestCombat(unittest.TestCase):
         c = self.combat_filme("Forest Drizzle", "Bucketeer 24 12 piranha, Garden Gnome 35 12, "
                               "Beekeeper 25 3 shell_sprout, Slinger 16 2, Woodcarver 11 12 magical_hourglass, "
                               "Seedling 13 2 sun_dagger, Hunter 20 3")
-        self.assertEqual(self.trajet(c, 2)[:4], [(3, 5), (4, 5), (4, 4), (4, 3)])
+        self.assertEqual(self.trajet(c, 2)[:7], [(3, 5), (4, 5), (4, 4), (4, 3), (4, 2), (4, 1), (3, 1)])
         coups = [tuple(ligne[3:5]) for ligne in c.journal if ligne[1:3] == ["attaque", 2]]
         self.assertEqual(coups[0], (4, 2))
+        c = self.combat_filme("Quarry", "Scarecrow 24 1, Dart Thrower 36 2 frog_charm, Frog Witch 37 2, "
+                              "Vagabond 34 3 piranha, Bucketeer 13 1, Slinger 10 3 shell_sprout, "
+                              "Beekeeper 23 2, Hunter 11 1 magical_hourglass")
+        self.assertEqual(self.trajet(c, 3)[:3], [(3, 5), (2, 5), (2, 4)])
+
+    def test_attend_l_ennemi_qui_se_pose(self):
+        """Filmé : le Bucketeer saute avec Frog Charm, le Woodcarver et le Mossy Elk l'attendent."""
+        c = self.combat_filme("Funnel", "Bucketeer 24 13 frog_charm, Slinger 17 1, Herbalist 37 2 acorn_bomb, "
+                              "Assassin 35 2, Woodcarver 22 2 shell_sprout, Dart Thrower 10 1, "
+                              "Frog Witch 31 3 piranha, Mossy Elk 12 1")
+        self.assertEqual(self.trajet(c, 4)[:4], [(2, 3), (2, 4), (2, 5), (2, 6)])
+        self.assertEqual(self.trajet(c, 7)[:4], [(1, 3), (1, 4), (1, 5), (1, 6)])
+
+    def test_trous_des_squelettes(self):
+        """Filmé à Collapse : près du bord, les quatre trous de la Frog Witch T1."""
+        c = self.combat_filme("Collapse", "Herbalist 06 13, Farmer 25 12 shadow_veil, Juggernut 34 13, "
+                              "Lobber 46 2 spicy_pepper, Scarecrow 22 3, Batter 12 23 frog_charm, "
+                              "Root Wizard 31 12, Frog Witch 01 1 acorn_bomb")
+        trous = [ligne[3] for ligne in c.journal if ligne[1:3] == ["zone", "trou"]]
+        self.assertEqual(sorted([tuple(case) for case in trous[0]]), [(0, 2), (1, 1), (1, 3), (2, 2)])
+
+    def test_le_miel_ne_ralentit_plus_une_fois_parti(self):
+        c = self.jouer(self.unite("Beekeeper", 1, 2, 3, [2]), self.unite("Dart Thrower", 0, 2, 4))
+        u = c.unites[1]
+        c.t = c.zones[0]["fin"] + 50
+        self.assertEqual(c.bonus_vitesse(u), 0)
 
     def test_vol_du_lobber(self):
         """Filmé : le tir avance à 5 cases par seconde, il ne dure pas toujours 1 s."""
