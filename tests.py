@@ -10,7 +10,7 @@ from pathlib import Path
 
 import exporter
 import stockage
-from app import app
+from app import app, colorer_effet, image
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
 from plateau import COLONNES, LIGNES, a_portee, dessiner_portee
 
@@ -38,7 +38,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
+        pages = ["/", "/regles-du-jeu", "/cartes", "/doutes"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
@@ -138,6 +138,25 @@ class TestVersionWeb(unittest.TestCase):
                     self.assertTrue(lien.startswith(exporter.PREFIXE + "/"), lien)
                     self.assertTrue(exporter.fichier_pour(lien, sortie).is_file(), lien)
         self.assertFalse(app.config["VERSION_WEB"])
+
+
+class TestAffichage(unittest.TestCase):
+    def test_couleurs_des_effets(self):
+        html = str(colorer_effet("GO! Hat deals 20 DMG. [+8 DMG] <b>"))
+        self.assertIn('<span class="motcle">GO!</span>', html)
+        self.assertIn('<span class="nombre">20 DMG</span>', html)
+        self.assertIn('<span class="bonus">[+8 DMG]</span>', html)
+        self.assertNotIn("<b>", html)  # le texte des fiches ne peut pas ajouter de HTML
+
+    def test_images(self):
+        with app.test_request_context():
+            for nom, fiche in stockage.charger()["tricksters"].items():
+                if fiche["passif_nom"]:
+                    for suffixe in ("-base", "-t1", "-t2", "-t3"):
+                        self.assertIsNotNone(image("effets", nom, suffixe), nom + suffixe)
+            for champ in SECTIONS["gears"]["champs"]:
+                self.assertIsNotNone(image("gears", champ["nom"]), champ["nom"])
+            self.assertIsNone(image("unites", "Inconnu"))
 
 
 class TestPortee(unittest.TestCase):

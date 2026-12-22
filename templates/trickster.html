@@ -2,39 +2,50 @@
 {% import "macros.html" as m %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
-<h1>{{ titre }}</h1>
+<p id="autour">
+  <a href="{{ url_for('trickster', nom=precedente) }}">&larr; {{ precedente }}</a>
+  <a href="{{ url_for('trickster', nom=suivante) }}">{{ suivante }} &rarr;</a>
+</p>
+<div class="fiche">
+  <div class="portrait">
+    {{ m.visage(titre, image("rendus", titre), "rendu") }}
+    <span class="cout">{{ fiche.cout|fr }}</span>
+  </div>
 
-{% for doute in doutes %}
-<p class="note">&#9888;&#xFE0E; <a href="{{ url_for('doutes', _anchor=doute.id) }}">{{ doute.titre }}</a></p>
-{% endfor %}
+  <div class="infos">
+    <h1>{{ titre }}</h1>
+    <ul class="stats">
+      <li>{{ m.icone("i-pv") }}<b>{{ fiche.vie|fr }}{% if fiche.amelioration_vie %} <span class="bonus">+{{ fiche.amelioration_vie|fr }}</span>{% endif %}</b> PV</li>
+      <li>{{ m.icone("i-degats") }}<b>{{ fiche.degats|fr }}</b> dégâts</li>
+      <li>{{ m.icone("i-attaque") }}<b>{{ fiche.intervalle_attaque|fr }} s</b> par attaque</li>
+      <li>{{ m.icone("i-degats") }}<b>{{ dps|fr }}</b> dégâts/s</li>
+      <li>{{ m.icone("i-portee") }}<b>{{ 'contact' if fiche.portee == 1 else fiche.portee|fr }}</b> portée</li>
+      {% if fiche.mana_max != 0 %}<li>{{ m.icone("i-mana") }}<b>{{ fiche.mana_depart|fr }}/{{ fiche.mana_max|fr }}</b> mana</li>{% endif %}
+    </ul>
+    <p class="aide">{% if fiche.amelioration_vie %}+{{ fiche.amelioration_vie|fr }} PV à chaque amélioration.{% else %}PV gagnés par amélioration : pas encore relevé.{% endif %}</p>
+    {% for cle, suffixe, etiquette in [("passif", "-base", "Passif"), ("t1", "-t1", "T1"), ("t2", "-t2", "T2"), ("t3", "-t3", "T3")] %}
+    {% set icone = image("effets", titre, suffixe) %}
+    <div class="capacite">
+      {% if icone %}<img src="{{ icone }}" alt="">{% else %}<span class="sans-image"></span>{% endif %}
+      <div><span class="etiquette">{{ etiquette }}</span> <b>{{ fiche[cle ~ "_nom"]|fr }}</b><br>{{ fiche[cle]|effet }}</div>
+    </div>
+    {% endfor %}
+    {% if fiche.notes %}<p>{{ fiche.notes }}</p>{% endif %}
+  </div>
 
-<div class="deux">
-<div>
-<table class="liste">
-  <tr><th>Coût</th><th>PV</th><th>Dégâts</th><th>Attaque</th><th>Dégâts/s</th><th>Mana</th></tr>
-  <tr class="gros">
-    <td>{{ fiche.cout|fr }}</td><td>{{ fiche.vie|fr }}</td><td>{{ fiche.degats|fr }}</td>
-    <td>{{ fiche.intervalle_attaque|fr }} s</td><td>{{ dps|fr }}</td>
-    <td>{% if fiche.mana_max == 0 %}-{% else %}{{ fiche.mana_depart|fr }}/{{ fiche.mana_max|fr }}{% endif %}</td>
-  </tr>
-</table>
-<table class="liste plein">
-  <tr><th></th><th>Effet</th><th>PV</th></tr>
-  <tr><td><b>Passif</b></td><td><b>{{ fiche.passif_nom|fr }}</b><br>{{ fiche.passif|fr }}</td><td></td></tr>
-  {% for t in ["t1", "t2", "t3"] %}
-  <tr><td><b>{{ t|upper }}</b></td><td><b>{{ fiche[t ~ "_nom"]|fr }}</b><br>{{ fiche[t]|fr }}</td>
-    <td class="n">{% if fiche[t ~ "_vie"] is none %}?{% else %}+{{ fiche[t ~ "_vie"]|fr }}{% endif %}</td></tr>
-  {% endfor %}
-</table>
-{% if fiche.notes %}<p>{{ fiche.notes }}</p>{% endif %}
-</div>
-{% if dessin %}
-<div>
-  <b>Portée : {{ 'contact' if fiche.portee == 1 else fiche.portee|fr }}</b>
-  {{ m.grille(dessin, "Cases à portée de l'unité") }}
-  <span class="aide">U = l'unité</span>
-</div>
-{% endif %}
+  <div class="cote">
+    {% if dessin %}
+    <h2>Portée : {{ 'contact' if fiche.portee == 1 else fiche.portee|fr }}</h2>
+    {{ m.grille(dessin, "Cases à portée de l'unité") }}
+    <p class="aide">U = l'unité, en bleu = à portée</p>
+    {% endif %}
+    {% if doutes %}
+    <h2>Doutes</h2>
+    {% for doute in doutes %}
+    <p class="note">&#9888;&#xFE0E; <a href="{{ url_for('doutes', _anchor=doute.id) }}">{{ doute.titre }}</a></p>
+    {% endfor %}
+    {% endif %}
+  </div>
 </div>
 
 {% if version_web %}

@@ -53,11 +53,12 @@ C'est la version complète, avec les formulaires.
 
 - [x] Taille et forme du plateau : 5 colonnes, 8 lignes, cases carrées
 - [x] Stats de base, passifs et améliorations de 24 unités
-- [ ] PV gagnés avec T1, T2 et T3
-- [ ] Vitesse de déplacement
-- [ ] Déroulement d'une manche : ressources, nombre d'unités, condition de victoire
+- [ ] PV gagnés par amélioration (6 unités sur 24)
+- [ ] Vitesse de déplacement (environ 0,8 s par case, à confirmer)
+- [x] Déroulement d'une manche : ressources, nombre d'unités, condition de victoire
 - [ ] Règles de ciblage et de déplacement
-- [ ] Effets du terrain, des Gears et des mots-clés
+- [x] Effets de la haie, du rocher et de l'eau
+- [ ] Effets des ronces, des barils, des Gears et des mots-clés
 
 ## Décisions
 
@@ -67,3 +68,11 @@ C'est la version complète, avec les formulaires.
 - 22/12/2026 : les améliorations s'appellent T1, T2 et T3.
 - 22/12/2026 : portée au contact = les 8 cases autour. À distance = écart en colonnes + écart en lignes.
 - 22/12/2026 : dépôt public et version web sur GitHub Pages. Les réponses aux doutes passent par les Issues GitHub.
+- 22/12/2026 : site en thème sombre, sur toute la largeur, avec les images du fan kit.
+- 22/12/2026 : chaque amélioration donne le même nombre de PV, que ce soit T1, T2 ou T3 (vu dans un match).
+
+## Images
+
+Les images de `static/img` viennent du [fan kit officiel](https://trickytactics.com/fan-kit/) de Tricky Tactics.
+Elles appartiennent à l'équipe du jeu : à créditer, et à ne jamais vendre.
+La police des titres est Lilita One (licence SIL Open Font License).

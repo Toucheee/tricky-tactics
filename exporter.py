@@ -25,7 +25,7 @@ def fichier_pour(adresse, sortie):
 
 
 def exporter(sortie):
-    pages = ["/", "/cartes", "/doutes"]
+    pages = ["/", "/regles-du-jeu", "/cartes", "/doutes"]
     pages += [f"/regles/{cle}" for cle in SECTIONS]
     pages += [f"/trickster/{quote(nom)}" for nom in stockage.charger()["tricksters"]]
 

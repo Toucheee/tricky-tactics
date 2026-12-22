@@ -44,10 +44,21 @@
 </table>
 {% endmacro %}
 
-{% macro grille(lignes, description) %}
+{# Une petite icône : pv, attaque, degats, portee, mana, ou t-H, t-E... pour le terrain. #}
+{% macro icone(nom, classe="ic") %}<svg class="{{ classe }}" aria-hidden="true"><use href="#{{ nom }}"/></svg>{% endmacro %}
+
+{# Le visage d'une unité, ou ses initiales si on n'a pas d'image. #}
+{% macro visage(nom, adresse, classe="visage") %}
+{% if adresse %}<img class="{{ classe }}" src="{{ adresse }}" alt="">
+{% else %}<span class="{{ classe }} sans-image" aria-hidden="true">{{ nom.split()|map("first")|join }}</span>{% endif %}
+{% endmacro %}
+
+{# Le plateau : une lettre par case (voir TERRAINS dans champs.py). #}
+{% macro grille(lignes, description, noms={}) %}
 <table class="grille" role="img" aria-label="{{ description }}">
   {% for ligne in lignes %}
-  <tr>{% for case in ligne %}<td class="c-{{ {'.': 'vide', 'o': 'portee'}.get(case, case) }}">{{ '' if case in '.o' else case }}</td>{% endfor %}</tr>
+  <tr>{% for case in ligne %}<td class="{{ {'o': 'portee', 'U': 'unite'}.get(case, '') }}" title="{{ noms.get(case, '') }}">
+    {%- if case == 'U' %}U{% elif case not in '.o' %}{{ icone("t-" ~ case, "terrain") }}{% endif %}</td>{% endfor %}</tr>
   {% endfor %}
 </table>
 {% endmacro %}

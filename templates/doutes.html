@@ -6,7 +6,7 @@
   <tr><th colspan="2">{{ d.titre }}{% if d.prioritaire and not d.resolu %} <span class="prioritaire">prioritaire</span>{% endif %}</th></tr>
   <tr><td class="libelle">Constat</td><td>{{ d.constat }}</td></tr>
   {% if d.supposition %}<tr><td class="libelle">Je suppose</td><td>{{ d.supposition }}</td></tr>{% endif %}
-  <tr><td class="libelle">À vérifier</td><td>{{ d.verifier }}</td></tr>
+  {% if not d.resolu %}<tr><td class="libelle">À vérifier</td><td>{{ d.verifier }}</td></tr>{% endif %}
   {% if d.unites %}<tr><td class="libelle">Unités</td><td>
     {% for nom in d.unites %}<a href="{{ url_for('trickster', nom=nom) }}">{{ nom }}</a>{{ ", " if not loop.last }}{% endfor %}</td></tr>{% endif %}
   {% if version_web %}
@@ -38,11 +38,11 @@
 
 {% for categorie, liste in categories.items() %}
 <h2 id="cat-{{ loop.index }}">{{ categorie }}</h2>
-{% for d in liste|sort(attribute="prioritaire", reverse=true) %}{{ bloc(d) }}{% endfor %}
+<div class="doutes">{% for d in liste|sort(attribute="prioritaire", reverse=true) %}{{ bloc(d) }}{% endfor %}</div>
 {% endfor %}
 
 {% if resolus %}
 <h2>Réglés</h2>
-{% for d in resolus %}{{ bloc(d) }}{% endfor %}
+<div class="doutes">{% for d in resolus %}{{ bloc(d) }}{% endfor %}</div>
 {% endif %}
 {% endblock %}

@@ -3,8 +3,18 @@
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
 <h1>{{ titre }}</h1>
+{% if titre == "Gears" %}
+<div id="gears">
+  {% for champ in groupes[titre] %}
+  <div class="gear">
+    <img src="{{ image('gears', champ.nom) }}" alt="" loading="lazy">
+    <div><h3>{{ champ.nom }}</h3><p class="texte">{{ valeurs[champ.cle] or "Effet pas encore relevé." }}</p></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 {% if version_web %}
-{{ m.lecture(groupes, valeurs) }}
+{% if titre != "Gears" %}{{ m.lecture(groupes, valeurs) }}{% endif %}
 <p><a href="{{ depot }}/edit/main/donnees/jeu.json">Modifier les données sur GitHub</a></p>
 {% else %}
 <p class="aide">Laisse vide ce que tu ne sais pas.</p>

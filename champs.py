@@ -80,12 +80,23 @@ SECTIONS = {
         ],
     },
     "terrain": {
-        "titre": "Terrain et Gears",
+        "titre": "Terrain",
         "champs": [
             texte("haie", "Haie", "Bloque le passage ? Bloque les tirs ? Destructible ?"),
             texte("rocher", "Rocher"), texte("eau", "Eau"), texte("ronces", "Ronces"),
             texte("baril_jaune", "Baril jaune"), texte("baril_rouge", "Baril rouge"),
-            texte("gears", "Gears", "Un Gear par ligne, avec son effet."),
+        ],
+    },
+    "gears": {
+        "titre": "Gears",
+        # Les noms viennent du fan kit officiel.
+        "champs": [
+            texte("acorn_bomb", "Acorn Bomb"), texte("frog_charm", "Frog Charm"),
+            texte("honey_band_aid", "Honey Band Aid"), texte("magical_hourglass", "Magical Hourglass"),
+            texte("piranha", "Piranha"), texte("shadow_veil", "Shadow Veil"),
+            texte("shell_sprout", "Shell Sprout"), texte("spicy_pepper", "Spicy Pepper"),
+            texte("strawman", "Strawman"), texte("sun_dagger", "Sun Dagger"),
+            texte("turtle_charm", "Turtle Charm"),
         ],
     },
 }
@@ -95,6 +106,8 @@ GROUPES_TRICKSTER = {
     "Stats de base": [
         nombre("cout", "Coût"),
         nombre("vie", "PV", requis=True),
+        nombre("amelioration_vie", "PV gagnés par amélioration",
+               "Le nombre vert à côté des PV. Le même pour T1, T2 et T3."),
         nombre("degats", "Dégâts", requis=True),
         nombre("intervalle_attaque", "Secondes entre deux coups", requis=True),
         nombre("portee", "Portée", "1 = contact (les 8 cases autour).", True),
@@ -107,9 +120,9 @@ GROUPES_TRICKSTER = {
         texte("passif_nom", "Nom"),
         texte("passif", "Effet", "Le texte exact du jeu.", True),
     ],
-    "T1": [texte("t1_nom", "Nom"), texte("t1", "Effet"), nombre("t1_vie", "PV gagnés")],
-    "T2": [texte("t2_nom", "Nom"), texte("t2", "Effet"), nombre("t2_vie", "PV gagnés")],
-    "T3": [texte("t3_nom", "Nom"), texte("t3", "Effet"), nombre("t3_vie", "PV gagnés")],
+    "T1": [texte("t1_nom", "Nom"), texte("t1", "Effet")],
+    "T2": [texte("t2_nom", "Nom"), texte("t2", "Effet")],
+    "T3": [texte("t3_nom", "Nom"), texte("t3", "Effet")],
     "Divers": [
         texte("source", "Origine des valeurs"),
         texte("notes", "Notes"),

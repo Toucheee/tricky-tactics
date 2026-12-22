@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titre %}Règles{% endblock %}
+{% block contenu %}
+<h1>Règles</h1>
+<div class="panneaux">
+  {% for cle, section in sections.items() if cle != "gears" %}
+  <div class="panneau">
+    <h2><a href="{{ url_for('regles', cle=cle) }}">{{ section.titre }}</a></h2>
+    <table>
+      {% for champ in section.champs if donnees[cle][champ.cle] is not none %}
+      <tr><td class="libelle">{{ champ.nom }}</td><td class="texte">{{ donnees[cle][champ.cle] }}</td></tr>
+      {% endfor %}
+    </table>
+    {% set vides = section.champs|selectattr("cle", "in", donnees[cle].items()|selectattr(1, "none")|map("first")|list)|map(attribute="nom")|reject("equalto", "Notes")|list %}
+    {% if vides %}<p class="aide">Pas encore relevé : {{ vides|join(", ") }}.</p>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="panneau">
+    <h2>Avancement</h2>
+    {% if bilan.pret %}
+    <p><b>Tout est là : on peut coder le combat (étape 2).</b></p>
+    {% else %}
+    <p>Pour coder le combat, il manque :</p>
+    <ul>
+      {% for cle, manque in bilan.sections.items() if manque %}
+      <li><a href="{{ url_for('regles', cle=cle) }}">{{ sections[cle].titre }}</a> : {{ manque|join(", ") }}</li>
+      {% endfor %}
+      <li>{{ minimum }} unités complètes ({{ bilan.complets|length }} pour l'instant). Il leur manque surtout la vitesse de déplacement.</li>
+    </ul>
+    {% endif %}
+    {% if version_web %}
+    <p>Version du jeu : <b>{{ donnees.version_jeu|fr }}</b></p>
+    {% else %}
+    <form class="ligne" method="post" action="{{ url_for('version') }}">
+      <label for="version_jeu">Version du jeu :</label>
+      <input id="version_jeu" name="version_jeu" value="{{ donnees.version_jeu or '' }}" size="10" autocomplete="off">
+      <button>Enregistrer</button>
+    </form>
+    <p class="aide">Changer la version garde une copie des anciennes stats dans donnees/archives.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

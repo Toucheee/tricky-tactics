@@ -1,8 +1,10 @@
 """Le site local. Pour le lancer : double-clic sur lancer.bat."""
 
 import re
+from pathlib import Path
 
 from flask import Flask, abort, redirect, render_template, request, url_for
+from markupsafe import Markup, escape
 
 import stockage
 from champs import (CHAMPS_TRICKSTER, GROUPES_TRICKSTER, SECTIONS, TERRAINS,
@@ -28,7 +30,32 @@ COLONNES = {
 def variables_communes():
     """Disponible dans toutes les pages."""
     return {"doutes_ouverts": stockage.nombre_doutes_ouverts(),
-            "version_web": app.config["VERSION_WEB"], "depot": DEPOT}
+            "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image}
+
+
+def image(dossier, nom, suffixe=""):
+    """L'adresse d'une image de static/img, ou None si elle n'existe pas.
+
+    image("effets", "Garden Gnome", "-t1") -> static/img/effets/garden-gnome-t1.webp
+    """
+    fichier = f"img/{dossier}/{nom.lower().replace(' ', '-')}{suffixe}.webp"
+    if not (Path(app.static_folder) / fichier).is_file():
+        return None
+    return url_for("static", filename=fichier)
+
+
+# Les morceaux de texte à colorer comme dans le jeu : [bonus], MOT-CLÉ!, nombres.
+MOTIF = re.compile(r"(?P<bonus>\[[^\]]*\])|(?P<motcle>\b[A-Z]{2,}!)"
+                   r"|(?P<nombre>[+-]?\b(?:X\d+|\d+(?:[.,]\d+)?X?)(?:%|s\b)?(?: (?:DMG|HP)\b)?)")
+
+
+@app.template_filter("effet")
+def colorer_effet(texte):
+    """Met en couleur le texte d'un effet."""
+    if texte is None:
+        return "?"
+    return Markup(MOTIF.sub(lambda m: f'<span class="{m.lastgroup}">{m.group()}</span>',
+                            str(escape(texte))))
 
 
 @app.template_filter("fr")
@@ -54,10 +81,15 @@ def accueil():
     unites = [{"nom": nom, "dps": dps(fiche), **fiche}
               for nom, fiche in donnees["tricksters"].items()]
     return render_template(
-        "accueil.html", donnees=donnees, bilan=stockage.bilan(donnees), unites=unites,
-        colonnes=COLONNES, sections=SECTIONS,
-        minimum=TRICKSTERS_MINIMUM, erreur=request.args.get("erreur"),
+        "accueil.html", unites=unites, colonnes=COLONNES, erreur=request.args.get("erreur"),
     )
+
+
+@app.get("/regles-du-jeu")
+def toutes_les_regles():
+    donnees = stockage.charger()
+    return render_template("toutes_les_regles.html", donnees=donnees, sections=SECTIONS,
+                           bilan=stockage.bilan(donnees), minimum=TRICKSTERS_MINIMUM)
 
 
 @app.post("/version")
@@ -65,7 +97,7 @@ def version():
     donnees = stockage.charger()
     donnees["version_jeu"] = request.form.get("version_jeu", "").strip() or None
     stockage.enregistrer(donnees)
-    return redirect(url_for("accueil"))
+    return redirect(url_for("toutes_les_regles"))
 
 
 @app.route("/regles/<cle>", methods=["GET", "POST"])
@@ -84,8 +116,11 @@ def trickster(nom):
         abort(404)
     fiche = donnees["tricksters"][nom]
     dessin = dessiner_portee(fiche["portee"]) if fiche["portee"] else None
+    noms = list(donnees["tricksters"])
+    place = noms.index(nom)
     return page_formulaire(donnees, fiche, "trickster.html", GROUPES_TRICKSTER,
                            titre=nom, dps=dps(fiche), dessin=dessin,
+                           precedente=noms[place - 1], suivante=noms[(place + 1) % len(noms)],
                            doutes=[d for d in stockage.charger_doutes()
                                    if nom in d["unites"] and not d["resolu"]])
 

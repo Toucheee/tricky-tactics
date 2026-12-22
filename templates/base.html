@@ -3,21 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5c0a20">
   <title>{% block titre %}{% endblock %} - Tricky Tactics</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.webp') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+{% include "icones.svg" %}
+<div id="haut">
+  <a id="logo" href="{{ url_for('accueil') }}"><img src="{{ url_for('static', filename='img/logo.webp') }}" alt="Tricky Tactics" width="87" height="42"></a>
+  {% set ici = request.path %}
+  <a href="{{ url_for('accueil') }}" {% if ici == '/' or ici.startswith('/trickster') %}class="ici"{% endif %}>Unités</a>
+  <a href="{{ url_for('regles', cle='gears') }}" {% if ici == '/regles/gears' %}class="ici"{% endif %}>Gears</a>
+  <a href="{{ url_for('cartes') }}" {% if ici == '/cartes' %}class="ici"{% endif %}>Cartes</a>
+  <a href="{{ url_for('toutes_les_regles') }}" {% if ici.startswith('/regles') and ici != '/regles/gears' %}class="ici"{% endif %}>Règles</a>
+  <a id="alerte" href="{{ url_for('doutes') }}" title="Doutes à vérifier"
+     aria-label="Doutes à vérifier : {{ doutes_ouverts }}">&#9888;&#xFE0E; {{ doutes_ouverts }}</a>
+</div>
+{% block bandeau %}{% endblock %}
 <div id="page">
-  <div id="haut">
-    <a id="nom" href="{{ url_for('accueil') }}">Tricky Tactics</a>
-    <a href="{{ url_for('accueil') }}">Unités</a>
-    <a href="{{ url_for('cartes') }}">Cartes</a>
-    <a href="{{ url_for('accueil') }}#regles">Règles</a>
-    <a id="alerte" href="{{ url_for('doutes') }}" title="Doutes à vérifier"
-       aria-label="Doutes à vérifier : {{ doutes_ouverts }}">&#9888;&#xFE0E; {{ doutes_ouverts }}</a>
-  </div>
   {% block contenu %}{% endblock %}
-  {% if version_web %}<p id="bas" class="aide">Projet personnel non officiel, sans lien avec les développeurs du jeu.</p>{% endif %}
+  <p id="bas" class="aide">Projet de fan non officiel, sans lien avec l'équipe du jeu.
+    Images : Tricky Tactics, <a href="https://trickytactics.com/fan-kit/">fan kit officiel</a>.</p>
 </div>
 </body>
 </html>
