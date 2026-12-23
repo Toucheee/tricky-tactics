@@ -11,6 +11,7 @@ tout. Ici, on range, on vérifie, puis statistiques.py fabrique les fichiers du 
 import ctypes
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -401,6 +402,10 @@ def principal(arguments):
     suite = evolution()
     dire("évolution mesurée")
     statistiques.fabriquer(t, lu, suite)
+    # Le Kregg qu'on affronte sur le site est celui de la base, avec son juge s'il a été entraîné pour cette version.
+    avec_juge, seul = tous.DOSSIER / "cerveau.bin", tous.DOSSIER / f"version-{lu['version']:04d}.bin"
+    ce_cerveau = avec_juge if avec_juge.exists() and avec_juge.read_bytes().startswith(seul.read_bytes()) else seul
+    shutil.copy(ce_cerveau, Path(__file__).parent.parent / "static" / "ia" / "cerveau.bin")
     dire("fichiers du site écrits")
 
 

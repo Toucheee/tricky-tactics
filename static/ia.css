@@ -197,3 +197,28 @@
 .bandeau { box-sizing: border-box; width: 0; min-width: 100%; }
 .bandeau > :last-child { min-width: 0; }
 #astuce-portees { width: 0; min-width: 100%; }
+/* Avant un match : la carte et le deck */
+#avant { max-width: 1000px; }
+#partie[hidden], #avant[hidden] { display: none; }
+#avant h2 { margin: 18px 0 8px; }
+.reglages { gap: 8px 24px; }
+.deck-match { display: grid; grid-template-columns: repeat(6, minmax(0, 116px)); gap: 6px; }
+.deck-match button, .reserve-match button { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; margin: 0; padding: 6px 2px; color: #fff; background: var(--bleu); border: 2px solid #0a0c10; }
+.deck-match img { width: 64px; height: 64px; max-width: 100%; object-fit: contain; }
+.deck-match small, .reserve-match small { max-width: 100%; overflow: hidden; font: 12px "Lilita One", Verdana, sans-serif; white-space: nowrap; }
+.deck-match .vide { display: flex; align-items: center; justify-content: center; min-height: 92px; font: 26px "Lilita One", Verdana, sans-serif; color: var(--discret); border: 2px dashed var(--bord); }
+.deck-match .depart > :first-child { border-color: var(--jaune); }
+.deck-match em { display: block; min-height: 16px; font: 12px Verdana, sans-serif; text-align: center; color: var(--jaune); }
+.reserve-match { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
+.reserve-match button { min-height: 0; }
+.reserve-match button[aria-pressed="true"] { background: #b98a00; border-color: var(--jaune); }
+.reserve-match button:disabled { opacity: .4; }
+.gros-bouton:disabled { opacity: .4; }
+.deck-fin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
+.deck-fin img { width: 52px; height: 52px; object-fit: contain; }
+.deck-fin .gear-fin { width: 38px; height: 38px; }
+@media (max-width: 760px) { .deck-match { gap: 3px; } .deck-match small { font-size: 9px; } .deck-match .vide { min-height: 72px; } }
+.initiales { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; font: 20px "Lilita One", Verdana, sans-serif; color: #fff; }
+.pion > .initiales { width: 100%; height: 100%; }
+.deck-match .initiales { width: 64px; height: 64px; }
+#main .initiales { width: 76px; height: 76px; font-size: 28px; }

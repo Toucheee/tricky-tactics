@@ -85,6 +85,18 @@ class Ia:
             raise ValueError("cerveau d'une autre version")
         self.sortie = (ctypes.c_int32 * 20000)()
 
+    def nouveau_match(self, carte, decks):
+        """Une autre carte et d'autres decks, Kregg étant le camp 1. Les règles doivent finir par les coûts des 24 unités."""
+        nombres = [ord(lettre) for ligne in carte for lettre in ligne] + [1]
+        for deck in decks:
+            nombres += [_NUMEROS[nom] for nom in deck["unites"]] + [_NUMEROS_GEARS[g] for g in deck["gears"]]
+        _lib.nouveau_match(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres))
+
+    def choisir_depart(self, graine):
+        """Les places, dans son deck, des deux unités avec lesquelles il préfère commencer (None : aucune paire possible)."""
+        n = _lib.choisir_depart(ctypes.c_void_p(self.ici), graine)
+        return None if n < 0 else divmod(n, 6)
+
     def reflechir(self, situation, adversaires, essais, mains, graine):
         n = _lib.reflechir(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(situation))(*situation), len(situation),
                            adversaires, essais, mains, graine, self.sortie, len(self.sortie))

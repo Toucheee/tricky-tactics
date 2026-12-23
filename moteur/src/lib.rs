@@ -213,7 +213,7 @@ pub extern "C" fn reserver(octets: usize) -> *mut u8 {
 pub unsafe extern "C" fn preparer(regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32) -> *mut Ia {
     let regles = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
     match reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) {
-        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau })),
+        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0 })),
         None => std::ptr::null_mut(),
     }
 }
@@ -221,10 +221,64 @@ pub unsafe extern "C" fn preparer(regles: *const f64, taille: i32, cerveau: *con
 pub struct Ia {
     regles: jeu::Regles,
     cerveau: reseau::Cerveau,
+    /// Le côté où il joue.
+    camp: usize,
 }
 
-/// Kregg joue une manche. situation : voir « situation » dans ia/reflexion.py. Kregg est toujours le
-/// camp 0 ici, son plateau est vu de son côté. Écrit les étapes (voir « lire_etapes ») et rend leur taille.
+/// Un nouveau match : 40 lettres de la carte (vue par le camp 0), le camp de Kregg, puis pour chaque camp
+/// 6 unités et 2 Gears. Les règles de « preparer » doivent contenir les coûts des 24 unités.
+/// Kregg ne se sert du deck d'en face que pour lire ce qui a déjà été montré (voir recherche::imaginer_deck).
+///
+/// # Safety
+/// ia vient de « preparer », et nombres contient 57 entiers.
+#[no_mangle]
+pub unsafe extern "C" fn nouveau_match(ia: *mut Ia, nombres: *const i32) {
+    let (ia, n) = (&mut *ia, std::slice::from_raw_parts(nombres, CASES + 17));
+    let r = &mut ia.regles;
+    r.carte = n[..CASES].iter().map(|&l| l as u8).collect();
+    ia.camp = n[CASES] as usize;
+    for camp in 0..2 {
+        let deck = &n[CASES + 1 + camp * 8..];
+        r.noms[camp] = std::array::from_fn(|i| deck[i] as u8);
+        r.couts[camp] = std::array::from_fn(|i| r.tarifs[deck[i] as usize]);
+        r.gears[camp] = [deck[6] as u8, deck[7] as u8];
+    }
+}
+
+/// Avec quelles deux unités Kregg préfère commencer, sur cette carte, contre des decks tirés au hasard.
+/// Rend premiere * 6 + seconde (leur place dans son deck), ou -1 si aucune paire ne coûte 7 ou moins.
+///
+/// # Safety
+/// ia vient de « preparer », puis « nouveau_match ».
+#[no_mangle]
+pub unsafe extern "C" fn choisir_depart(ia: *const Ia, graine: i32) -> i32 {
+    let (ia, mut h) = (&*ia, jeu::Hasard(graine as u64));
+    let mut mieux = (f32::MIN, -1);
+    for a in 0..6 {
+        for b in a + 1..6 {
+            let mut r = ia.regles.clone();
+            r.noms[ia.camp].swap(0, a);
+            r.noms[ia.camp].swap(1, b);
+            r.couts[ia.camp].swap(0, a);
+            r.couts[ia.camp].swap(1, b);
+            if r.couts[ia.camp][0] + r.couts[ia.camp][1] > 7 {
+                continue;
+            }
+            let mut total = 0.0;
+            for _ in 0..200 {
+                tous::deck_au_hasard(&mut r, 1 - ia.camp, &mut h);
+                total += ia.cerveau.valeur(&jeu::Partie::nouvelle(&r, &mut h), &r, ia.camp);
+            }
+            if total > mieux.0 {
+                mieux = (total, (a * 6 + b) as i32);
+            }
+        }
+    }
+    mieux.1
+}
+
+/// Kregg joue une manche. situation : voir « situation » dans ia/reflexion.py (0 = lui, 1 = l'autre), les
+/// cases de chacun vues de son côté. Écrit les étapes (voir « lire_etapes ») et rend leur taille.
 ///
 /// # Safety
 /// ia vient de « preparer », et les tableaux ont la taille annoncée.
@@ -234,6 +288,7 @@ pub unsafe extern "C" fn reflechir(
     sortie: *mut i32, place: i32,
 ) -> i32 {
     let ia = &*ia;
+    let (camp, autre) = (ia.camp, 1 - ia.camp);
     let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
     let mut lire = || s.next().unwrap_or(0);
     let mut h = jeu::Hasard(graine as u64);
@@ -242,7 +297,11 @@ pub unsafe extern "C" fn reflechir(
     p.manche = lire();
     p.jouees = lire() as usize;
     for i in 0..5 {
-        p.resultats[i] = lire() as i8;
+        p.resultats[i] = match lire() {
+            0 => camp as i8,
+            1 => autre as i8,
+            _ => -1,
+        };
     }
     let equipe = |lire: &mut dyn FnMut() -> i32| {
         let mut e = jeu::Equipe { nombre: lire() as usize, ..Default::default() };
@@ -254,17 +313,17 @@ pub unsafe extern "C" fn reflechir(
         }
         e
     };
-    let j = &mut p.joueurs[0];
+    let j = &mut p.joueurs[camp];
     (j.coeurs, j.energie, j.relances) = (lire(), lire(), lire());
     j.main = [lire() as u8, lire() as u8, lire() as u8];
     j.equipe = equipe(&mut lire);
-    p.joueurs[1].coeurs = lire();
-    p.vus[1] = equipe(&mut lire);
-    p.joueurs[1].equipe = p.vus[1];
+    p.joueurs[autre].coeurs = lire();
+    p.vus[autre] = equipe(&mut lire);
+    p.joueurs[autre].equipe = p.vus[autre];
 
     let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize };
     let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages);
-    let etapes = c.tour(&mut p, 0, &mut h);
+    let etapes = c.tour(&mut p, camp, &mut h);
     let mille = |v: f32| ((v.clamp(-1.0, 1.0) + 1.0) * 500.0) as i32;     // chances de gagner, sur 1000
     let mut l = vec![c.combats as i32, etapes.len() as i32];
     let joueur = |l: &mut Vec<i32>, j: &jeu::Joueur| {
@@ -275,7 +334,7 @@ pub unsafe extern "C" fn reflechir(
     };
     for e in &etapes {
         l.extend([e.relance as i32, mille(e.valeur)]);
-        joueur(&mut l, &e.avant.joueurs[0]);
+        joueur(&mut l, &e.avant.joueurs[camp]);
         joueur(&mut l, &e.apres);
         l.push(e.compares.len() as i32);
         for (j, v) in &e.compares {

@@ -5,6 +5,8 @@
 1. Toutes les versions jouent les unes contre les autres (en Rust) : cela donne leur niveau, comme aux échecs.
 2. La meilleure devient le Kregg du site. Il réfléchit avant chaque combat (voir reflexion.py).
 3. Il joue des matchs neufs, notés coup par coup dans la base, et une sélection va dans static/ia/.
+
+Le Kregg qu'on affronte sur le site est l'autre, « toutes unités » : son cerveau est copié par donnees.py.
 """
 
 import ctypes
@@ -34,7 +36,7 @@ SITE = journal.DOSSIER.parent.parent / "static" / "ia"
 RUST = journal.DOSSIER / "moteur"                     # les cerveaux au format de Rust
 ARENE = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
 NEUFS = int(sys.argv[1]) if len(sys.argv) > 1 else 60
-REFLEXION = (32, 160, 5)                              # comme REFLEXION dans app.py
+REFLEXION = (32, 160, 5)                              # comme la réflexion « vite » dans app.py
 STYLES = (16, 14)                                     # les autres joueurs qu'il imagine en face, en plus de lui-même
 DUEL = 400                                            # matchs entre deux versions, pour leur niveau
 CLES = [f"{lettre}{genre}{i}" for lettre in "cv" for i in range(3) for genre in ("", "b")]
@@ -211,7 +213,6 @@ def main():
     SITE.mkdir(parents=True, exist_ok=True)
     for ancien in SITE.glob("*.json"):            # fichiers fabriqués par ce programme
         ancien.unlink()
-    (SITE / "cerveau.bin").write_bytes((RUST / "site.bin").read_bytes())
     liste = []
     for d in choisir(matchs):
         ecrire(f"match-{d['id']}.json", solidite(d))

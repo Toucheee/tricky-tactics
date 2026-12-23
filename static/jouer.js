@@ -3,24 +3,40 @@
   const PAGE = JSON.parse(document.getElementById("donnees").textContent);
   const el = (id) => document.getElementById(id);
   const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
-  const image = (adresse, titre, classe = "") => creer("img", { src: adresse, alt: titre, title: titre, className: classe });
+  // Sans image officielle (Root Wizard), les initiales.
+  const initiales = (nom) => nom.split(" ").map((mot) => mot[0]).join("");
+  const image = (adresse, titre, classe = "") => (adresse ? creer("img", { src: adresse, alt: titre, title: titre, className: classe }) : creer("span", { className: "initiales " + classe, title: titre }, initiales(titre)));
 
   // ---------------------------------------------------------------- Moteur
-  const ouvrier = new Worker(PAGE.static + "moteur-match.js", { type: "module" });
-  const attentes = {};
-  let numero = 0;
-  function demander(genre, contenu = {}) {
-    return new Promise((ok, non) => { attentes[++numero] = { ok, non }; ouvrier.postMessage({ genre, numero, ...contenu }); });
+  // Deux programmes à côté de la page : les règles du match, et Kregg, qui réfléchit pendant que tu joues.
+  function ouvrir(fichier) {
+    const ouvrier = new Worker(PAGE.static + fichier, { type: "module" }), attentes = {};
+    let numero = 0;
+    ouvrier.onmessage = ({ data }) => {
+      const { ok, non } = attentes[data.numero];
+      delete attentes[data.numero];
+      data.erreur ? non(new Error(data.erreur)) : ok(data.resultat);
+    };
+    return (genre, contenu = {}) => new Promise((ok, non) => { attentes[++numero] = { ok, non }; ouvrier.postMessage({ genre, numero, ...contenu }); });
   }
-  ouvrier.onmessage = ({ data }) => {
-    const { ok, non } = attentes[data.numero];
-    delete attentes[data.numero];
-    data.erreur ? non(new Error(data.erreur)) : ok(data.resultat);
-  };
+  const demander = ouvrir("moteur-match.js"), demanderKregg = ouvrir("cerveau-match.js");
+
+  let pensee = null;       // ce que Kregg prépare pour cette manche
+  function penser(situation) {
+    const moi = pensee = {};
+    // D'abord une réponse rapide. Si l'appareil est assez puissant, il reprend ensuite plus longtemps.
+    moi.vite = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.vite });
+    moi.vite.then((r) => { moi.plan = r; if (r.duree < PAGE.reflexion.limite && pensee === moi) moi.longue = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.longue }).then((l) => { moi.plan = l; }); })
+      .catch((erreur) => console.error(erreur));
+    return moi;
+  }
+  const attendre = (secondes) => new Promise((ok) => setTimeout(ok, secondes * 1000));
 
   let e = null;            // l'état du match, donné par partie.py
   let geste = null;        // ce que tu tiens : { genre: "carte", place } ou { genre: "gear", gear } ou { genre: "unite", nom }
   let occupe = true;
+  let match = null;        // la carte et les deux decks de ce match, et tout ce qui s'y passe
+  let gestes = [];         // tes actions de la manche, pour les revoir plus tard
   const manches = [];      // les décisions de Kregg, montrées après chaque combat
 
   // Un bouton avec une icône : son nom est dans la bulle et pour les lecteurs d'écran. suite : un nombre, une image...
@@ -39,7 +55,8 @@
     if (occupe) return;
     occupe = true;
     // Après un déplacement, l'unité reste prise : on peut la bouger autant qu'on veut.
-    try { e = await demander("agir", { action }); if (action[0] === "acheter") {
+    const avant = [e.main, e.energie];
+    try { e = await demander("agir", { action }); gestes.push([...avant, action]); if (action[0] === "acheter") {
       geste = { genre: "unite", nom: e.unites[e.unites.length - 1].nom };      // on voit tout de suite ce qu'elle atteint
     } else if (action[0] !== "deplacer") geste = null; }
     catch (erreur) { message("Ce n'est pas possible.", true); console.error(erreur); occupe = false; return; }
@@ -69,14 +86,14 @@
       u = toutes.find((v) => v.camp === 0 && v.nom === nom) || (survol && { nom, camp: 0, tiers: [], gear: null });
     }
     if (u && survol) u = { ...u, x: survol[0], y: survol[1] };
-    const zones = u ? portees(u, PAGE.carte, PAGE.portees[u.nom], toutes.filter((v) => v.nom !== u.nom || v.camp !== u.camp)) : [];
+    const zones = u ? portees(u, PAGE.cartes[match.carte], PAGE.portees[u.nom], toutes.filter((v) => v.nom !== u.nom || v.camp !== u.camp)) : [];
     montrerPortees((x, y) => el("vu").rows[y].cells[x], el("legende-portees"), zones, u ? u.nom : "");
   }
 
   function plateau() {
     const tenue = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
     const poser = geste && (geste.genre === "carte" ? !maUnite(e.main[geste.place]) : tenue && tenue.neuve);
-    el("vu").tBodies[0].replaceChildren(...PAGE.carte.map((ligne, y) => creer("tr", {}, ...[...ligne].map((c, x) => {
+    el("vu").tBodies[0].replaceChildren(...PAGE.cartes[match.carte].map((ligne, y) => creer("tr", {}, ...[...ligne].map((c, x) => {
       const td = creer("td");
       td.dataset.nom = nomCase(x, y);
       const b = creer("button", { type: "button", onclick: () => cliquer(x, y) });
@@ -138,7 +155,7 @@
       if (!nom) return creer("span", { className: "vide" }, creer("small", {}, "vide"));
       const posee = maUnite(nom), trop = PAGE.couts[nom] > e.energie, plein = posee && !e.possibles[nom].length;
       const b = creer("button", { type: "button", disabled: trop || plein, onclick: () => { geste = geste && geste.place === place ? null : { genre: "carte", place }; montrer(); } },
-        image(PAGE.images[nom], ""), prix(PAGE.couts[nom]), creer("small", {}, nom), creer("small", { className: "aide" }, plein ? "au maximum" : trop ? "trop cher" : posee ? "améliorer" : "poser"));
+        image(PAGE.images[nom], PAGE.images[nom] ? "" : nom), prix(PAGE.couts[nom]), creer("small", {}, nom), creer("small", { className: "aide" }, plein ? "au maximum" : trop ? "trop cher" : posee ? "améliorer" : "poser"));
       b.setAttribute("aria-pressed", String(Boolean(geste && geste.place === place)));
       return b;
     }));
@@ -183,16 +200,24 @@
     if (occupe) return;
     occupe = true;
     el("achats").hidden = true;
-    message("Kregg réfléchit : il essaie des milliers de combats...");
+    message("Kregg finit de réfléchir...");
     let r;
-    try { r = await demander("combattre"); }
+    try {
+      await pensee.vite;
+      await Promise.race([pensee.longue, attendre(PAGE.reflexion.patience)]);
+      r = await demander("combattre", { plan: pensee.plan });
+    }
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
     e = r.etat;
     manches.push(r);
+    match.manches.push({ gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances });
+    gestes = [];
+    if (e.fini) mesMatchs.ajouter({ ...match, gagnant: e.gagnant });
+    else penser(r.situation);                       // il prépare déjà la manche suivante
     el("vu").hidden = true;
     el("film").hidden = false;
     await filmPret;
-    el("film").contentWindow.postMessage({ carte: PAGE.ia.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
+    el("film").contentWindow.postMessage({ carte: match.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
     const suite = boutonIcone("suite", "Continuer", { id: "suite", onclick: apresCombat });
     el("apres").replaceChildren(suite);
     el("apres").hidden = false;
@@ -220,14 +245,31 @@
     message("");
     el("apres").replaceChildren(
       creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "Kregg gagne le match." : "Match nul."),
-      boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: commencer }));
+      creer("p", { className: "aide" }, "Son deck :"),
+      creer("div", { className: "deck-fin" }, ...match.kregg.unites.map((nom) => image(PAGE.images[nom], nom)), ...match.kregg.gears.map((g) => image(PAGE.gears[g].image, PAGE.gears[g].nom, "gear-fin"))),
+      boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: () => { el("partie").hidden = true; preparer(); } }));
   }
 
-  async function commencer() {
+  // choix : { carte, toi: { unites, gears }, kregg: { unites, gears }, cartes }, donné par avant-match.js
+  async function commencer(choix) {
     occupe = true;
     manches.length = 0;
     el("historique").replaceChildren();
-    e = await demander("nouvelle", { partie: { stats: PAGE.stats, couts: PAGE.couts, carte: PAGE.carte, graine: Math.floor(Math.random() * 1e9) } });
+    el("partie").hidden = false;
+    for (const id of ["achats", "apres"]) el(id).hidden = true;
+    message("Kregg compose son deck...");
+    try {
+      await pret;
+      const lettres = PAGE.cartes[choix.carte], numeros = (d) => [...d.unites.map((n) => PAGE.noms.indexOf(n)), ...d.gears.map((g) => PAGE.cles_gears.indexOf(g) + 1)];
+      const ordre = await demanderKregg("nouveau", { carte: lettres.join(""), toi: numeros(choix.toi), kregg: numeros(choix.kregg) });
+      choix.kregg.unites = ordre.map((i) => choix.kregg.unites[i]);
+      match = { date: new Date().toISOString(), version: PAGE.version, ...choix, manches: [] };
+      const r = await demander("nouvelle", { partie: { stats: PAGE.stats, couts: PAGE.couts, carte: lettres, decks: [choix.toi, choix.kregg],
+        noms_gears: Object.fromEntries(PAGE.cles_gears.map((g) => [g, PAGE.gears[g].nom])), graine: Math.floor(Math.random() * 1e9) } });
+      e = r.etat;
+      penser(r.situation);
+    } catch (erreur) { message("Kregg n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); return; }
+    gestes = [];
     geste = null;
     occupe = false;
     montrer();
@@ -236,7 +278,9 @@
   el("relancer").onclick = () => agir("relancer");
   const adresse = (a) => new URL(a, location.href).href;
   preparerFilm();
-  demander("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles, reflexion: PAGE.reflexion, python: Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)])) })
-    .then(commencer)
-    .catch((erreur) => { message("Kregg n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); });
+  const python = Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)]));
+  const pret = Promise.all([demander("charger", { python }), demanderKregg("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles })]);
+  pret.catch((erreur) => console.error(erreur));      // dit au joueur quand il lance un match
+  const preparer = avantMatch(PAGE, creer, image, commencer);
+  preparer();
 })();

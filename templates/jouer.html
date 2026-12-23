@@ -5,8 +5,9 @@
 {% block contenu %}
 {% include "ia_menu.html" %}
 <div class="partie">
-<div class="titre-partie"><h1>Jouer contre Kregg</h1><p class="aide">Même carte ({{ ia.carte }}) et même deck pour les deux. Le premier qui perd ses 3 cœurs a perdu.</p></div>
-<div id="partie">
+<div class="titre-partie"><h1>Jouer contre Kregg</h1><p class="aide">Version {{ page.version }}, qui connaît toutes les unités. Le premier qui perd ses 3 cœurs a perdu.</p></div>
+<div id="avant"></div>
+<div id="partie" hidden>
   <section aria-label="Plateau">
     <div class="bandeau rouge"><b>Kregg</b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
     <div id="scene">
@@ -34,8 +35,8 @@
     <div id="apres" hidden></div>
     <div id="historique"></div>
     <details><summary>Règles de ce match</summary>
-      <p>Les deux joueurs ont le même deck : {{ ia.deck|join(", ") }}. 3 cœurs chacun, 7 d'énergie par manche, 1 de plus après une défaite.</p>
-      <p>Kregg ne voit jamais tes cartes, tes Gears cachés ni tes achats en cours. Il voit ce que toi tu vois de lui.</p>
+      <p>Chacun a son deck, caché à l'autre : seules les unités déjà posées se voient. 3 cœurs chacun, 7 d'énergie par manche, 1 de plus après une défaite.</p>
+      <p>Kregg réfléchit pendant que tu joues, mais il ne voit jamais ton deck, tes cartes, tes Gears cachés ni tes achats en cours. Il voit ce que toi tu vois de lui.</p>
       <p>À égalité parfaite, le joueur qui agit en premier est tiré au sort. Si les deux équipes tombent ensemble, chacun perd un cœur (supposé).</p>
     </details>
   </section>
@@ -44,5 +45,7 @@
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
 <script src="{{ url_for('static', filename='portees.js') }}"></script>
+<script src="{{ url_for('static', filename='modele-decks.js') }}"></script>
+<script src="{{ url_for('static', filename='avant-match.js') }}"></script>
 <script src="{{ url_for('static', filename='jouer.js') }}"></script>
 {% endblock %}

@@ -67,9 +67,9 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 
 Kregg est l'IA du projet. Il a deux cerveaux :
 
-- **Lineup** : une carte, un deck, le même pour les deux joueurs. C'est lui qu'on affronte dans « Jouer contre Kregg ».
-- **Toutes unités** : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Il joue à l'instinct. C'est de lui que
-  viennent les pages « Données ».
+- **Toutes unités** : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. C'est lui qu'on affronte dans « Jouer contre
+  Kregg » : il réfléchit avant chaque combat. Les pages « Données » viennent de lui aussi, mais à l'instinct seulement.
+- **Lineup** : le premier, qui ne connaît qu'une carte et un deck. Il reste dans « Ses matchs », « Ses habitudes » et « Ses progrès ».
 
 Il joue en deux temps, comme Stockfish :
 
@@ -83,7 +83,9 @@ Il joue en deux temps, comme Stockfish :
 
 Ce qu'on peut faire :
 
-- **Jouer contre lui** : partie « Kregg » du site. Après chaque combat, il montre ce qu'il a comparé.
+- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck ; Kregg compose le sien avec « Mes cartes »
+  (page Decks) ou avec toutes les cartes. Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
+- **Garder ses matchs contre lui** : ils restent dans le navigateur. « Télécharger mes matchs » en fait un fichier à étudier.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.
@@ -108,7 +110,9 @@ Ce qu'on peut faire :
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
 | `ia/reseau.py` | L'instinct sans PyTorch |
 | `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
-| `ia/partie.py`, `static/moteur-match.js`, `static/ia/moteur.wasm` | Le match contre lui, dans le navigateur |
+| `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
+| `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |
+| `static/avant-match.js`, `static/jouer.js`, `static/modele-decks.js` | L'écran d'avant-match, le match, et le choix des decks |
 | `ia/tests_ia.py`, `ia/comparer_match.py`, `moteur/comparer.py` | Ses vérifications, et Rust comparé à Python |
 
 ### Données
@@ -137,7 +141,12 @@ Sa première nuit (22 au 23/12/2026, 8 heures, 28,8 millions de matchs, version 
 | La version 72 (milieu de la nuit) | 55 % | 3 000 |
 | La version 23 du cerveau Lineup, sur son seul deck | 15 % | 1 000 |
 
-Il progresse encore, mais lentement. Sur Lineup, le cerveau spécialisé reste donc celui du site.
+Il progresse encore, mais lentement. Ces chiffres sont ceux de son instinct seul. La réflexion change tout (23/12/2026) :
+
+| Version 143 qui réfléchit (32 adversaires imaginés, 160 plans, 5 mains) contre | Matchs gagnés | Matchs mesurés |
+|---|---|---|
+| Elle-même, à l'instinct | 100 % | 12 |
+| La version 23 du cerveau Lineup, qui réfléchit autant, sur son seul deck | 45 % | 40 |
 
 Les outils (PyTorch pour carte graphique NVIDIA, numpy) sont dans un dossier à part : `tricky-ia-gpu`, dans le dossier de
 l'utilisateur. Le moteur demande Rust (https://rustup.rs).

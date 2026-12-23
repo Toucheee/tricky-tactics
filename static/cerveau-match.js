@@ -1,0 +1,52 @@
+// Kregg réfléchit ici, à côté de la page, pendant que tu fais tes achats. Il est en Rust : moteur.wasm (dossier moteur/).
+// Il ne reçoit que ce qu'il a le droit de savoir : voir « situation » dans ia/reflexion.py.
+const PLACE = 20000;                              // nombres réservés pour sa réponse
+let rust = null, ia = 0, sortie = 0;
+
+function ranger(Genre, valeurs) {
+  const ici = rust.reserver(valeurs.length * Genre.BYTES_PER_ELEMENT);
+  new Genre(rust.memory.buffer, ici, valeurs.length).set(valeurs);
+  return ici;
+}
+async function lire(adresse) {
+  const reponse = await fetch(adresse);
+  if (!reponse.ok) throw new Error("fichier introuvable : " + adresse);
+  return reponse.arrayBuffer();
+}
+
+const ORDRES = {
+  async charger({ cerveau, moteur, regles }) {
+    const [octets, code] = await Promise.all([lire(cerveau), lire(moteur)]), poids = new Float32Array(octets);
+    rust = (await WebAssembly.instantiate(code, {})).instance.exports;
+    ia = rust.preparer(ranger(Float64Array, regles), regles.length, ranger(Float32Array, poids), poids.length);
+    if (!ia) throw new Error("cerveau d'une autre version");
+    sortie = ranger(Int32Array, new Int32Array(PLACE));
+  },
+  // carte : 40 lettres. toi, kregg : 6 numéros d'unités puis 2 numéros de Gears.
+  // Rend les places, dans son deck, des deux unités avec lesquelles il préfère commencer.
+  nouveau({ carte, toi, kregg }) {
+    const mettre = (deck) => rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 1, ...toi, ...deck]));
+    mettre(kregg);
+    const depart = rust.choisir_depart(ia, Math.floor(Math.random() * 2 ** 31));
+    if (depart < 0) throw new Error("aucune paire de départ possible");
+    const a = Math.floor(depart / 6), b = depart % 6, ordre = [0, 1, 2, 3, 4, 5];
+    [ordre[0], ordre[a]] = [ordre[a], ordre[0]];
+    [ordre[1], ordre[b]] = [ordre[b], ordre[1]];
+    mettre([...ordre.map((i) => kregg[i]), kregg[6], kregg[7]]);
+    return ordre;
+  },
+  reflechir({ situation, reglages: [adversaires, essais, mains] }) {
+    const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);
+    const n = rust.reflechir(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, graine, sortie, PLACE);
+    if (n > PLACE) throw new Error("réponse trop longue");
+    return { reponse: [...new Int32Array(rust.memory.buffer, sortie, n)], duree: (performance.now() - debut) / 1000 };
+  },
+};
+
+onmessage = async ({ data }) => {
+  try {
+    postMessage({ numero: data.numero, resultat: await ORDRES[data.genre](data) });
+  } catch (erreur) {
+    postMessage({ numero: data.numero, erreur: String(erreur.message || erreur) });
+  }
+};

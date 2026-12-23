@@ -1359,7 +1359,23 @@ class TestPartieContreIA(unittest.TestCase):
         donnees = stockage.charger()["tricksters"]
         self.depart = {"stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in donnees.items()},
                        "couts": {nom: f["cout"] for nom, f in donnees.items()},
-                       "carte": stockage.lire_json("cartes.json", {})["Lineup"]}
+                       "noms_gears": {c["cle"]: c["nom"] for c in SECTIONS["gears"]["champs"]},
+                       **self.tirer(random.Random(5))}
+
+    def tirer(self, hasard):
+        """Une carte et deux decks au hasard. Les deux premières unités doivent coûter 7 au plus."""
+        couts, decks = {nom: f["cout"] for nom, f in stockage.charger()["tricksters"].items()}, []
+        while len(decks) < 2:
+            unites = hasard.sample(moteur.NOMS[:24], 6)
+            if couts[unites[0]] + couts[unites[1]] <= 7:
+                decks.append({"unites": unites, "gears": hasard.sample(moteur.GEARS[1:], 2)})
+        return {"carte": hasard.choice(list(stockage.lire_json("cartes.json", {}).values())), "decks": decks}
+
+    def kregg(self):
+        """Celui du site : le même cerveau et les mêmes règles que dans la page."""
+        regles = moteur.regles(self.depart["stats"], self.depart["couts"], self.depart["carte"], self.depart["decks"][0])
+        regles += [self.depart["couts"][nom] for nom in moteur.NOMS[:24]]
+        return moteur.Ia(regles, memoryview((Path(__file__).parent / "static" / "ia" / "cerveau.bin").read_bytes()).cast("f"))
 
     def verifier_plan(self, m, camp, etape):
         """Rejoue le plan de Rust avec les vraies règles de match.py : un achat interdit serait refusé."""
@@ -1391,10 +1407,15 @@ class TestPartieContreIA(unittest.TestCase):
     @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_matchs_entiers(self):
         partie, reflexion = self.partie, self.partie.reflexion
-        regles = moteur.regles(self.depart["stats"], self.depart["couts"], self.depart["carte"], partie.vue.DECK)
-        poids = memoryview((Path(__file__).parent / "static" / "ia" / "cerveau.bin").read_bytes()).cast("f")
-        ia = moteur.Ia(regles, poids)
-        for graine in range(4):
+        ia = self.kregg()
+        for graine in range(6):
+            tirage = self.tirer(random.Random(graine))
+            if graine < 2:                                            # les deux cartes qui ne sont pas symétriques
+                tirage["carte"] = stockage.lire_json("cartes.json", {})[("Delta", "Beaver Hideout")[graine]]
+            self.depart.update(tirage)
+            ia.nouveau_match(tirage["carte"], tirage["decks"])
+            a, b = ia.choisir_depart(graine)
+            self.assertLessEqual(sum(self.depart["couts"][tirage["decks"][1]["unites"][i]] for i in (a, b)), 7)
             etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
             while not etat["fini"]:
                 for place, nom in enumerate(etat["main"]):       # le joueur pose ce qu'il peut
@@ -1403,7 +1424,7 @@ class TestPartieContreIA(unittest.TestCase):
                         break
                 reponse = ia.reflechir(json.loads(partie.situation()), 4, 40, 1, graine)
                 essai = partie.m.copie()
-                for etape in reflexion.lire_etapes(reponse):
+                for etape in reflexion.lire_etapes(reponse, tirage["decks"][1]):
                     if essai.joueurs[1].relances > etape["avant"]["relances"]:      # après une relance
                         essai.joueurs[1].relances -= 1
                         essai.joueurs[1].main = list(etape["avant"]["main"])
@@ -1419,6 +1440,25 @@ class TestPartieContreIA(unittest.TestCase):
                 combat.STATS.update(self.depart["stats"])
                 vu = json.loads(combat.simuler(json.dumps({"equipes": fait["equipes"], "carte": self.depart["carte"], "premier": fait["premier"]})))
                 self.assertEqual(vu["gagnant"], fait["gagnant"])
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_kregg_ne_connait_pas_ton_deck(self):
+        """Changer tes unités et tes Gears encore cachés ne doit rien changer à ce qu'il joue."""
+        partie, ia, reponses = self.partie, self.kregg(), []
+        toi, lui = self.depart["decks"]
+        caches = [nom for nom in moteur.NOMS[:24] if nom not in toi["unites"]][:4]
+        autre = {"unites": toi["unites"][:2] + caches, "gears": [g for g in moteur.GEARS[1:] if g not in toi["gears"]][:2]}
+        for deck in (toi, autre):
+            ia.nouveau_match(self.depart["carte"], [deck, lui])
+            partie.nouvelle(json.dumps({**self.depart, "decks": [deck, lui], "graine": 3}))
+            partie.m.joueurs[1].main = [lui["unites"][2], lui["unites"][3], lui["unites"][0]]
+            reponses.append(list(ia.reflechir(json.loads(partie.situation()), 8, 60, 2, 9)))
+        self.assertEqual(*reponses)
+
+    def test_la_page_et_le_modele_des_decks_parlent_des_memes_unites(self):
+        general = json.loads((Path(__file__).parent / "static" / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))
+        self.assertEqual((general["noms"], general["gears"]), (moteur.NOMS[:24], moteur.GEARS[1:]))
+        self.assertEqual(general["cartes"], list(stockage.lire_json("cartes.json", {})))
 
     def test_personne_ne_voit_les_achats_en_cours(self):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))

@@ -5,15 +5,15 @@ simulateur, et garde le plan qui lui laisse les meilleures chances. Ici, on lui 
 nombres, puis on traduit sa réponse. Ce fichier tourne aussi dans le navigateur : pas de numpy.
 """
 
-from vue import CASES, GEARS, NOMS, NOMS_GEARS
+from vue import CASES, DECK, GEARS, NOMS_GEARS
 
 
-def _equipe(unites, manche):
+def _equipe(unites, manche, deck):
     """Les unités en nombres : unité, case, améliorations, Gear, arrivée cette manche, offerte, Gear neuf."""
     l = [len(unites)]
     for u in unites:
-        l += [NOMS.index(u["nom"]), CASES.index((u["x"], u["y"])), sum([1 << t for t in u["tiers"]]),
-              GEARS.index(u["gear"]) + 1 if u["gear"] else 0, int(u.get("manche") == manche),
+        l += [deck["unites"].index(u["nom"]), CASES.index((u["x"], u["y"])), sum([1 << t for t in u["tiers"]]),
+              deck["gears"].index(u["gear"]) + 1 if u["gear"] else 0, int(u.get("manche") == manche),
               int(u.get("offerte", False)), int(bool(u["gear"]) and u.get("gear_manche") == manche)]
     return l
 
@@ -23,20 +23,20 @@ def situation(match, camp):
     j, adverse = match.joueurs[camp], match.vue_adverse(camp)
     resultats = [-1 if g is None else int(g != camp) for g in match.resultats[:5]]
     l = [match.manche, len(match.resultats)] + (resultats + [0] * 5)[:5]
-    l += [j.coeurs, j.energie, j.relances] + [255 if nom is None else NOMS.index(nom) for nom in j.main]
-    l += _equipe(j.unites, match.manche)
+    l += [j.coeurs, j.energie, j.relances] + [255 if nom is None else j.deck["unites"].index(nom) for nom in j.main]
+    l += _equipe(j.unites, match.manche, j.deck)
     vus = []
     for i, u in enumerate(adverse["equipe"]):
         # Vu de son côté à lui. À la manche 1, ses deux unités de départ peuvent encore bouger.
         x, y = (u["x"], u["y"]) if camp else (4 - u["x"], 7 - u["y"])
         vus.append({"nom": u["nom"], "x": x, "y": y, "tiers": u["tiers"], "gear": u["gear"],
                     "manche": 1, "offerte": i < 2})
-    return l + [adverse["coeurs"]] + _equipe(vus, match.manche)
+    return l + [adverse["coeurs"]] + _equipe(vus, match.manche, match.joueurs[1 - camp].deck)
 
 
 class _Lecture:
-    def __init__(self, nombres):
-        self.nombres, self.ici = nombres, 0
+    def __init__(self, nombres, deck):
+        self.nombres, self.ici, self.deck = nombres, 0, deck
 
     def un(self):
         self.ici += 1
@@ -44,19 +44,20 @@ class _Lecture:
 
     def joueur(self):
         j = {"energie": self.un(), "relances": self.un()}
-        j["main"] = [NOMS[n] if n < 6 else None for n in [self.un(), self.un(), self.un()]]
+        noms, gears = self.deck["unites"], self.deck["gears"]
+        j["main"] = [noms[n] if n < 6 else None for n in [self.un(), self.un(), self.un()]]
         j["unites"] = []
         for _ in range(self.un()):
             nom, case, tiers, gear, neuve, offerte, gear_neuf = [self.un() for _ in range(7)]
-            j["unites"].append({"nom": NOMS[nom], "x": CASES[case][0], "y": CASES[case][1],
-                                "tiers": [t for t in (1, 2, 3) if tiers >> t & 1], "gear": GEARS[gear - 1] if gear else None,
+            j["unites"].append({"nom": noms[nom], "x": CASES[case][0], "y": CASES[case][1],
+                                "tiers": [t for t in (1, 2, 3) if tiers >> t & 1], "gear": gears[gear - 1] if gear else None,
                                 "neuve": neuve, "offerte": bool(offerte), "gear_neuf": gear_neuf})
         return j
 
 
-def lire_etapes(nombres):
-    """La réponse de Rust. Une étape = un plan pour une main de cartes, puis « relancer » ou « prêt »."""
-    l = _Lecture(nombres)
+def lire_etapes(nombres, deck=DECK):
+    """La réponse de Rust. deck : celui de Kregg. Une étape = un plan pour une main de cartes, puis « relancer » ou « prêt »."""
+    l = _Lecture(nombres, deck)
     combats, etapes = l.un(), []
     for _ in range(l.un()):
         e = {"relance": bool(l.un()), "chances": l.un() / 1000, "combats": combats}
@@ -106,7 +107,7 @@ def nom_case(x, y):
     return "abcde"[x] + str(y - 3)           # a1 = devant à gauche, e4 = au fond à droite
 
 
-def phrases(etape, couts):
+def phrases(etape, couts, noms_gears=dict(zip(GEARS, NOMS_GEARS))):
     """Le plan, coup par coup. Chaque coup : le texte, et ce qu'il a juste avant (équipe, énergie, cartes)."""
     avant, apres = etape["avant"], etape["apres"]
     ici = [dict(u) for u in avant["unites"]]
@@ -121,7 +122,7 @@ def phrases(etape, couts):
     for u in ici:                             # un Gear posé plus tôt dans la manche, puis repris
         fin = _unite(apres, u["nom"])
         if u["gear"] and fin["gear"] != u["gear"]:
-            noter("Reprendre %s" % NOMS_GEARS[GEARS.index(u["gear"])])
+            noter("Reprendre %s" % noms_gears[u["gear"]])
             u["gear"] = None
     for u in ici:
         fin = _unite(apres, u["nom"])
@@ -146,7 +147,7 @@ def phrases(etape, couts):
     for u in ici:
         gear = _unite(apres, u["nom"])["gear"]
         if gear and gear != u["gear"]:
-            noter("Mettre %s sur %s" % (NOMS_GEARS[GEARS.index(gear)], u["nom"]))
+            noter("Mettre %s sur %s" % (noms_gears[gear], u["nom"]))
             u["gear"] = gear
     noter("Relancer les cartes" if etape["relance"] else "Prêt")
     return coups

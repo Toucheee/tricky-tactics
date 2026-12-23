@@ -78,6 +78,8 @@ pub fn imaginer_deck(r: &Regles, vue: &Equipe, camp: usize, h: &mut Hasard) -> R
         r.noms[camp][i as usize] = nom;
         r.couts[camp][i as usize] = r.tarifs[nom as usize];
     }
+    // On efface d'abord ses Gears cachés, pour ne rien en savoir.
+    (0..2u8).filter(|g| !gears.contains(g)).for_each(|g| r.gears[camp][g as usize] = 0);
     for g in (0..2u8).filter(|g| !gears.contains(g)) {
         r.gears[camp][g as usize] = loop {
             let n = h.entier(11) as u8 + 1;

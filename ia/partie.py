@@ -1,16 +1,16 @@
 """Un match contre Kregg, dans le navigateur. La page envoie et reçoit du texte JSON.
 
-Toi = camp 0 (en bas), Kregg = camp 1. Les règles sont dans match.py, Kregg dans moteur/src/recherche.rs.
+Toi = camp 0 (en bas), Kregg = camp 1. Chacun a son deck, et personne ne connaît celui d'en face. Les règles sont dans match.py, Kregg dans moteur/src/recherche.rs.
 """
 
 import json
 import random
 
 import reflexion
-import vue
 from match import Match
 
 m = None
+noms_gears = {}
 
 
 def hasard(n):
@@ -18,10 +18,13 @@ def hasard(n):
 
 
 def nouvelle(texte):
-    global m
+    """d : stats, couts, carte, graine, noms_gears, et les deux decks (6 unités, 2 Gears ; les 2 premières sont posées)."""
+    global m, noms_gears
     d = json.loads(texte)
     random.seed(d["graine"])
-    m = Match(d["stats"], d["couts"], d["carte"], [vue.DECK, vue.DECK], hasard)
+    noms_gears = d["noms_gears"]
+    decks = [{"unites": k["unites"], "gears": k["gears"], "tiers": {nom: [1, 2, 3] for nom in k["unites"]}} for k in d["decks"]]
+    m = Match(d["stats"], d["couts"], d["carte"], decks, hasard)
     return etat()
 
 
@@ -55,9 +58,9 @@ def situation():
 
 def jouer_ia(texte):
     """Joue la manche de Kregg avec la réponse de Rust. Rend ses plans, pour les montrer après le combat."""
-    etapes = reflexion.lire_etapes(json.loads(texte))
+    etapes = reflexion.lire_etapes(json.loads(texte), m.joueurs[1].deck)
     reflexion.appliquer(m, 1, etapes)
-    return json.dumps([{"chances": e["chances"], "phrases": [c["choix"] for c in reflexion.phrases(e, m.couts)],
+    return json.dumps([{"chances": e["chances"], "phrases": [c["choix"] for c in reflexion.phrases(e, m.couts, noms_gears)],
                         "compares": [[reflexion.achats(e["avant"], j), c] for j, c in e["compares"]]} for e in etapes])
 
 

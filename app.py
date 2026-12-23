@@ -11,6 +11,7 @@ from flask import Flask, Response, abort, redirect, render_template, request, ur
 from markupsafe import Markup, escape
 
 import combat
+import match
 import moteur as moteur_rapide
 import stockage
 from champs import (CHAMPS_TRICKSTER, GROUPES_TRICKSTER, SECTIONS, TERRAINS,
@@ -162,7 +163,8 @@ def simulateur():
 
 
 # Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
-REFLEXION = {"adversaires": 32, "essais": 160, "mains": 5}
+REFLEXION = {"vite": [32, 160, 5], "longue": [64, 320, 6],     # adversaires imaginés, plans essayés, mains imaginées
+             "limite": 6, "patience": 5}     # secondes : au-delà, pas de longue réflexion ; et l'attente au plus après « Combat ! »
 # Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Kregg.
 POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",
                    "reflexion": "ia/reflexion.py", "partie": "ia/partie.py"}
@@ -310,20 +312,23 @@ def jouer_contre_ia():
     donnees, index = stockage.charger(), lire_ia()
     if index is None:
         abort(404)
-    fiches = {nom: donnees["tricksters"][nom] for nom in index["deck"]}
-    page = {"ia": {cle: index[cle] for cle in ("carte", "deck", "meilleure")},
-            "carte": stockage.lire_json("cartes.json", {})[index["carte"]],
+    noms, gears, cartes = moteur_rapide.NOMS[:24], moteur_rapide.GEARS[1:], stockage.lire_json("cartes.json", {})
+    fiches = {nom: donnees["tricksters"][nom] for nom in noms}
+    couts = {nom: f["cout"] for nom, f in fiches.items()}
+    version = json.loads((Path(app.static_folder) / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))["version"]
+    page = {"noms": noms, "cles_gears": gears, "cartes": cartes, "version": version, "energie": match.ENERGIE,
+            "modele": url_for("static", filename="ia/donnees/decks.json"), "mes_cartes": url_for("donnees_ia") + "#decks/mes-cartes",
             "stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in fiches.items()},
-            "couts": {nom: f["cout"] for nom, f in fiches.items()},
+            "couts": couts,
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
             "python": {nom: url_for("moteur", nom=nom) for nom in POUR_NAVIGATEUR},
             "moteur": url_for("static", filename="ia/moteur.wasm"), "reflexion": REFLEXION,
-            "regles": moteur_rapide.regles(donnees["tricksters"], {nom: f["cout"] for nom, f in fiches.items()},
-                                           stockage.lire_json("cartes.json", {})[index["carte"]],
-                                           {"unites": index["deck"], "gears": index["gears"]}),
+            # Un deck et une carte pour commencer, puis les coûts de toutes les unités : chaque match donne ensuite les siens.
+            "regles": moteur_rapide.regles(donnees["tricksters"], couts, cartes[index["carte"]],
+                                           {"unites": index["deck"], "gears": index["gears"]}) + [couts[nom] for nom in noms],
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
-            "simulateur": url_for("simulateur"), **images_ia(donnees, index["deck"])}
-    return render_template("jouer.html", ia=index, page=page)
+            "simulateur": url_for("simulateur"), **images_ia(donnees, noms)}
+    return render_template("jouer.html", page=page)
 
 
 @app.get("/donnees")
