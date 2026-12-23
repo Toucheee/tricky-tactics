@@ -27,9 +27,10 @@ JETER = DEPLACER + 2 * 20         # poser puis revendre une carte, pour vider sa
 ACTIONS = JETER + 6
 
 # Dans le jeu, on déplace autant qu'on veut avant le combat les unités arrivées dans la manche.
-# Pour que Kregg ne tourne pas en rond : 12 déplacements par manche au plus, et pas de retour sur une
+# Pour que Kregg ne tourne pas en rond : 3 déplacements par manche au plus, et pas de retour sur une
 # case que l'unité vient de quitter, tant que Kregg n'a rien fait d'autre (acheter, relancer...).
 MAX_DEPLACEMENTS = 12
+PREMIER_DEPLACEMENT = 10      # le premier compte pour 10 : il en a donc 3 par manche (voir jeu.rs)
 
 
 def deplacements(match, camp):
@@ -49,7 +50,7 @@ def deplacer(match, camp, nom, case):
     cases[nom] = cases.get(nom, []) + [(u["x"], u["y"])]
     match.deplacer(camp, nom, *case)
     fait = getattr(match, "deplacements", {})
-    fait[(camp, match.manche)] = deplacements(match, camp) + 1
+    fait[(camp, match.manche)] = max(deplacements(match, camp) + 1, PREMIER_DEPLACEMENT)
     match.deplacements = fait
 
 

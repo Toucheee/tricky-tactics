@@ -3,13 +3,14 @@
     python tous.py nuit 480     s'entraîne 480 minutes, puis son juge ; se relance seule en cas de panne
     python tous.py 60           s'entraîne 60 minutes, en reprenant là où il en était
     python tous.py juge 5       entraîne le juge de la dernière version pendant 5 minutes
+    python tous.py bilan        compare cerveau.bin au Kregg du site (fait tout seul à la fin d'une nuit)
 
 Même méthode qu'apprendre.py (PPO), mais un autre réseau (moteur/src/tous.rs est son jumeau) : chaque
 unité passe par le même lecteur. Ce qu'il apprend sur le Bucketeer sert donc dans tous les decks.
 Chaque joueur a son propre deck, et personne ne connaît celui d'en face.
 
-Pendant qu'il joue, une partie du processeur lui prépare des « conseils » : des manches où il prend son temps
-(il réfléchit, ou relit ses places). Il apprend à décider tout de suite ce qu'il aurait trouvé en réfléchissant.
+Les « conseils » (des manches où il réfléchit, qu'il apprend à imiter) sont coupés : le 23/12/2026, 5 minutes avec
+eux l'ont affaibli (47 % contre la version de départ), et 5 minutes sans eux l'ont renforcé (51 %).
 """
 
 import ctypes
@@ -45,12 +46,14 @@ PASSAGES = 3
 LECONS_PAR_VERSION = 50
 ENTROPIE = (0.012, 0.004)
 VITESSE = (5e-4, 1e-4)
-FILS_MATCHS, FILS_CONSEILS = 6, 5       # comment les 12 fils du processeur sont partagés
+REPRISE = 3e-4                  # la première vitesse, quand il continue un entraînement
+FILS_MATCHS, FILS_CONSEILS = 6, 0       # avec des conseils (6 et 5, par exemple), le processeur est partagé. 0 : coupés
 # Un conseil : équipes adverses, plans essayés, mains imaginées, équipes pour relire ses places, puis sur 100
 # manches, combien se jouent en réfléchissant (les autres en relisant les places).
 REGLAGES_CONSEILS = [16, 80, 2, 16, 15]
 MEMOIRE_CONSEILS = 600_000      # les décisions conseillées qu'il garde en tête : les plus récentes
 POIDS_CONSEILS = 0.5            # leur importance à côté de ses propres matchs
+CURIOSITE = 0.002               # pour essayer chaque Gear sur chaque unité
 RELECTURES = 6                  # combien de fois il étudie chaque conseil, en moyenne
 FORMAT = np.dtype([("unites", "u1", (12, 8)), ("commun", "<f4", COMMUN), ("carte", "u1", PLATEAU), ("permises", "u1", 25),
                    ("action", "u1"), ("avantage", "<f4"), ("resultat", "<f4")])
@@ -240,6 +243,18 @@ def suivre(reseau, c):
     return nn.functional.cross_entropy(s, c["action"]), (s.argmax(1) == c["action"]).float().mean()
 
 
+def curiosite(log, permises):
+    """Petite quand, une fois un Gear choisi, aucune unité n'est exclue. Sans elle, il ne découvrirait jamais certaines paires."""
+    debut = vue.GEAR
+    s = log[:, debut:debut + 12].view(-1, 2, 6)
+    ok = permises[:, debut:debut + 12].view(-1, 2, 6)
+    combien = ok.sum(2)
+    parts = torch.log_softmax(s.masked_fill(~ok, -1e9), 2)
+    # L'écart avec un choix au hasard entre les unités possibles, qui grandit vite quand une part devient minuscule.
+    ecart = -(parts.clamp(min=-20) * ok).sum(2) / combien.clamp(min=1)
+    return (ecart * (combien > 1)).sum() / len(log)
+
+
 def etudier(reseau, optimiseur, d, entropie, conseils=None):
     """Une leçon de PPO, comme dans apprendre.py. Les conseils s'y ajoutent."""
     # Les conseils sont étalés sur toute la leçon, par paquets d'au moins 256.
@@ -270,7 +285,7 @@ def etudier(reseau, optimiseur, d, entropie, conseils=None):
             with torch.autocast(carte.type, torch.bfloat16):
                 note = reseau.note(d["unites"][i], d["commun"][i], d["carte"][i])
             erreur = (note.float() - d["resultat"][i]).square().mean()
-            perte, pareil = -gain - entropie * melange + 0.5 * erreur, torch.tensor(float("nan"), device=carte)
+            perte, pareil = -gain - entropie * melange + 0.5 * erreur + CURIOSITE * curiosite(log, d["permises"][i]), torch.tensor(float("nan"), device=carte)
             c = conseils.tirer(par_paquet) if conseils else None
             if c:
                 ecart, pareil = suivre(reseau, c)
@@ -294,7 +309,8 @@ def entrainer(minutes, deja=0.0):
     torch.set_float32_matmul_precision("high")
     DOSSIER.mkdir(parents=True, exist_ok=True)
     reseau, version, matchs = charger(carte)
-    optimiseur = torch.optim.Adam(reseau.parameters(), lr=VITESSE[0], eps=1e-5)
+    rapide, lente = REPRISE if version else VITESSE[0], VITESSE[1]
+    optimiseur = torch.optim.Adam(reseau.parameters(), lr=rapide, eps=1e-5)
     hasard = a_plat(Reseau())
     anciennes = [np.fromfile(f, "<f4") for f in sorted(DOSSIER.glob("version-*.bin"))[-20:]]
     anciennes = [poids for poids in anciennes if len(poids) == len(hasard)]
@@ -323,7 +339,7 @@ def entrainer(minutes, deja=0.0):
     suivante = assistant.submit(jouer, a_plat(reseau), pages[0])
     while (part := (time.time() - debut) / (minutes * 60)) < 1:
         for g in optimiseur.param_groups:
-            g["lr"] = VITESSE[0] + (VITESSE[1] - VITESSE[0]) * part
+            g["lr"] = rapide + (lente - rapide) * part
         lecons, resultats = suivante.result()
         lecon += 1
         suivante = assistant.submit(jouer, a_plat(reseau), pages[lecon % 2])
@@ -415,6 +431,23 @@ def entrainer_juge(minutes):
     print(f"juge de la version {version} | erreur {erreur():.4f}")
 
 
+def bilan():
+    """Le cerveau de la nuit contre celui du site : à l'instinct, en réfléchissant, puis l'examen avec tes matchs."""
+    import examen
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+    site = Path(__file__).parent.parent / "static" / "ia" / "cerveau.bin"
+    arene, r = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe"), DOSSIER / "regles.bin"
+    regles().astype("<f4").tofile(r)
+    for nom, matchs, facon in (("à l'instinct", 12000, "~"), ("en réfléchissant", 600, "@16,80,2")):
+        s = subprocess.run([str(arene), str(r), str(matchs), "77", f"{DOSSIER / 'cerveau.bin'}{facon}", f"{site}{facon}"],
+                           capture_output=True, text=True, check=True)
+        print(f"contre le Kregg du site, {nom} : {json.loads(s.stdout)['gagnes']:.1%} sur {matchs} matchs", flush=True)
+    if examen.mes_matchs():
+        for nom, fichier in (("site", site), ("nuit", DOSSIER / "cerveau.bin")):
+            notes = examen.examen(fichier, examen.REFLEXION, 40, 8)
+            print(f"examen, Kregg de {'la nuit' if nom == 'nuit' else 'la page Jouer'} : {np.mean([x[3] for x in notes]):.0%} des combats contre tes vraies équipes", flush=True)
+
+
 SILENCE = 15 * 60          # sans aucune nouvelle pendant ce temps (en secondes), le programme est bloqué
 
 
@@ -476,12 +509,16 @@ def nuit(minutes, deja=0.0):
                 break
             time.sleep(20)
         code = lancer(["juge", str(min(5, minutes / 20))], dire)
+        if code == 0:
+            lancer(["bilan"], dire)
         dire(f"=== terminé, {pannes} panne(s), juge {'fait' if code == 0 else 'pas fait'}")
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["juge"]:
         entrainer_juge(float(sys.argv[2]))
+    elif sys.argv[1:2] == ["bilan"]:
+        bilan()
     elif sys.argv[1:2] == ["nuit"]:
         nuit(*[float(x) for x in sys.argv[2:4]])
     else:

@@ -46,11 +46,11 @@ class TestMonde(unittest.TestCase):
             essais += 1
         self.assertGreater(essais, 50)
 
-    def test_deplacer_autant_quon_veut(self):
-        """Manche 1 : les deux unités de départ bougent plusieurs fois. Ensuite, plus jamais."""
+    def test_deplacer(self):
+        """Manche 1 : les deux unités de départ bougent, trois déplacements en tout. Ensuite, plus jamais."""
         m = monde.nouveau_match(random.Random(6).randrange)
         libre = [c for c in monde.CASES if c in m.cases_libres(0)]
-        for i, c in ((0, libre[0]), (1, libre[1]), (0, libre[2]), (0, libre[3]), (1, libre[4])):
+        for i, c in ((0, libre[0]), (0, libre[2])):
             a = monde.DEPLACER + i * 20 + monde.CASES.index(c)
             self.assertTrue(monde.masque(m, 0)[a])
             monde.jouer(m, 0, a)
@@ -60,6 +60,8 @@ class TestMonde(unittest.TestCase):
         self.assertFalse(monde.masque(m, 0)[retour])          # pas d'aller-retour inutile...
         monde.jouer(m, 0, monde.RELANCER)
         self.assertTrue(monde.masque(m, 0)[retour])           # ... mais permis après une autre décision
+        monde.jouer(m, 0, monde.DEPLACER + 20 + monde.CASES.index(libre[1]))
+        self.assertFalse(monde.masque(m, 0)[monde.DEPLACER:monde.JETER].any())      # c'était le troisième
         m.finir_manche(0)
         self.assertFalse(monde.masque(m, 0)[monde.DEPLACER:monde.JETER].any())
 

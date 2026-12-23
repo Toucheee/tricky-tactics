@@ -1,11 +1,32 @@
 // Tes remarques sur un coup de Kregg ou sur un moment du combat. Elles sont rangées dans le match, donc dans le fichier téléchargé.
-// manche.remarques : { coup: numéro du coup, texte: ce qu'il a fait, commentaire } ou { temps: en ms, commentaire }
+// manche.remarques : { coup: numéro du coup, texte: ce qu'il a fait, note, commentaire } ou { temps: en ms, commentaire }
+const PASTILLES = {
+  brillant: ["!!", "Brillant", "je ne m'y attendais pas, et il gagne la partie ou met l'autre en très grande difficulté"],
+  excellent: ["!", "Excellent", "un très bon coup, qui assure un avantage"],
+  correct: ["✓", "Correct", "un bon coup"],
+  ok: ["=", "OK", "sans plus, il y a mieux"],
+  scolaire: ["", "Scolaire", "un coup normal, un grand principe du jeu"],
+  tricky: ["!?", "Tricky", "bon si l'autre réagit mal, mais il peut se retourner contre lui"],
+  imprecision: ["?!", "Imprécision", "pas vraiment un bon coup"],
+  tempo: ["×", "Perte de tempo", "du mana, un Gear ou un tempo perdu : évitable, mais rattrapable"],
+  blunder: ["??", "Blunder", "il fait perdre la partie, ou donne un désavantage majeur"],
+};
 const remarques = {
+  pastille(creer, note, options) {
+    const [signe, nom, sens] = PASTILLES[note];
+    const b = creer("button", { type: "button", className: `pastille p-${note}`, title: `${nom} : ${sens}`, ...options });
+    if (signe) b.append(signe); else b.innerHTML = '<svg aria-hidden="true"><use href="#b-livre"/></svg>';
+    b.setAttribute("aria-label", nom);
+    return b;
+  },
+  // Les neuf pastilles et leur sens, à déplier.
+  legende: (creer) => creer("details", { className: "legende-pastilles" }, creer("summary", {}, "Les pastilles"),
+    creer("ul", {}, ...Object.entries(PASTILLES).map(([note, [, nom, sens]]) => creer("li", {}, remarques.pastille(creer, note, { disabled: true }), creer("span", {}, creer("b", {}, nom), ` : ${sens}`))))),
   lire: (manche, coup) => (manche.remarques || []).find((r) => r.coup === coup),
-  // Un commentaire vide enlève la remarque.
+  // Sans commentaire ni pastille, la remarque est enlevée.
   ecrire(manche, neuve) {
     const autres = (manche.remarques || []).filter((r) => (neuve.coup !== undefined ? r.coup !== neuve.coup : r.temps !== neuve.temps));
-    manche.remarques = neuve.commentaire ? [...autres, neuve] : autres;
+    manche.remarques = neuve.commentaire || neuve.note ? [...autres, neuve] : autres;
   },
   // Le petit formulaire. valider reçoit ton commentaire, annuler ferme.
   formulaire(creer, titre, commentaire, valider, annuler) {
@@ -29,17 +50,24 @@ const remarques = {
     ferme();
     boite.prepend(remarques.formulaire(creer, `À ${remarques.secondes(temps)} du combat`, "", (commentaire) => { remarques.ecrire(manche, { temps, commentaire }); garder(); ferme(); }, ferme));
   },
-  // Un coup de Kregg, avec son drapeau. garder : enregistre le match.
+  // Un coup de Kregg, avec son drapeau et ses pastilles. Une fois noté, seule ta pastille reste : un clic dessus pour changer. garder : enregistre le match.
   coup(creer, dessin, manche, coup, texte, garder) {
     const li = creer("li", { className: "coup-kregg" });
-    const montrer = () => {
+    const montrer = (choisir) => {
       const r = remarques.lire(manche, coup);
-      const b = creer("button", { type: "button", className: "drapeau" + (r ? " pose" : ""), title: r ? "Modifier ta remarque" : "Ce coup est bizarre ? Dis pourquoi", onclick: () => {
-        li.append(remarques.formulaire(creer, texte, r?.commentaire, (commentaire) => { remarques.ecrire(manche, { coup, texte, commentaire }); garder(); montrer(); }, montrer));
+      const noter = (note) => { remarques.ecrire(manche, { ...r, coup, texte, note }); garder(); montrer(); };
+      const notes = creer("span", { className: "pastilles" }, ...(r?.note && !choisir ? [remarques.pastille(creer, r.note, { onclick: () => montrer(true) }), creer("small", {}, PASTILLES[r.note][1])]
+        : Object.keys(PASTILLES).map((note) => {
+          const p = remarques.pastille(creer, note, { onclick: () => noter(note === r?.note ? undefined : note) });
+          p.setAttribute("aria-pressed", String(note === r?.note));
+          return p;
+        })));
+      const b = creer("button", { type: "button", className: "drapeau" + (r?.commentaire ? " pose" : ""), title: r?.commentaire ? "Modifier ton commentaire" : "Dire pourquoi", onclick: () => {
+        li.append(remarques.formulaire(creer, texte, r?.commentaire, (commentaire) => { remarques.ecrire(manche, { ...remarques.lire(manche, coup), coup, texte, commentaire }); garder(); montrer(); }, () => montrer()));
         b.disabled = true;
       } }, dessin("drapeau"));
       b.setAttribute("aria-label", b.title);
-      li.replaceChildren(creer("span", {}, texte), b, ...(r ? [creer("em", { className: "ma-remarque" }, r.commentaire)] : []));
+      li.replaceChildren(creer("span", {}, texte), b, notes, ...(r?.commentaire ? [creer("em", { className: "ma-remarque" }, r.commentaire)] : []));
     };
     montrer();
     return li;

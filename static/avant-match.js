@@ -3,15 +3,31 @@
 const mesMatchs = {
   lire() { try { const l = JSON.parse(localStorage.getItem("mes-matchs")); return Array.isArray(l) ? l : []; } catch { return []; } },
   // Garde le match, ou le remplace s'il y est déjà : il est enregistré après chaque manche et chaque remarque.
-  garder(match) {
+  // Un match qui change redevient « nouveau » pour le prochain téléchargement.
+  garder(match, nouveau = true) {
+    match.telecharge = !nouveau;
     const tous = this.lire(), i = tous.findIndex((m) => m.date === match.date);
     if (i >= 0) tous[i] = match; else tous.push(match);
     let l = tous.slice(-400);
     while (l.length) { try { localStorage.setItem("mes-matchs", JSON.stringify(l)); return; } catch { l = l.slice(Math.ceil(l.length / 2)); } }   // plus de place : on oublie les plus vieux
   },
-  telecharger(creer) {
-    const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(this.lire())], { type: "application/json" })), download: "matchs-contre-kregg.json" });
+  // Pas encore téléchargé, ou changé depuis. Les matchs d'avant ce tri ont tous été téléchargés le 23/12/2026 à 14 h 28.
+  nouveaux() { return this.lire().filter((m) => (m.telecharge === undefined ? m.date > "2026-12-23T13:28" : !m.telecharge)); },
+  // Rangés par session : une nouvelle commence après une heure sans match, ou quand le moteur ou Kregg a changé.
+  sessions(matchs) {
+    const l = [];
+    for (const m of matchs) {
+      const avant = l.length ? l[l.length - 1].at(-1) : null;
+      if (avant && new Date(m.date) - new Date(avant.date) < 3600e3 && m.moteur === avant.moteur && m.version === avant.version) l[l.length - 1].push(m); else l.push([m]);
+    }
+    return l;
+  },
+  telecharger(creer, liste) {
+    if (!liste.length) return;
+    const d = new Date(), deux = (n) => String(n).padStart(2, "0"), nom = `kregg-${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
+    const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(liste)], { type: "application/json" })), download: nom });
     lien.click();
+    for (const m of liste) this.garder(m, false);
     setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
   },
 };
@@ -109,7 +125,7 @@ function avantMatch(PAGE, creer, image, lancer) {
     retenir();
     const plein = !deck.unites.includes(null), trop = depart() > PAGE.energie, pret = plein && !trop && deck.gears.length === 2;
     const probleme = deckKregg ? "" : !suffit(siennes) ? "Il lui faut au moins 6 unités et 2 Gears." : deuxMoinsCheres(siennes.unites) > PAGE.energie ? `Il lui faut deux unités de départ à ${PAGE.energie} d'énergie au plus.` : "";
-    const matchs = mesMatchs.lire(), points = (g) => matchs.filter((x) => !x.en_cours && x.gagnant === g).length;
+    const matchs = mesMatchs.lire(), neufs = mesMatchs.nouveaux(), points = (g) => matchs.filter((x) => !x.en_cours && x.gagnant === g).length;
     const basculer = (nom) => { const i = deck.unites.indexOf(nom); if (i >= 0) deck.unites[i] = null; else deck.unites[deck.unites.indexOf(null)] = nom; montrer(); };
     const changerGear = (g) => { deck.gears = deck.gears.includes(g) ? deck.gears.filter((x) => x !== g) : [...deck.gears, g].slice(-2); montrer(); };
     const cartes = creer("select", { onchange: () => { carte = cartes.value; montrer(); } }, ...[["", "Au hasard"], ...Object.keys(PAGE.cartes).map((c) => [c, c])].map(([v, texte]) => creer("option", { value: v, selected: v === carte }, texte)));
@@ -133,7 +149,7 @@ function avantMatch(PAGE, creer, image, lancer) {
       ...(matchs.length ? [creer("h2", {}, "Tes matchs"), creer("p", {}, `Toi ${points(0)}, Kregg ${points(1)}${points(null) ? `, ${points(null)} nul` : ""}. `,
         creer("span", { className: "aide" }, "Gardés sur cet appareil seulement.")),
         creer("a", { className: "bouton-lien", href: "mes-matchs" }, "Revoir mes matchs"),
-        bouton(["Télécharger mes matchs"], { onclick: () => mesMatchs.telecharger(creer) })] : [])));
+        bouton([neufs.length ? `Télécharger les nouveaux (${neufs.length})` : "Tout est téléchargé"], { disabled: !neufs.length, onclick: () => { mesMatchs.telecharger(creer, mesMatchs.nouveaux()); montrer(); } })] : [])));
     boite.hidden = false;
   }
   return montrer;

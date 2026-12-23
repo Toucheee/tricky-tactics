@@ -175,14 +175,20 @@ pub fn conseils(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils:
                                 instinct(&mut p, r, camp, cerveau, &mut h, false, true);
                                 continue;
                             }
-                            let etapes = if h.entier(100) < reflechit {
+                            let pense = h.entier(100) < reflechit;
+                            let etapes = if pense {
                                 Recherche::new(r, cerveau, reglages).tour(&mut p, camp, &mut h)
                             } else {
                                 vec![manche_relue(&mut p, r, camp, cerveau, relit, &mut h)]
                             };
                             for e in &etapes {
-                                for (m, action) in e.decisions(r, camp) {
-                                    lecon(&mut octets, cerveau.general(), &m, r, camp, &m.permises(r, camp), action, 0.0, e.valeur);
+                                for (m, action) in e.decisions_a_sa_facon(r, camp, cerveau, &mut h) {
+                                    // Relire ses places ne dit pas s'il fallait relancer, et aucun plan ne montre quand
+                                    // jeter une carte : la leçon ne doit rien lui apprendre là-dessus.
+                                    let mut permises = m.permises(r, camp);
+                                    permises[RELANCER] &= pense;
+                                    permises[JETER..].fill(false);
+                                    lecon(&mut octets, cerveau.general(), &m, r, camp, &permises, action, 0.0, e.valeur);
                                 }
                             }
                         }

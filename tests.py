@@ -690,6 +690,15 @@ class TestCombat(unittest.TestCase):
         self.assertEqual(sorted(k[2:5] for k in sauts), [[0, 0, 2], [2, 2, 2], [3, 4, 2]])
         self.assertEqual(len({k[0] for k in sauts}), 1)
 
+    def test_chapeau_sous_le_frog_charm(self):
+        """Dit par le joueur (match du 23/12/2026 à Gravel Patch) : le chapeau passe sous une unité qui saute."""
+        for y in (4, 5, 6):
+            c = self.jouer(self.unite("Woodcarver", 0, 2, y, gear="frog_charm"), self.unite("Garden Gnome", 1, 2, 0))
+            self.assertEqual([k for k in self.coups(c, 0) if k[0] < 1700], [])
+        # Celle qui est derrière, elle, le prend.
+        c = self.jouer(self.unite("Woodcarver", 0, 2, 4, gear="frog_charm"), self.unite("Farmer", 0, 2, 7), self.unite("Garden Gnome", 1, 2, 0))
+        self.assertEqual(self.coups(c, 1)[0][1], 12)
+
     def test_chapeau_contre_un_haymaker_qui_roule(self):
         """Filmé dans les deux sens : collés, le chapeau le rate ; avec 1 ou 3 cases d'écart, il le touche."""
         for ligne, touche in ((4, False), (5, True), (7, True)):

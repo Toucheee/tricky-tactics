@@ -457,6 +457,72 @@ fn coherent(j: &Joueur) -> bool {
 }
 
 impl Etape {
+    /// Pareil que « decisions », mais dans l'ordre que ce cerveau préfère : parmi toutes les décisions qui laissent
+    /// le plan possible, même avec un détour, on tire selon ses propres parts. Il apprend ainsi le plan, sans devoir
+    /// changer ses habitudes.
+    pub fn decisions_a_sa_facon(&self, r: &Regles, camp: usize, c: &Cerveau, h: &mut Hasard) -> Vec<(Partie, usize)> {
+        let (mut m, but, mut liste) = (self.avant.clone(), self.apres.equipe, Vec::new());
+        for p in m.joueurs[camp].equipe.liste_mut() {
+            if p.gear_neuf && but.unite(p.nom).is_none_or(|i| but.pieces[i].gear != p.gear) {
+                p.gear = 0;
+            }
+        }
+        for _ in 0..40 {
+            let permises = m.permises(r, camp);
+            let (mut bonnes, mut bloquees) = ([false; ACTIONS], Vec::new());
+            // Les unités pas à leur place, et les déplacements qui resteraient après les y avoir mises.
+            let e = &m.joueurs[camp].equipe;
+            let mal_placees = e.liste().iter().filter(|u| u.neuve && but.unite(u.nom).is_some_and(|k| but.pieces[k].case != u.case)).count();
+            let detour = m.deplacements_restants(camp) > mal_placees;
+            let visees = but.liste().iter().fold(0u32, |v, p| v | 1 << p.case);
+            let ailleurs = |bonnes: &mut [bool; ACTIONS], debut: usize| (0..20).filter(|c| visees >> c & 1 == 0).for_each(|c| bonnes[debut + c] = true);
+            for p in but.liste() {
+                let nom = p.nom as usize;
+                let Some(i) = m.joueurs[camp].equipe.unite(p.nom) else {
+                    bonnes[ACHETER + nom * 20 + p.case as usize] = true;
+                    if detour {
+                        ailleurs(&mut bonnes, ACHETER + nom * 20);
+                    }
+                    continue;
+                };
+                let ici = m.joueurs[camp].equipe.pieces[i];
+                if ici.neuve && ici.case != p.case {
+                    let debut = if ici.offerte { DEPLACER } else { ACHETER } + nom * 20;
+                    bonnes[debut + p.case as usize] = true;
+                    if detour {
+                        ailleurs(&mut bonnes, debut);
+                    }
+                    bloquees.push(debut);
+                }
+                for t in 1..4 {
+                    bonnes[AMELIORER + nom * 3 + t - 1] |= (p.tiers & !ici.tiers) >> t & 1 == 1;
+                }
+                if p.gear > 0 && ici.gear == 0 {
+                    bonnes[GEAR + (p.gear as usize - 1) * 6 + nom] = true;
+                }
+            }
+            let possible = |b: &[bool; ACTIONS]| b.iter().zip(&permises).any(|(&b, &p)| b && p);
+            if !possible(&bonnes) {
+                // Deux unités qui échangent leurs cases : l'une doit d'abord passer ailleurs.
+                for debut in bloquees {
+                    bonnes[debut..debut + 20].fill(true);
+                }
+                if !possible(&bonnes) {
+                    bonnes[if self.relance { RELANCER } else { PRET }] = true;
+                }
+            }
+            let parts = c.probabilites(&m, r, camp, &permises);
+            let gardees: Vec<f32> = (0..ACTIONS).map(|a| if bonnes[a] && permises[a] { parts[a].max(1e-20) } else { 0.0 }).collect();
+            let Some(a) = tirer(&gardees, h) else { break };
+            liste.push((m.clone(), a));
+            if a == PRET || a == RELANCER {
+                break;
+            }
+            m.jouer(r, camp, a, h);
+        }
+        liste
+    }
+
     /// Les petites décisions qui mènent au plan, pour que le réseau apprenne à faire pareil :
     /// déplacer, acheter, améliorer, mettre les Gears, puis relancer ou se dire prêt.
     pub fn decisions(&self, r: &Regles, camp: usize) -> Vec<(Partie, usize)> {

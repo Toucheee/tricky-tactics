@@ -21,6 +21,7 @@
   <symbol id="b-chercher" viewBox="0 0 24 24"><circle fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" cx="10" cy="10" r="6.500"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="m15 15 6 6M10 7v6M7 10h6"/></symbol>
   <symbol id="b-garder" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 3h14l4 4v14H3zM7 5v5h9V5zm5 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol>
   <symbol id="b-drapeau" viewBox="0 0 24 24"><path fill="currentColor" d="M4 2h3v20H4zM8 3h13l-4 5 4 5H8z"/></symbol>
+  <symbol id="b-livre" viewBox="0 0 24 24"><path fill="currentColor" d="M2 4h7l3 2 3-2h7v15h-7l-3 2-3-2H2zM11 8 8.500 6.500H4.500v10H9.500L11 17.500zM13 8v9.500l1.500-1H19.500v-10H15.500z" fill-rule="evenodd"/></symbol>
   <symbol id="b-lien" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1.500 1.500M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l1.500-1.500"/></symbol>
   <symbol id="b-lire" viewBox="0 0 24 24"><path fill="currentColor" d="M5 2v20l16-10z"/></symbol>
   <symbol id="b-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h5v18H5zM14 3h5v18h-5z"/></symbol>

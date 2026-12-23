@@ -85,13 +85,21 @@
   const issue = (m) => (m.en_cours ? "Pas fini" : m.gagnant === 0 ? "Gagné" : m.gagnant === 1 ? "Perdu" : "Nul");
 
   function liste() {
-    el("liste-matchs").replaceChildren(...[...matchs].reverse().map((m) => {
+    const heure = (d) => new Date(d).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" }), neufs = mesMatchs.nouveaux().map((m) => m.date);
+    boutonNeufs.disabled = !neufs.length;
+    boutonNeufs.textContent = neufs.length ? `Télécharger les nouveaux (${neufs.length})` : "Tout est téléchargé";
+    const sessions = mesMatchs.sessions(matchs).reverse();
+    el("liste-matchs").replaceChildren(...sessions.flatMap((session, i) => {
+      const dernier = session[session.length - 1], d = creer("button", { type: "button", title: "Télécharger cette session", onclick: () => telecharger(session) }, dessin("garder"));
+      d.setAttribute("aria-label", d.title);
+      return [creer("li", { className: "session" }, creer("span", {}, creer("b", {}, new Date(dernier.date).toLocaleDateString("fr", { weekday: "short", day: "numeric", month: "short" }) + ", " + heure(session[0].date)),
+        creer("small", {}, `Kregg ${session[0].version}, moteur ${session[0].moteur || "d'avant"}`)), d), ...[...session].reverse().map((m) => {
       const points = (g) => m.manches.filter((x) => x.gagnant === g).length, notes = m.manches.reduce((s, x) => s + (x.remarques || []).length, 0);
       const b = creer("button", { type: "button", className: m.gagnant === 0 ? "gagne" : "", onclick: () => { choisi = m; numero = 0; liste(); montrer(); } }, creer("b", {}, `${points(0)} - ${points(1)}`),
-        creer("span", {}, m.carte, creer("small", {}, `${issue(m)}, ${new Date(m.date).toLocaleDateString("fr", { day: "numeric", month: "short" })}`)), ...(notes ? [creer("span", { className: "drapeau pose", title: `${notes} remarque${notes > 1 ? "s" : ""}` }, dessin("drapeau"))] : []));
+        creer("span", {}, m.carte, creer("small", {}, `${issue(m)}, ${new Date(m.date).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" })}${neufs.includes(m.date) ? ", nouveau" : ""}`)), ...(notes ? [creer("span", { className: "drapeau pose", title: `${notes} remarque${notes > 1 ? "s" : ""}` }, dessin("drapeau"))] : []));
       b.setAttribute("aria-pressed", String(m === choisi));
       return creer("li", {}, b);
-    }));
+    })]; }));
   }
 
   // Une liste de changements qui auraient fait gagner ce camp. Un clic montre le combat.
@@ -112,7 +120,7 @@
     const analyse = creer("div"), conseil = creer("div"), moments = creer("div", { id: "moments" });
     revue.replaceChildren(creer("p", { className: "issue-manche" }, creer("b", { className: manche.gagnant === 0 ? "bonus" : "adverse" }, issueManche), ` Avant le combat, Kregg pensait gagner le match à ${pourcent(manche.chances_kregg)}.`),
       creer("button", { type: "button", onclick: () => remarques.noterMoment(creer, moments, el("film"), manche, () => { garder(); liste(); }) }, dessin("drapeau"), " Remarque sur ce moment"), moments, analyse, conseil,
-      ...(manche.coups_kregg ? [creer("h2", {}, "Ce que Kregg a fait"), creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); })))] : []));
+      ...(manche.coups_kregg ? [creer("h2", {}, "Ce que Kregg a fait"), creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); }))), remarques.legende(creer)] : []));
     remarques.montrerMoments(creer, moments, manche);
     montrerConseil(conseil, match, numero);
 
@@ -159,6 +167,9 @@
   }
 
   // ---------------------------------------------------------------- Les fichiers
+  // La page garde les mêmes matchs que le navigateur : tes remarques en cours ne se perdent pas.
+  function telecharger(l) { mesMatchs.telecharger(creer, l); liste(); }
+  const boutonNeufs = creer("button", { type: "button", onclick: () => { const dates = mesMatchs.nouveaux().map((m) => m.date); telecharger(matchs.filter((m) => dates.includes(m.date))); } });
   const correct = (m) => m && typeof m.date === "string" && PAGE.cartes[m.carte] && [m.toi, m.kregg].every((d) => d && Array.isArray(d.unites) && d.unites.every((u) => PAGE.noms.includes(u)) && Array.isArray(d.gears) && d.gears.every((g) => PAGE.gears[g]))
     && Array.isArray(m.manches) && m.manches.length && m.manches.every((x) => Array.isArray(x.equipes) && Array.isArray(x.gestes) && x.equipes.every((u) => PAGE.noms.includes(u.nom) && Array.isArray(u.tiers)));
   function charger(texte) {
@@ -170,10 +181,10 @@
   }
   const champ = creer("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: async () => {
     let n = 0;
-    try { for (const f of champ.files) for (const m of JSON.parse(await f.text())) if (correct(m)) { mesMatchs.garder(m); n++; } } catch (erreur) { console.error(erreur); }
+    try { for (const f of champ.files) for (const m of JSON.parse(await f.text())) if (correct(m)) { mesMatchs.garder(m, false); n++; } } catch (erreur) { console.error(erreur); }
     champ.value = "";
     charger(n ? `${n} match${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}.` : "Ce fichier ne contient aucun match.");
   } });
-  el("fichiers").append(creer("button", { type: "button", onclick: () => champ.click() }, "Ouvrir un fichier"), creer("button", { type: "button", onclick: () => mesMatchs.telecharger(creer) }, "Télécharger mes matchs"), champ);
+  el("fichiers").append(creer("button", { type: "button", onclick: () => champ.click() }, "Ouvrir un fichier"), boutonNeufs, creer("button", { type: "button", onclick: () => telecharger(matchs) }, "Tout télécharger"), champ);
   charger();
 })();

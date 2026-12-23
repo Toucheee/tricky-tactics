@@ -1015,7 +1015,9 @@ impl<'a> Combat<'a> {
                 return;
             }
             if let Some(e) = self.occupant((x, y)) {
-                if self.unites[e].camp != camp {
+                // Une unité qui saute avec le Frog Charm est en l'air : il passe dessous (dit par le joueur).
+                let en_l_air = self.gear(e) == FROG_CHARM && self.unites[e].fin_poussee > self.t;
+                if self.unites[e].camp != camp && !en_l_air {
                     self.prevoir(cases * 1000.0 / 8.0, Suite::ChapeauTouche(u, e));
                     return;
                 }

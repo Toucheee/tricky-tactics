@@ -17,6 +17,9 @@ pub const VIDE: u8 = 255;
 /// Une carte pas encore tirée, dans un match imaginé.
 pub const INCONNUE: u8 = 254;
 const MAX_DEPLACEMENTS: u8 = 12;
+/// Le premier déplacement d'une manche compte tout de suite pour 10 : l'instinct en a donc 3. Avec 12, il
+/// promenait ses unités jusqu'à la limite, sans jouer mieux. (Le réseau, lui, lit toujours un nombre sur 12.)
+const PREMIER_DEPLACEMENT: u8 = 10;
 const MAX_TIERS: u32 = 2;
 
 /// Un petit générateur de nombres au hasard (SplitMix64).
@@ -312,6 +315,14 @@ impl Partie {
         o
     }
 
+    /// Combien d'unités l'instinct peut encore déplacer dans cette manche.
+    pub fn deplacements_restants(&self, camp: usize) -> usize {
+        match self.deplacements[camp] {
+            0 => (MAX_DEPLACEMENTS - PREMIER_DEPLACEMENT) as usize + 1,
+            n => (MAX_DEPLACEMENTS - n) as usize,
+        }
+    }
+
     pub fn permises(&self, r: &Regles, camp: usize) -> [bool; ACTIONS] {
         let j = &self.joueurs[camp];
         let mut m = [false; ACTIONS];
@@ -354,7 +365,7 @@ impl Partie {
         let p = &mut self.joueurs[camp].equipe.pieces[i];
         self.quittees[camp][nom] |= 1 << p.case;
         p.case = case;
-        self.deplacements[camp] += 1;
+        self.deplacements[camp] = (self.deplacements[camp] + 1).max(PREMIER_DEPLACEMENT);
     }
 
     fn place(&self, camp: usize, nom: usize) -> usize {

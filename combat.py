@@ -698,7 +698,8 @@ class Combat:
     def chapeau(self, u):
         """Garden Gnome : le chapeau file tout droit jusqu'au premier ennemi.
 
-        Filmé à Lineup : si une haie est devant, c'est elle qui prend les dégâts."""
+        Filmé à Lineup : si une haie est devant, c'est elle qui prend les dégâts.
+        Une unité qui saute avec le Frog Charm est en l'air : il passe dessous (dit par le joueur)."""
         if not u.vivant:
             return
         rouleur, dans = self.haymaker_en_face(u)
@@ -711,7 +712,8 @@ class Combat:
                 rouleur = None
                 break
             e = self.cases.get((u.x, y))
-            if e and e.camp != u.camp:
+            en_l_air = e and self.gear(e) == "frog_charm" and e.fin_poussee > self.t
+            if e and e.camp != u.camp and not en_l_air:
                 duree = abs(y - u.y) * 1000 / 8
                 self.noter("tir", u.id, u.x, u.y, e.x, e.y, int(duree), "chapeau")
                 self.prevoir(duree, self.chapeau_touche, u, e)

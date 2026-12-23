@@ -150,6 +150,19 @@ Il progresse encore, mais lentement. Ces chiffres sont ceux de son instinct seul
 | Elle-même, à l'instinct | 100 % | 12 |
 | La version 23 du cerveau Lineup, qui réfléchit autant, sur son seul deck | 45 % | 40 |
 
+Essais du 23/12/2026, chacun mesuré contre la version 143 à l'instinct (12 000 matchs par façon de jouer) :
+
+| Essai de 4 à 5 minutes | Matchs gagnés |
+|---|---|
+| Continuer comme avant, vitesse plus douce | 51 % |
+| Pareil, en le poussant à essayer chaque Gear sur chaque unité | 51 % |
+| Lui faire imiter les manches où il réfléchit (« conseils ») | 47 % |
+
+Les conseils l'affaiblissent : ils sont coupés (`FILS_CONSEILS = 0` dans `ia/tous.py`). Son instinct a maintenant
+3 déplacements par manche au lieu de 12 : il promenait ses unités sans jouer mieux.
+`python ia/paires.py` compte les paires Gear / unité qu'il essaie vraiment, et `python ia/tous.py bilan` compare le
+cerveau de la nuit à celui du site (fait tout seul à la fin d'une nuit).
+
 Les outils (PyTorch pour carte graphique NVIDIA, numpy) sont dans un dossier à part : `tricky-ia-gpu`, dans le dossier de
 l'utilisateur. Le moteur demande Rust (https://rustup.rs).
 Il joue bien **dans le simulateur** : si le simulateur se trompe, il apprend l'erreur aussi.

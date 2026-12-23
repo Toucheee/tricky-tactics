@@ -583,6 +583,8 @@
     etourdi: "stun", enracine: "root", provoque: "taunt", desarme: "disarm", sans_soin: "anti_heal", lent: "slow", maudit: "hex", brulure: "burn" };
   const ZONES = { taunt: "220,50,60", bombe: "255,140,40", racines: "90,190,70", explosion: "255,110,30", secousse: "255,208,60", trou: "120,50,190" };
   const initiales = (nom) => nom.split(" ").map((m) => m[0]).join("");
+  // Le petit Strawman n'a pas d'image à lui : celle de son Gear.
+  const imageDe = (nom) => (nom === "Strawman" ? PAGE.gears.strawman.image : PAGE.unites[nom]?.image);
   const doux = (p) => 1 - (1 - p) * (1 - p);
   let C = 60;                                  // taille d'une case en pixels
 
@@ -628,11 +630,12 @@
     ctx.beginPath(); ctx.ellipse(cx, cy + C * 0.33, C * 0.36, C * 0.13, 0, 0, 7);
     ctx.fillStyle = jeu ? "rgba(20, 35, 45, .38)" : a.camp ? "#c22747" : "#2f7ee0"; ctx.fill();
     if (!jeu) { ctx.lineWidth = C * 0.03; ctx.strokeStyle = "#0a0c10"; ctx.stroke(); }
-    const infos = PAGE.unites[a.nom], src = infos && (jeu && infos.rendu || infos.image), im = photo(src);
+    const infos = PAGE.unites[a.nom], src = (jeu && infos && infos.rendu) || imageDe(a.nom), im = photo(src);
     const cote = C * (jeu ? 0.86 : 0.8) * grand, haute = cy - haut * C - cote / 2 + C * 0.04;
-    if (im) ctx.drawImage(im, cx - cote / 2, haute, cote, cote);
+    if (im && a.nom === "Strawman") { const k = cote / Math.max(im.naturalWidth, im.naturalHeight), l = im.naturalWidth * k, h = im.naturalHeight * k; ctx.drawImage(im, cx - l / 2, haute + (cote - h) / 2, l, h); }
+    else if (im) ctx.drawImage(im, cx - cote / 2, haute, cote, cote);
     else {
-      ctx.fillStyle = a.nom === "Skeleton" ? "#d8dbe0" : a.nom === "Strawman" ? "#d9a940" : "#2f8a45";
+      ctx.fillStyle = a.nom === "Skeleton" ? "#d8dbe0" : "#2f8a45";
       ctx.fillRect(cx - cote * 0.3, haute + cote * 0.22, cote * 0.6, cote * 0.62);
       ecrire(initiales(a.nom), cx, haute + cote * 0.55, C * 0.24, "#fff");
     }
@@ -768,7 +771,7 @@
 
   // ---------------------------------------------------------------- Résultat
   function bilan(unites) {
-    const mini = (a) => { const src = PAGE.unites[a.nom] && PAGE.unites[a.nom].image; return src ? `<img class="mini" src="${src}" alt="">` : `<span class="mini sans-image">${initiales(a.nom)}</span>`; };
+    const mini = (a) => { const src = imageDe(a.nom); return src ? `<img class="mini" src="${src}" alt="">` : `<span class="mini sans-image">${initiales(a.nom)}</span>`; };
     const tableau = el("bilan-combat");
     tableau.hidden = false;
     tableau.querySelector("tbody").innerHTML = [...unites].filter((a) => a.ne < 0 || a.inflige || a.elim).sort((a, b) => a.camp - b.camp || b.inflige - a.inflige).map((a) =>

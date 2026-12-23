@@ -143,11 +143,39 @@
     }));
   }
 
+  // Pendant le combat : revoir le plateau et tes cartes d'avant, sans rien pouvoir changer, puis revenir au film.
+  let relecture = null;            // l'état d'après le combat, mis de côté pendant ce temps
+  let avantCombat = null, filmLance = false;
+  function revoirAvant(bouton) {
+    const lire = el("film").contentDocument.getElementById("lancer"), texte = relecture ? "Revoir la phase d'avant" : "Revenir au combat";
+    if (relecture) {
+      finRelecture();
+      el("achats").hidden = el("vu").hidden = true;
+      el("film").hidden = false;
+      message("Regarde le combat, puis continue.");
+      if (filmLance && lire.title !== "Pause") lire.click();
+    } else {
+      filmLance = lire.title === "Pause";
+      if (filmLance) lire.click();
+      [relecture, e, geste] = [e, avantCombat, null];
+      montrer();
+    }
+    bouton.lastChild.textContent = texte;
+    bouton.title = texte;
+    bouton.setAttribute("aria-label", texte);
+  }
+  function finRelecture() {
+    if (!relecture) return;
+    [e, relecture, geste] = [relecture, null, null];
+    bandeaux();
+  }
+
   function montrer() {
     el("film").hidden = true;
     el("vu").hidden = false;
     el("achats").hidden = false;
-    el("apres").hidden = true;
+    el("apres").hidden = !relecture;
+    document.querySelector(".fin-manche").hidden = Boolean(relecture);
     bandeaux();
     el("info-toi").textContent = "";
     el("info-adverse").textContent = e.manche > 1 ? "équipe du dernier combat" : "ses deux troupes de départ";
@@ -181,7 +209,7 @@
     el("relancer").title = relances;
     el("relancer").setAttribute("aria-label", relances);
     el("relancer").disabled = !e.relances;
-    message(!geste ? `Choisis une carte, un Gear ou une de tes unités.` + (e.manche === 1 ? " Tu peux bouger tes deux unités de départ autant que tu veux avant le combat." : "")
+    message(relecture ? "La phase d'avant : tu peux regarder, mais plus rien changer." : !geste ? `Choisis une carte, un Gear ou une de tes unités.` + (e.manche === 1 ? " Tu peux bouger tes deux unités de départ autant que tu veux avant le combat." : "")
       : geste.genre === "adverse" ? `Ce que le ${geste.nom} adverse peut atteindre, ${e.manche > 1 ? "comme au dernier combat" : "s'il ne bouge pas"}.`
       : geste.genre === "gear" ? "Clique sur l'unité qui le portera."
       : carte ? (maUnite(carte) ? "Choisis l'amélioration." : "Clique sur une case jaune pour la poser.")
@@ -255,7 +283,7 @@
       r = await demander("combattre", { plan: pensee.plan });
     }
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
-    e = r.etat;
+    [avantCombat, e] = [e, r.etat];
     manches.push(r);
     match.manches.push({ main: mainDepart, gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances,
       coups_kregg: r.pensee.plans.flatMap((p) => p.phrases), compares: r.pensee.plans[r.pensee.plans.length - 1].compares });
@@ -270,7 +298,7 @@
     await filmPret;
     el("film").contentWindow.postMessage({ carte: match.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
     const suite = boutonIcone("suite", "Continuer", { id: "suite", onclick: apresCombat });
-    el("apres").replaceChildren(creer("div", { className: "barre" }, suite, boutonIcone("drapeau", "Ce combat est bizarre ? Montre le moment", { onclick: () => remarques.noterMoment(creer, el("moments"), el("film"), match.manches[match.manches.length - 1], garder) }, "Remarque")), creer("div", { id: "moments" }));
+    el("apres").replaceChildren(creer("div", { className: "barre" }, suite, boutonIcone("annuler", "Revoir la phase d'avant", { onclick: (ev) => revoirAvant(ev.currentTarget) }, "Revoir la phase d'avant"), boutonIcone("drapeau", "Ce combat est bizarre ? Montre le moment", { onclick: () => remarques.noterMoment(creer, el("moments"), el("film"), match.manches[match.manches.length - 1], garder) }, "Remarque")), creer("div", { id: "moments" }));
     el("apres").hidden = false;
     message("Regarde le combat, puis continue.");
   };
@@ -278,6 +306,7 @@
   const garder = () => mesMatchs.garder(match);
 
   function apresCombat() {
+    finRelecture();
     const r = manches[manches.length - 1], n = manches.length, manche = match.manches[n - 1];
     const pourcent = (v) => Math.round(v * 100) + " %";
     const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
@@ -286,7 +315,7 @@
       creer("summary", {}, `Manche ${n} ${fin} : ce que Kregg a fait`),
       creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après lui avant ce combat. ",
         creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
-      creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder))),
+      creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder))), remarques.legende(creer),
       ...(compares.length > 1 ? [creer("p", { className: "aide" }, "Les achats qu'il a comparés avec ses dernières cartes :"),
         creer("table", { className: "liste compares" }, ...compares.map(([texte, c], i) => creer("tr", { className: i ? "" : "choisi" },
           creer("td", {}, texte), creer("td", {}, pourcent(c)))))] : [])));
@@ -316,7 +345,7 @@
       const lettres = PAGE.cartes[choix.carte], numeros = (d) => [...d.unites.map((n) => PAGE.noms.indexOf(n)), ...d.gears.map((g) => PAGE.cles_gears.indexOf(g) + 1)];
       const ordre = await demanderKregg("nouveau", { carte: lettres.join(""), toi: numeros(choix.toi), kregg: numeros(choix.kregg) });
       choix.kregg.unites = ordre.map((i) => choix.kregg.unites[i]);
-      match = { date: new Date().toISOString(), version: PAGE.version, ...choix, manches: [] };
+      match = { date: new Date().toISOString(), version: PAGE.version, moteur: PAGE.version_moteur, ...choix, manches: [] };
       const r = await demander("nouvelle", { partie: { stats: PAGE.stats, couts: PAGE.couts, carte: lettres, decks: [choix.toi, choix.kregg],
         noms_gears: Object.fromEntries(PAGE.cles_gears.map((g) => [g, PAGE.gears[g].nom])), graine: Math.floor(Math.random() * 1e9) } });
       e = r.etat;

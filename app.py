@@ -1,5 +1,6 @@
 """Le site local. Pour le lancer : double-clic sur lancer.bat."""
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -307,6 +308,12 @@ def ia():
     return render_template("ia.html", ia=index, page=page)
 
 
+def version_moteur():
+    """Un code court qui change dès que les règles du combat ou le moteur changent : tes matchs sont rangés avec."""
+    regles = (Path(__file__).parent / "combat.py").read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha1(regles + (Path(app.static_folder) / "ia" / "moteur.wasm").read_bytes()).hexdigest()[:4]
+
+
 def page_match():
     """Ce qu'il faut aux pages « Jouer contre Kregg » et « Mes matchs »."""
     donnees, index = stockage.charger(), lire_ia()
@@ -316,7 +323,7 @@ def page_match():
     fiches = {nom: donnees["tricksters"][nom] for nom in noms}
     couts = {nom: f["cout"] for nom, f in fiches.items()}
     version = json.loads((Path(app.static_folder) / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))["version"]
-    return {"noms": noms, "cles_gears": gears, "cartes": cartes, "version": version, "energie": match.ENERGIE,
+    return {"noms": noms, "cles_gears": gears, "cartes": cartes, "version": version, "version_moteur": version_moteur(), "energie": match.ENERGIE,
             "modele": url_for("static", filename="ia/donnees/decks.json"),
             "stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in fiches.items()},
             "couts": couts,
