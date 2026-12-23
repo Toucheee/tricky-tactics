@@ -524,6 +524,8 @@
       switch (genre) {
         case "invoque": ajouter(id, q); break;
         case "saut": case "roule": case "recule": case "teleporte":
+          // Arrêté en pleine roulade : il repart d'où il en était, pas de l'arrivée prévue.
+          if (a.saut === "roule" && q < a.t0 + a.d0) { const fait = (q - a.t0) / a.d0; Object.assign(a, { x: a.x0 + (a.x - a.x0) * fait, y: a.y0 + (a.y - a.y0) * fait }); }
           Object.assign(a, { x0: a.x, y0: a.y, x: l[3], y: l[4], t0: q, d0: l[5], saut: genre }); break;
         case "attaque": a.attaque = { t: q, x: l[3], y: l[4], elan: l[5] }; break;
         case "charge": a.charge = { t: q, d: l[3] }; break;

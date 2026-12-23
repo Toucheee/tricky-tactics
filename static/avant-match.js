@@ -1,4 +1,4 @@
-// Avant un match contre Kregg : la carte, ton deck, et les cartes que Kregg a le droit d'utiliser.
+// Avant un match contre Kregg : la carte, ton deck, tes decks enregistrés, et les cartes que Kregg a le droit d'utiliser.
 // Et tes matchs passés, gardés dans ton navigateur : rien n'est envoyé.
 const mesMatchs = {
   lire() { try { const l = JSON.parse(localStorage.getItem("mes-matchs")); return Array.isArray(l) ? l : []; } catch { return []; } },
@@ -13,67 +13,121 @@ function avantMatch(PAGE, creer, image, lancer) {
   const garder = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* tant pis */ } };
   const relire = (cle) => { try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; } };
   const connus = (l, tous) => (Array.isArray(l) ? l.filter((x, i) => tous.includes(x) && l.indexOf(x) === i) : []);
-  const moi = { unites: connus(mesCartes.unites, NOMS), gears: connus(mesCartes.gears, GEARS) };
-  const assez = moi.unites.length >= 6 && moi.gears.length >= 2;            // sinon, toutes les cartes du jeu
-  const permis = assez ? moi : { unites: NOMS, gears: GEARS };
+  const moi = { unites: connus(mesCartes.unites, NOMS), gears: connus(mesCartes.gears, GEARS) };      // la page « Mes cartes »
+  const suffit = (c) => c.unites.length >= 6 && c.gears.length >= 2;
   const choix = relire("avant-match") || {};
-  let carte = PAGE.cartes[choix.carte] ? choix.carte : "", chezLui = assez && choix.chezLui !== "toutes" ? "miennes" : "toutes";
-  const six = connus(choix.unites, permis.unites).slice(0, 6);
-  const deck = { unites: [0, 1, 2, 3, 4, 5].map((i) => six[i] ?? null), gears: connus(choix.gears, permis.gears).slice(0, 2) };
+  let carte = PAGE.cartes[choix.carte] ? choix.carte : "";
+  const six = connus(choix.unites, NOMS).slice(0, 6);
+  const deck = { unites: [0, 1, 2, 3, 4, 5].map((i) => six[i] ?? null), gears: connus(choix.gears, GEARS).slice(0, 2) };
+  // Les cartes que Kregg a le droit de jouer. La première fois : « Mes cartes » si elle est remplie, sinon tout.
+  const siennes = choix.siennes ? { unites: connus(choix.siennes.unites, NOMS), gears: connus(choix.siennes.gears, GEARS) }
+    : suffit(moi) ? { unites: [...moi.unites], gears: [...moi.gears] } : { unites: [...NOMS], gears: [...GEARS] };
+  // Tes decks enregistrés. Les deux premières unités de chacun sont celles du départ.
+  let decks = (Array.isArray(relire("mes-decks")) ? relire("mes-decks") : []).map((d) => ({ nom: String(d?.nom || "Deck"), unites: connus(d?.unites, NOMS), gears: connus(d?.gears, GEARS) }))
+    .filter((d) => d.unites.length === 6 && d.gears.length === 2);
+  let deckKregg = decks.some((d) => d.nom === choix.deckKregg) ? choix.deckKregg : "";       // vide : il compose le sien
+  let nomDeck = "", info = "", efface = null, ouvert = window.matchMedia("(min-width: 1240px)").matches;
 
   const bouton = (contenu, options) => { const b = creer("button", { type: "button", ...options }, ...contenu); if ("choisi" in options) b.setAttribute("aria-pressed", String(options.choisi)); return b; };
   const tuile = (nom, options) => bouton([image(PAGE.images[nom], nom), creer("small", {}, nom), creer("span", { className: "cout" }, String(PAGE.couts[nom]))], { title: nom, ...options });
+  const tuileGear = (g, options) => bouton([image(PAGE.gears[g].image, ""), PAGE.gears[g].nom], { className: "gear-choix", ...options });
   const auSort = (l, n) => l.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
   const depart = () => deck.unites.slice(0, 2).reduce((s, nom) => s + (nom ? PAGE.couts[nom] : 0), 0);
+  const pareil = (d) => d.unites.join() === deck.unites.join() && [...d.gears].sort().join() === [...deck.gears].sort().join();
+  const deuxMoinsCheres = (l) => l.map((nom) => PAGE.couts[nom]).sort((x, y) => x - y).slice(0, 2).reduce((a, b) => a + b, 0);
 
   // Son deck : un des douze meilleurs qu'il peut faire avec ces cartes, tiré au sort. Il change donc d'un match à l'autre.
   async function deckDeKregg(nomCarte) {
-    const m = await (await fetch(PAGE.modele)).json(), cartes = chezLui === "miennes" ? moi : { unites: NOMS, gears: GEARS };
+    const impose = decks.find((d) => d.nom === deckKregg);
+    if (impose) return { unites: [...impose.unites], gears: [...impose.gears] };
+    const m = await (await fetch(PAGE.modele)).json();
     const outils = modele(m, Object.keys(PAGE.cartes).indexOf(nomCarte)), numeros = (l, tous) => l.map((x) => tous.indexOf(x));
-    const { decks } = meilleursDecks(m, outils, [], [], numeros(cartes.unites, NOMS), numeros(cartes.gears, GEARS), [], 12);
-    const jouables = decks.filter((d) => { const [a, b] = d.deck.map((u) => PAGE.couts[NOMS[u]]).sort((x, y) => x - y); return a + b <= PAGE.energie; });
+    const trouver = (combien) => meilleursDecks(m, outils, [], [], numeros(siennes.unites, NOMS), numeros(siennes.gears, GEARS), [], combien).decks
+      .filter((d) => deuxMoinsCheres(d.deck.map((u) => NOMS[u])) <= PAGE.energie);
+    const jouables = trouver(12);
     if (!jouables.length) throw new Error("aucun deck possible");
     const d = auSort(jouables, 1)[0];
     return { unites: d.deck.map((u) => NOMS[u]), gears: d.gears.map((g) => GEARS[g]) };
   }
 
+  const retenir = () => garder("avant-match", { carte, siennes, deckKregg, ...deck });
   async function partir() {
-    garder("avant-match", { carte, chezLui, ...deck });
+    retenir();
     const nomCarte = carte || auSort(Object.keys(PAGE.cartes), 1)[0];
     boite.hidden = true;
-    await lancer({ carte: nomCarte, toi: { unites: [...deck.unites], gears: [...deck.gears] }, kregg: await deckDeKregg(nomCarte), cartes: chezLui });
+    await lancer({ carte: nomCarte, toi: { unites: [...deck.unites], gears: [...deck.gears] }, kregg: await deckDeKregg(nomCarte), cartes: deckKregg ? "deck choisi" : { unites: [...siennes.unites], gears: [...siennes.gears] } });
+  }
+
+  function mesDecks(pret) {
+    const nomLibre = () => { let n = 1; while (decks.some((d) => d.nom === `Deck ${n}`)) n++; return `Deck ${n}`; };
+    const enregistrer = (ev) => {
+      ev.preventDefault();
+      const nom = nomDeck.trim() || nomLibre(), neuf = { nom, unites: [...deck.unites], gears: [...deck.gears] }, i = decks.findIndex((d) => d.nom === nom);
+      if (i >= 0) decks[i] = neuf; else decks.push(neuf);
+      garder("mes-decks", decks);
+      info = `« ${nom} » ${i >= 0 ? "remplacé" : "enregistré"}.`; nomDeck = ""; efface = null;
+      montrer();
+    };
+    const effacer = (d) => { efface = [decks.indexOf(d), d]; decks = decks.filter((x) => x !== d); if (deckKregg === d.nom) deckKregg = ""; garder("mes-decks", decks); info = `« ${d.nom} » supprimé.`; montrer(); };
+    const annuler = () => { decks.splice(efface[0], 0, efface[1]); garder("mes-decks", decks); efface = null; info = ""; montrer(); };
+    const champ = creer("input", { type: "text", maxLength: 24, value: nomDeck, placeholder: "Nom du deck", oninput: () => { nomDeck = champ.value; } });
+    champ.setAttribute("aria-label", "Nom du deck");
+    return [
+      ...(decks.length ? [creer("div", { className: "mes-decks" }, ...decks.map((d) => creer("div", {},
+        bouton([creer("b", {}, d.nom), creer("span", {}, ...d.unites.map((nom) => image(PAGE.images[nom], nom)), ...d.gears.map((g) => image(PAGE.gears[g].image, PAGE.gears[g].nom, "gear-mini")))],
+          { title: `Jouer « ${d.nom} »`, choisi: pareil(d), onclick: () => { deck.unites = [...d.unites]; deck.gears = [...d.gears]; info = ""; efface = null; montrer(); } }),
+        bouton(["×"], { className: "effacer-deck", title: `Supprimer « ${d.nom} »`, onclick: () => effacer(d) }))))] : []),
+      creer("form", { className: "barre", onsubmit: enregistrer }, champ, creer("button", { type: "submit", disabled: !pret }, "Enregistrer ce deck"),
+        creer("span", { className: "aide", role: "status" }, info || (decks.length ? "" : "Pour le reprendre plus tard en un clic.")), ...(efface ? [bouton(["Annuler"], { onclick: annuler })] : [])),
+    ];
+  }
+
+  function cartesDeKregg(probleme) {
+    const changer = (l, x) => { l.includes(x) ? l.splice(l.indexOf(x), 1) : l.push(x); montrer(); };
+    const mettre = (c) => { siennes.unites = [...c.unites]; siennes.gears = [...c.gears]; montrer(); };
+    const choisir = creer("select", { onchange: () => { deckKregg = choisir.value; montrer(); } }, creer("option", { value: "" }, "un deck qu'il compose"),
+      ...decks.map((d) => creer("option", { value: d.nom, selected: d.nom === deckKregg }, d.nom)));
+    choisir.setAttribute("aria-label", "Le deck de Kregg");
+    const boiteCartes = creer("details", { open: ouvert || Boolean(probleme), ontoggle: () => { ouvert = boiteCartes.open; } },
+      creer("summary", {}, `Ses cartes : ${siennes.unites.length} unités sur ${NOMS.length}, ${siennes.gears.length} Gears sur ${GEARS.length}`),
+      creer("div", { className: "barre" }, bouton(["Toutes"], { onclick: () => mettre({ unites: NOMS, gears: GEARS }) }), bouton(["Aucune"], { onclick: () => mettre({ unites: [], gears: [] }) }),
+        ...(suffit(moi) ? [bouton(["Comme « Mes cartes »"], { onclick: () => mettre(moi) })] : [])),
+      creer("div", { className: "main-ia reserve-match" }, ...NOMS.map((nom) => tuile(nom, { choisi: siennes.unites.includes(nom), onclick: () => changer(siennes.unites, nom) }))),
+      creer("div", { className: "barre" }, ...GEARS.map((g) => tuileGear(g, { choisi: siennes.gears.includes(g), onclick: () => changer(siennes.gears, g) }))));
+    return [creer("h2", {}, "Kregg"), creer("label", {}, "Il joue ", choisir), ...(probleme ? [creer("p", { className: "aide erreur" }, probleme)] : []), ...(deckKregg ? [] : [boiteCartes])];
   }
 
   function montrer() {
+    retenir();
     const plein = !deck.unites.includes(null), trop = depart() > PAGE.energie, pret = plein && !trop && deck.gears.length === 2;
+    const probleme = deckKregg ? "" : !suffit(siennes) ? "Il lui faut au moins 6 unités et 2 Gears." : deuxMoinsCheres(siennes.unites) > PAGE.energie ? `Il lui faut deux unités de départ à ${PAGE.energie} d'énergie au plus.` : "";
     const matchs = mesMatchs.lire(), points = (g) => matchs.filter((x) => x.gagnant === g).length;
     const basculer = (nom) => { const i = deck.unites.indexOf(nom); if (i >= 0) deck.unites[i] = null; else deck.unites[deck.unites.indexOf(null)] = nom; montrer(); };
     const changerGear = (g) => { deck.gears = deck.gears.includes(g) ? deck.gears.filter((x) => x !== g) : [...deck.gears, g].slice(-2); montrer(); };
-    const liste = (options, valeur, faire, nom) => { const s = creer("select", { onchange: () => { faire(s.value); montrer(); } }, ...options.map(([v, texte]) => creer("option", { value: v, selected: v === valeur }, texte))); s.setAttribute("aria-label", nom); return s; };
+    const cartes = creer("select", { onchange: () => { carte = cartes.value; montrer(); } }, ...[["", "Au hasard"], ...Object.keys(PAGE.cartes).map((c) => [c, c])].map(([v, texte]) => creer("option", { value: v, selected: v === carte }, texte)));
+    const hasard = suffit(moi) && deuxMoinsCheres(moi.unites) <= PAGE.energie ? moi : { unites: NOMS, gears: GEARS };
     boite.replaceChildren(
-      creer("div", { className: "barre reglages" },
-        creer("label", {}, "Carte ", liste([["", "Au hasard"], ...Object.keys(PAGE.cartes).map((c) => [c, c])], carte, (v) => { carte = v; }, "Carte")),
-        creer("label", {}, "Kregg joue avec ", liste([...(assez ? [["miennes", "mes cartes"]] : []), ["toutes", "toutes les cartes"]], chezLui, (v) => { chezLui = v; }, "Les cartes de Kregg"))),
-      creer("h2", {}, "Ton deck"),
+      creer("div", { className: "barre reglages" }, creer("label", {}, "Carte ", cartes),
+        bouton(["Commencer"], { id: "commencer", className: "gros-bouton", disabled: !pret || Boolean(probleme), onclick: partir })),
+      creer("section", {}, creer("h2", {}, "Ton deck"),
       creer("div", { className: "deck-match" }, ...deck.unites.map((nom, i) => creer("div", { className: i < 2 ? "depart" : "" },
         nom ? tuile(nom, { title: `Enlever ${nom}`, onclick: () => basculer(nom) }) : creer("span", { className: "vide" }, "?"), creer("em", {}, i < 2 ? "départ" : "")))),
       creer("p", { className: "aide" + (trop ? " erreur" : "") }, trop ? `Tes deux unités de départ coûtent ${depart()} : ${PAGE.energie} au plus. Enlève-les et remets-les dans un autre ordre.`
         : `Les deux premières commencent sur le plateau. Il te restera ${PAGE.energie - depart()} d'énergie à la manche 1.`),
-      creer("div", { className: "main-ia reserve-match" }, ...permis.unites.map((nom) => tuile(nom, { choisi: deck.unites.includes(nom), disabled: plein && !deck.unites.includes(nom), onclick: () => basculer(nom) }))),
-      creer("h2", {}, "Tes Gears"),
-      creer("div", { className: "barre" }, ...permis.gears.map((g) => bouton([image(PAGE.gears[g].image, ""), PAGE.gears[g].nom], { className: "gear-choix", choisi: deck.gears.includes(g), onclick: () => changerGear(g) }))),
-      creer("p", { className: "aide" }, assez ? `Seulement tes ${moi.unites.length} unités et tes ${moi.gears.length} Gears de ` : "Coche au moins 6 unités et 2 Gears dans ",
-        creer("a", { href: PAGE.mes_cartes }, "Mes cartes"), assez ? "." : " pour jouer, toi et lui, avec les cartes que tu as vraiment."),
-      creer("div", { className: "barre fin-manche" },
-        bouton(["Commencer"], { id: "commencer", className: "gros-bouton", disabled: !pret, onclick: partir }),
-        bouton(["Deck au hasard"], { onclick: () => { do deck.unites = auSort(permis.unites, 6); while (depart() > PAGE.energie); deck.gears = auSort(permis.gears, 2); montrer(); } }),
+      creer("div", { className: "barre" }, bouton(["Deck au hasard"], { onclick: () => { do deck.unites = auSort(hasard.unites, 6); while (depart() > PAGE.energie); deck.gears = auSort(hasard.gears, 2); montrer(); } }),
         bouton(["Vider"], { onclick: () => { deck.unites.fill(null); deck.gears = []; montrer(); } })),
+      ...mesDecks(pret),
+      creer("h2", {}, "Tes unités"),
+      creer("div", { className: "main-ia reserve-match" }, ...NOMS.map((nom) => tuile(nom, { choisi: deck.unites.includes(nom), disabled: plein && !deck.unites.includes(nom), onclick: () => basculer(nom) }))),
+      creer("h2", {}, "Tes Gears"),
+      creer("div", { className: "barre" }, ...GEARS.map((g) => tuileGear(g, { choisi: deck.gears.includes(g), onclick: () => changerGear(g) })))),
+      creer("section", {}, ...cartesDeKregg(probleme),
       ...(matchs.length ? [creer("h2", {}, "Tes matchs"), creer("p", {}, `Toi ${points(0)}, Kregg ${points(1)}${points(null) ? `, ${points(null)} nul` : ""}. `,
         creer("span", { className: "aide" }, "Gardés sur cet appareil seulement.")),
         bouton(["Télécharger mes matchs"], { onclick: () => {
           const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(matchs)], { type: "application/json" })), download: "matchs-contre-kregg.json" });
           lien.click(); setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
-        } })] : []));
+        } })] : [])));
     boite.hidden = false;
   }
   return montrer;

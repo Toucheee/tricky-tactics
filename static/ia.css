@@ -198,7 +198,9 @@
 .bandeau > :last-child { min-width: 0; }
 #astuce-portees { width: 0; min-width: 100%; }
 /* Avant un match : la carte et le deck */
-#avant { max-width: 1000px; }
+#avant { display: grid; grid-template-columns: minmax(0, 1000px) minmax(0, 700px); gap: 0 40px; align-items: start; }
+#avant .reglages { grid-column: 1 / -1; }
+@media (max-width: 1239px) { #avant { display: block; max-width: 1000px; } }
 #partie[hidden], #avant[hidden] { display: none; }
 #avant h2 { margin: 18px 0 8px; }
 .reglages { gap: 8px 24px; }
@@ -222,3 +224,52 @@
 .pion > .initiales { width: 100%; height: 100%; }
 .deck-match .initiales { width: 64px; height: 64px; }
 #main .initiales { width: 76px; height: 76px; font-size: 28px; }
+
+/* Les stats des troupes, à côté des cartes */
+#partie { grid-template-columns: max-content minmax(300px, 960px); }
+#achats { display: grid; grid-template-columns: minmax(300px, 1.5fr) minmax(250px, 1fr); gap: 0 20px; align-items: start; }
+#achats[hidden] { display: none; }
+#achats .fin-manche { grid-column: 1 / -1; }
+#troupes { margin-top: 18px; padding: 8px 12px 12px; background: var(--panneau); border-top: 4px solid var(--bleu); }
+#troupes h2 { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 0 6px; }
+#troupes h2 img { width: 36px; height: 36px; object-fit: contain; }
+#troupes h2 .initiales { width: 36px; height: 36px; }
+#troupes h2 .fermer { margin: 0 0 0 auto; padding: 4px; background: none; border: 0; }
+#troupes h2.adverse { color: #ff8fa3; }
+.troupe { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; padding: 3px 8px 3px 4px; text-align: left; background: #2d3543; border: 0; }
+.troupe:hover { background: #34405a; }
+.troupe > img, .troupe > .initiales { flex: none; width: 32px; height: 32px; object-fit: contain; font-size: 14px; }
+.tiers-troupe { display: flex; gap: 2px; }
+.tiers-troupe img { width: 18px; height: 18px; object-fit: contain; }
+.pv-troupe { margin-left: auto; white-space: nowrap; }
+.pv-troupe b, .stats-troupe b { font: 19px "Lilita One", Verdana, sans-serif; }
+.pv-troupe .bonus, .stats-troupe .bonus { margin-left: 5px; font-size: 15px; color: var(--vert); }
+.stats-troupe { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.stats-troupe li { display: flex; align-items: center; gap: 8px; }
+.stats-troupe li:first-child { grid-column: 1 / -1; }
+.stats-troupe small { display: block; color: var(--discret); }
+.stats-troupe li:first-child b { font-size: 26px; }
+.stats-troupe li:first-child .bonus { font-size: 19px; }
+.ico-stat, .ico-stat svg { display: block; flex: none; width: 24px; height: 24px; }
+.effets-troupe { margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.4; }
+.effets-troupe li { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.effets-troupe img { flex: none; width: 28px; height: 28px; object-fit: contain; }
+.effets-troupe .passif { color: var(--discret); }
+#troupes .barre { margin-top: 10px; }
+.gain-pv { flex: none; margin-left: auto; padding-left: 8px; font-size: 12px; text-align: right; white-space: nowrap; }
+.gain-pv b { display: block; font: 17px "Lilita One", Verdana, sans-serif; color: #8dffa0; }
+@media (max-width: 1240px) { #achats { display: flex; flex-direction: column; align-items: stretch; } }
+@media (max-width: 760px) { #troupes { order: -1; margin-top: 10px; } .stats-troupe { grid-template-columns: repeat(3, 1fr); } .stats-troupe li:first-child b { font-size: 19px; } .stats-troupe li:first-child { grid-column: auto; } }
+/* Tes decks enregistrés */
+.mes-decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 6px; margin: 10px 0; }
+.mes-decks > div { display: flex; }
+.mes-decks button { margin: 0; }
+.mes-decks button:first-child { flex: 1; min-width: 0; padding: 6px 10px; text-align: left; }
+.mes-decks button[aria-pressed="true"] { background: #5a4a14; border-color: var(--jaune); }
+.mes-decks b { display: block; overflow: hidden; font: 16px "Lilita One", Verdana, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.mes-decks span { display: flex; align-items: center; gap: 2px; }
+.mes-decks img, .mes-decks .initiales { width: 32px; height: 32px; object-fit: contain; font-size: 13px; }
+.mes-decks .gear-mini { width: 24px; height: 24px; }
+.effacer-deck { width: 36px; font-size: 18px; }
+#avant details { margin: 8px 0; }
+#avant details .barre { margin: 8px 0; }

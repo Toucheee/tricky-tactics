@@ -655,6 +655,7 @@ impl<'a> Combat<'a> {
             self.perdre_de_vue(u, 1);
         }
         if nom == ETOURDI {
+            self.arreter_roulade(u);
             self.unites[u].jeton += 1;
             self.prevoir((fin - t) as f64, Suite::Agir(u, self.unites[u].jeton));
         }
@@ -1099,8 +1100,25 @@ impl<'a> Combat<'a> {
         }
     }
 
+    /// Étourdi en pleine roulade, il s'arrête net sur la dernière case atteinte, ou celle d'avant si elle est prise.
+    fn arreter_roulade(&mut self, u: usize) {
+        let Some((debut, ligne, cases)) = self.unites[u].roulade.take() else { return };
+        let (x, devant) = (self.unites[u].x, self.unites[u].devant());
+        let depart = (x, ligne);
+        let mut arret = if self.occupant(depart).is_none() { depart } else { self.case_de_poussee(u, depart).unwrap_or(depart) };
+        for n in (1..=cases.min(((self.t - debut) / 300) as i32)).rev() {
+            let c = (x, ligne + n * devant);
+            if self.praticable(c) && self.quittees[num(c)] <= self.t {
+                arret = c;
+                break;
+            }
+        }
+        (self.unites[u].x, self.unites[u].y) = arret;
+        self.cases[num(arret)] = u as u8;
+    }
+
     fn renverser(&mut self, u: usize, e: usize) {
-        if !self.unites[u].vivant || !self.unites[e].vivant {
+        if !self.unites[u].vivant || !self.unites[e].vivant || self.unites[u].roulade.is_none() {
             return;
         }
         self.blesser(e, 5.0, Some(u), false);
@@ -1113,8 +1131,7 @@ impl<'a> Combat<'a> {
     }
 
     fn arriver(&mut self, u: usize, depart: usize, longueur: usize) {
-        self.unites[u].roulade = None;
-        if !self.unites[u].vivant {
+        if self.unites[u].roulade.take().is_none() || !self.unites[u].vivant {
             return;
         }
         let (depart, devant) = (case(depart), self.unites[u].devant());

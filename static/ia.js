@@ -196,7 +196,7 @@
         creer("p", {}, "Les deux équipes se découvrent en même temps."),
         creer("p", {}, creer("a", { className: "gros-bouton", href: PAGE.simulateur + lien }, "Voir ce combat animé")));
       if (m.simulateur !== m.gagnant) {
-        boite.append(creer("p", { className: "note" }, "Combat fragile : le simulateur montrera un autre gagnant, car ici l'adversaire agissait en premier au même instant."));
+        boite.append(creer("p", { className: "note" }, "Le simulateur montrera un autre gagnant : ce combat est très serré, ou il date d'avant une correction des règles."));
       }
       return;
     }

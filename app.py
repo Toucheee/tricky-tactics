@@ -317,10 +317,12 @@ def jouer_contre_ia():
     couts = {nom: f["cout"] for nom, f in fiches.items()}
     version = json.loads((Path(app.static_folder) / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))["version"]
     page = {"noms": noms, "cles_gears": gears, "cartes": cartes, "version": version, "energie": match.ENERGIE,
-            "modele": url_for("static", filename="ia/donnees/decks.json"), "mes_cartes": url_for("donnees_ia") + "#decks/mes-cartes",
+            "modele": url_for("static", filename="ia/donnees/decks.json"),
             "stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in fiches.items()},
             "couts": couts,
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
+            "passifs": {nom: [f[cle] for cle in ("passif", "passif2") if f[cle]] for nom, f in fiches.items()},
+            "effets_gears": {cle: donnees["gears"][cle] for cle in gears},
             "python": {nom: url_for("moteur", nom=nom) for nom in POUR_NAVIGATEUR},
             "moteur": url_for("static", filename="ia/moteur.wasm"), "reflexion": REFLEXION,
             # Un deck et une carte pour commencer, puis les coûts de toutes les unités : chaque match donne ensuite les siens.

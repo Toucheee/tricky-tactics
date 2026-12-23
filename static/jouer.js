@@ -58,7 +58,8 @@
     const avant = [e.main, e.energie];
     try { e = await demander("agir", { action }); gestes.push([...avant, action]); if (action[0] === "acheter") {
       geste = { genre: "unite", nom: e.unites[e.unites.length - 1].nom };      // on voit tout de suite ce qu'elle atteint
-    } else if (action[0] !== "deplacer") geste = null; }
+    } else if (action[0] === "ameliorer") geste = { genre: "unite", nom: avant[0][action[1]] };      // et ses nouvelles stats
+    else if (action[0] !== "deplacer") geste = null; }
     catch (erreur) { message("Ce n'est pas possible.", true); console.error(erreur); occupe = false; return; }
     occupe = false;
     montrer();
@@ -162,7 +163,8 @@
 
     const carte = geste && geste.genre === "carte" ? e.main[geste.place] : null;
     el("ameliorer").replaceChildren(...(carte && maUnite(carte) ? e.possibles[carte].map((t) => creer("button", { type: "button", className: "choix-tier", onclick: () => agir("ameliorer", geste.place, t) },
-      image(PAGE.tiers[carte][t - 1], ""), creer("span", {}, PAGE.textes[carte][t - 1] || "?"))) : []));
+      image(PAGE.tiers[carte][t - 1], ""), creer("span", {}, PAGE.textes[carte][t - 1] || "?"),
+      creer("span", { className: "gain-pv" }, creer("b", { className: "bonus" }, `+${PAGE.stats[carte].amelioration_vie} PV`), ` total ${fiche(carte).pv + PAGE.stats[carte].amelioration_vie}`))) : []));
 
     el("tes-gears").replaceChildren(...(e.gears.length ? e.gears.map((g) => {
       const b = creer("button", { type: "button", className: "gear-choix", onclick: () => { geste = geste && geste.gear === g ? null : { genre: "gear", gear: g }; montrer(); } }, image(PAGE.gears[g].image, ""), PAGE.gears[g].nom);
@@ -171,9 +173,7 @@
     }) : [creer("span", { className: "aide" }, "Tes deux Gears sont posés.")]));
 
     const u = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
-    el("unite").replaceChildren(...(u ? [creer("h2", {}, u.nom), creer("div", { className: "barre" },
-      ...(u.neuve && !u.offerte ? [boutonIcone("corbeille", `Revendre : +${PAGE.couts[u.nom] * (1 + u.tiers.length)} énergie`, { onclick: () => agir("revendre", u.nom) }, creer("span", { className: "energie" }, "+" + PAGE.couts[u.nom] * (1 + u.tiers.length)))] : []),
-      ...(u.gear_neuf ? [boutonIcone("annuler", "Reprendre le Gear", { onclick: () => agir("reprendre_gear", u.nom) }, image(PAGE.gears[u.gear].image, ""))] : []))] : []));
+    troupes(u);
 
     const relances = `Relancer les cartes : ${e.relances} restantes`;
     el("relancer").replaceChildren(dessin("relancer"), String(e.relances));
@@ -185,6 +185,52 @@
       : geste.genre === "gear" ? "Clique sur l'unité qui le portera."
       : carte ? (maUnite(carte) ? "Choisis l'amélioration." : "Clique sur une case jaune pour la poser.")
       : u.neuve ? "Clique sur une case jaune pour la déplacer, autant de fois que tu veux avant le combat." : "Elle ne peut plus bouger : elle a déjà combattu.");
+  }
+
+  // ---------------------------------------------------------------- Les stats des troupes
+  const fiche = (nom) => e.fiches[e.unites.findIndex((u) => u.nom === nom)];
+  const nombre = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
+  // Les PV au total, et à côté ce que les améliorations ont ajouté.
+  const lesPv = (f) => [creer("b", {}, String(f.pv)), ...(f.gagnes ? [creer("b", { className: "bonus" }, `+${f.gagnes}`)] : [])];
+  function stat(icone, titre, ...contenu) {
+    const s = creer("span", { className: "ico-stat" });
+    s.innerHTML = `<svg aria-hidden="true"><use href="#i-${icone}"/></svg>`;
+    return creer("li", { title: titre }, s, creer("span", {}, ...contenu, creer("small", {}, titre)));
+  }
+
+  // u : l'unité choisie. Sinon, l'adverse ou la carte choisie, ou la liste de tes troupes.
+  function troupes(u) {
+    const adverse = geste && geste.genre === "adverse" ? e.adverses.findIndex((v) => v.nom === geste.nom) : -1;
+    const carte = geste && geste.genre === "carte" && !maUnite(e.main[geste.place]) ? e.main[geste.place] : null;
+    const posee = geste && geste.genre === "carte" && !carte ? maUnite(e.main[geste.place]) : u;
+    if (!posee && adverse < 0 && !carte) {
+      el("troupes").replaceChildren(creer("h2", {}, "Tes troupes"), ...e.unites.map((v) =>
+        creer("button", { type: "button", className: "troupe", title: `Les stats de ${v.nom}`, onclick: () => { geste = { genre: "unite", nom: v.nom }; montrer(); } },
+          image(PAGE.images[v.nom], ""), creer("span", {}, v.nom), creer("span", { className: "tiers-troupe" }, ...v.tiers.map((t) => image(PAGE.tiers[v.nom][t - 1], `Amélioration ${t}`)),
+            ...(v.gear ? [image(PAGE.gears[v.gear].image, PAGE.gears[v.gear].nom)] : [])), creer("span", { className: "pv-troupe" }, ...lesPv(fiche(v.nom)), " PV"))));
+      return;
+    }
+    const v = posee || (adverse >= 0 ? e.adverses[adverse] : { nom: carte, tiers: [], gear: null }), s = PAGE.stats[v.nom];
+    const f = posee ? fiche(v.nom) : adverse >= 0 ? e.fiches_adverses[adverse]
+      : { pv: s.vie, gagnes: 0, degats: s.degats, attaque: s.intervalle_attaque, marche: s.intervalle_deplacement, portee: s.portee, mana: s.mana_depart, mana_max: s.mana_max };
+    const ligne = (adresse, titre, texte) => creer("li", {}, image(adresse, titre), creer("span", {}, texte));
+    const rendu = PAGE.couts[v.nom] * (1 + v.tiers.length), actions = [
+      ...(u && u.neuve && !u.offerte ? [boutonIcone("corbeille", `Revendre : +${rendu} énergie`, { onclick: () => agir("revendre", u.nom) }, creer("span", { className: "energie" }, "+" + rendu))] : []),
+      ...(u && u.gear_neuf ? [boutonIcone("annuler", "Reprendre le Gear", { onclick: () => agir("reprendre_gear", u.nom) }, image(PAGE.gears[u.gear].image, ""))] : [])];
+    el("troupes").replaceChildren(
+      creer("h2", { className: adverse >= 0 ? "adverse" : "" }, image(PAGE.images[v.nom], ""), v.nom,
+        boutonIcone("croix", "Fermer", { className: "bouton-ico fermer", onclick: () => { geste = null; montrer(); } })),
+      creer("ul", { className: "stats-troupe" },
+        stat("pv", f.gagnes ? "PV, améliorations comprises" : "PV", ...lesPv(f)),
+        stat("degats", "dégâts", creer("b", {}, nombre(f.degats))),
+        stat("attaque", "par attaque", creer("b", {}, nombre(f.attaque) + " s")),
+        stat("marche", "par case", creer("b", {}, nombre(f.marche) + " s")),
+        stat("portee", "portée", creer("b", {}, f.portee >= 99 ? "∞" : nombre(f.portee))),
+        ...(f.mana_max ? [stat("mana", "mana au départ", creer("b", {}, `${nombre(f.mana)}/${nombre(f.mana_max)}`))] : [])),
+      creer("ul", { className: "effets-troupe" }, ...PAGE.passifs[v.nom].map((t) => creer("li", { className: "passif" }, t)),
+        ...v.tiers.map((t) => ligne(PAGE.tiers[v.nom][t - 1], `Amélioration ${t}`, PAGE.textes[v.nom][t - 1] || "?")),
+        ...(v.gear ? [ligne(PAGE.gears[v.gear].image, PAGE.gears[v.gear].nom, PAGE.effets_gears[v.gear])] : [])),
+      ...(actions.length ? [creer("div", { className: "barre" }, ...actions)] : []));
   }
 
   // ---------------------------------------------------------------- Combat

@@ -393,6 +393,8 @@ class Combat:
         if nom == "invisible":
             self.perdre_de_vue(u)
         if nom == "etourdi":
+            if u.roulade:
+                self.arreter_roulade(u)
             u.jeton += 1      # le geste en cours est annulé
             self.prevoir(fin - self.t, self.agir, u, u.jeton)
         return True
@@ -788,8 +790,27 @@ class Combat:
             self.noter("roule", u.id, u.x, u.y, duree)
             self.prevoir(duree, self.arriver, u, chemin)
 
+    def arreter_roulade(self, u):
+        """Étourdi en pleine roulade (chapeau du Garden Gnome T2), il s'arrête net (filmé 5 fois).
+
+        Il reste sur la dernière case atteinte. Si elle est prise, même par une unité qui est en
+        train de la quitter en sautant, c'est la case d'avant."""
+        debut, ligne, cases = u.roulade
+        u.roulade = None
+        depart = (u.x, ligne)
+        arret = depart if depart not in self.cases else self.case_de_poussee(u, depart) or depart
+        for n in range(min(cases, int((self.t - debut) // 300)), 0, -1):
+            c = (u.x, ligne + n * u.devant)
+            if (c not in self.cases and self.terrain.get(c, ".") not in BLOQUE_PASSAGE
+                    and self.quittees.get(c, 0) <= self.t):
+                arret = c
+                break
+        u.x, u.y = arret
+        self.cases[arret] = u
+        self.noter("recule", u.id, u.x, u.y, 100)
+
     def renverser(self, u, e):
-        if not u.vivant or not e.vivant:
+        if not u.vivant or not e.vivant or not u.roulade:      # sans roulade : il a été arrêté avant
             return
         self.blesser(e, 5, u)
         if u.a(1):
@@ -799,6 +820,8 @@ class Combat:
 
     def arriver(self, u, chemin):
         """Fin de la roulade : prend la case, et pousse ce qui s'y trouve."""
+        if not u.roulade:
+            return                # arrêté en route
         u.roulade = None
         if not u.vivant:
             return

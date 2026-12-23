@@ -6,6 +6,7 @@ Toi = camp 0 (en bas), Kregg = camp 1. Chacun a son deck, et personne ne connaî
 import json
 import random
 
+import combat
 import reflexion
 from match import Match
 
@@ -28,6 +29,14 @@ def nouvelle(texte):
     return etat()
 
 
+def fiches(equipe):
+    """Les stats de chaque unité posée, au début du combat : améliorations, Gear et bonus de départ compris."""
+    c = combat.Combat(m.stats, equipe, m.carte, 1, 0, False)
+    return [{"pv": u.pv_max, "gagnes": u.pv_max - m.stats[u.nom]["vie"], "degats": u.degats, "portee": u.portee,
+             "attaque": c.temps_attaque(u) / 1000, "marche": c.duree_du_pas(u) / 1000,
+             "mana": u.mana, "mana_max": u.mana_max} for u in c.unites]
+
+
 def etat():
     """Seulement ce que tu as le droit de voir."""
     j = m.joueurs[0]
@@ -40,7 +49,7 @@ def etat():
                     "neuve": u["manche"] == m.manche, "offerte": u["offerte"],
                     "gear_neuf": bool(u["gear"]) and u.get("gear_manche") == m.manche} for u in j.unites],
         "possibles": {nom: m.tiers_possibles(j, nom) for nom in j.main if nom},
-        "adverses": adverse["equipe"],
+        "adverses": adverse["equipe"], "fiches": fiches(m.equipe(0)), "fiches_adverses": fiches(adverse["equipe"]),
         "fini": m.fini(), "gagnant": m.gagnant()})
 
 

@@ -9,6 +9,7 @@ Cases : `a1` = ton côté, juste devant la coupure. `1a` = en face, juste devant
 | Frog Charm sur Haymaker, Garden Gnome ou Beekeeper | Le saut annule leur « GO! ». Les bonus du Garden Gnome T3 restent | corrigé |
 | Tous les autres « GO! » | Ils se déclenchent avant tout le reste | corrigé |
 | Garden Gnome contre un Haymaker qui roule | Collés : le chapeau le rate. Une case d'écart ou plus : il le touche en pleine roulade | corrigé |
+| Haymaker étourdi en pleine roulade (Garden Gnome T2) | Il s'arrête net, sur la dernière case libre qu'il a atteinte. Si une unité avec Frog Charm est en train de quitter cette case, il s'arrête une case avant (5 films, 23/12/2026) | corrigé |
 | Haymaker enraciné, même par un allié | Il ne roule pas, et ne saute pas non plus avec Frog Charm | corrigé |
 | Deux Haymakers face à face | Ils se croisent, 5 dégâts chacun | juste |
 | Haymaker provoqué | Il roule quand même | juste |

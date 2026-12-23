@@ -698,6 +698,20 @@ class TestCombat(unittest.TestCase):
             c = self.jouer(self.unite("Haymaker", 0, 3, 4), self.unite("Garden Gnome", 1, 3, 7 - ligne))
             self.assertEqual([d for t, d in self.coups(c, 0) if t < 1500], [12] if touche else [], ligne)
 
+    def test_haymaker_etourdi_en_roulant(self):
+        """Match du 23/12/2026 contre Kregg : étourdi par le chapeau, il s'arrête en 2b (filmé 5 fois).
+
+        Il a atteint 1b, mais le Woodcarver qui en part en sautant la garde encore. Il ne touche donc pas le Scarecrow de b1."""
+        equipes = [self.unite("Garden Gnome", 0, 1, 5, [2]), self.unite("Scarecrow", 0, 1, 4), self.unite("Haymaker", 1, 1, 1)]
+        c = self.jouer(*equipes, self.unite("Woodcarver", 1, 1, 3, gear="frog_charm"))
+        self.assertEqual([k[3:5] for k in c.journal if k[1] == "recule" and k[2] == 2], [[1, 2]])
+        self.assertFalse([k for k in c.journal if k[1] == "recule" and k[2] == 1])          # le Scarecrow n'est pas poussé
+        c = self.jouer(*equipes)                                                             # sans Woodcarver : 1b est libre
+        self.assertEqual([k[3:5] for k in c.journal if k[1] == "recule" and k[2] == 2], [[1, 3]])
+        equipes[0]["tiers"] = []                                                             # sans le T2, il finit sa roulade
+        c = self.jouer(*equipes)
+        self.assertTrue([k for k in c.journal if k[1] == "recule" and k[2] == 1])
+
     def test_desarmer_turtle_charm(self):
         """Filmé : désarmé par un Root Wizard T2, il perd aussi la Defense déjà donnée."""
         c = self.jouer(self.unite("Root Wizard", 0, 2, 5, [2]), self.unite("Farmer", 1, 2, 1, gear="turtle_charm"))
@@ -1440,6 +1454,20 @@ class TestPartieContreIA(unittest.TestCase):
                 combat.STATS.update(self.depart["stats"])
                 vu = json.loads(combat.simuler(json.dumps({"equipes": fait["equipes"], "carte": self.depart["carte"], "premier": fait["premier"]})))
                 self.assertEqual(vu["gagnant"], fait["gagnant"])
+
+    def test_stats_des_troupes(self):
+        """Le bandeau du match : les PV au total, ce que les améliorations ont ajouté, et les bonus du Gear."""
+        self.depart["decks"][0] = {"unites": ["Farmer", "Lobber", "Haymaker", "Scarecrow", "Archer", "Batter"], "gears": ["sun_dagger", "piranha"]}
+        self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))
+        j = self.partie.m.joueurs[0]
+        j.unites[0].update(tiers=[1, 3], gear="sun_dagger")
+        j.unites[1]["tiers"] = [1]
+        etat = json.loads(self.partie.etat())
+        farmer, lobber = etat["fiches"]
+        self.assertEqual((farmer["pv"], farmer["gagnes"], farmer["degats"]), (48, 28, 2))
+        self.assertAlmostEqual(farmer["attaque"], 1 / 2.2)                 # Sun Dagger : +120 % de vitesse
+        self.assertEqual((lobber["pv"], lobber["gagnes"], lobber["portee"]), (14, 6, 99))
+        self.assertEqual(len(etat["fiches_adverses"]), len(etat["adverses"]))
 
     @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_kregg_ne_connait_pas_ton_deck(self):

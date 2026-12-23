@@ -83,7 +83,7 @@ Il joue en deux temps, comme Stockfish :
 
 Ce qu'on peut faire :
 
-- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck ; Kregg compose le sien avec « Mes cartes »
+- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés
   (page Decks) ou avec toutes les cartes. Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
 - **Garder ses matchs contre lui** : ils restent dans le navigateur. « Télécharger mes matchs » en fait un fichier à étudier.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
@@ -188,6 +188,7 @@ Comparé image par image aux vidéos :
 - 41 interactions rares listées, une quarantaine de combats filmés le 22/12/2026 : 10 règles corrigées (« GO! », chapeau contre roulade, provocations, poussées, Assassins, Piranha...). Le détail est dans `interactions-a-filmer.md`.
 - 23/12/2026, près de 90 combats filmés, dont beaucoup avec la Frog Witch : place et sortie des squelettes, choix de la cible, cadence du Batter et du Slinger T1, rebond du Frog Charm, cases quittées par un allié... Sur 10 combats de 6 à 8 unités prédits avant de filmer, 8 gagnants justes ; les 2 autres ont servi à corriger le simulateur.
 - 23/12/2026, avec le simulateur corrigé : 9 nouveaux combats à 4 contre 4 tirés au hasard, avec Gears, sur 9 cartes. Résultat calculé avant de regarder le film : 9 gagnants justes sur 9, et exactement les mêmes survivants 8 fois sur 9.
+- 23/12/2026, erreur trouvée par le joueur dans un match contre Kregg : étourdi par le chapeau du Garden Gnome T2, le Haymaker s'arrête net au lieu de finir sa roulade. Vérifié par 5 films, prévus avant de filmer : 5 sur 5. Aucun des 1 224 combats commentés du site ne change.
 - Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 
 Au même instant, l'unité la plus proche du centre passe d'abord (filmé). À égalité parfaite, on ne sait pas quelle équipe commence.
