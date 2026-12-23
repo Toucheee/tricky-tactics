@@ -20,10 +20,10 @@
 <div class="defile">
 <table class="liste" id="unites">
   <tr>
-    {% for titre in colonnes.values() %}
-    <th><button type="button" class="tri">{{ titre }}</button></th>
+    {% for cle, titre in colonnes.items() %}
+    <th><button type="button" class="tri explique" title="{{ aides[cle] }}. Clique pour trier.">{{ titre }}</button></th>
     {% endfor %}
-    <th>Passif</th><th>T1</th><th>T2</th><th>T3</th>
+    <th class="explique" title="Ce qu’elle fait sans amélioration">Passif</th>{% for t in (1, 2, 3) %}<th class="explique" title="L’amélioration T{{ t }}. Deux au maximum par unité">T{{ t }}</th>{% endfor %}
   </tr>
   {% for u in unites %}
   <tr>

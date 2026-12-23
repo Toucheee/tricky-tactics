@@ -1,9 +1,9 @@
-// Les pages de Lorelei : revoir ses matchs coup par coup, ses habitudes, ses progrès.
+// Les pages de Kregg : revoir ses matchs coup par coup, ses habitudes, ses progrès.
 (function () {
   const PAGE = JSON.parse(document.getElementById("donnees").textContent);
   const el = (id) => document.getElementById(id);
   const pourcent = (n) => (n > 0 && n < 0.01 ? "< 1" : Math.round(n * 100)) + " %";
-  const ADVERSAIRES = { hasard: "Bot au hasard", simple: "Bot au plan simple", calcul: "Bot qui calcule", instinct: "Elle-même, sans réfléchir" };
+  const ADVERSAIRES = { hasard: "Bot au hasard", simple: "Bot au plan simple", calcul: "Bot qui calcule", instinct: "Lui-même, sans réfléchir" };
   const adversaire = (nom) => ADVERSAIRES[nom] || `Sa version ${nom}`;
 
   // Fabrique un élément : creer("b", { className: "x" }, "texte", autreElement)
@@ -166,7 +166,7 @@
   function chances(valeur) {
     const trait = creer("i");
     trait.style.width = `${valeur * 100}%`;
-    return creer("div", { className: "chances" }, creer("span", {}, "Elle pense gagner le match à ", creer("b", {}, pourcent(valeur))), creer("div", {}, trait));
+    return creer("div", { className: "chances" }, creer("span", {}, "Il pense gagner le match à ", creer("b", {}, pourcent(valeur))), creer("div", {}, trait));
   }
 
   function montrer() {
@@ -192,7 +192,7 @@
         ...m.equipe.map(([nom, x, y, tiers, gear]) => [nom, x, y, tiers.join(""), gear || ""].join(".")),
         ...m.equipe_adverse.map(([nom, x, y, tiers, gear]) => [nom, 4 - x, 7 - y, tiers.join(""), gear || ""].join("."))].map(encodeURIComponent).join("~");
       boite.replaceChildren(
-        creer("h2", { className: m.gagnant === 1 ? "bonus" : "adverse" }, m.gagnant === 1 ? "Elle gagne ce combat" : m.gagnant ? "Elle perd ce combat" : "Combat nul"),
+        creer("h2", { className: m.gagnant === 1 ? "bonus" : "adverse" }, m.gagnant === 1 ? "Il gagne ce combat" : m.gagnant ? "Il perd ce combat" : "Combat nul"),
         creer("p", {}, "Les deux équipes se découvrent en même temps."),
         creer("p", {}, creer("a", { className: "gros-bouton", href: PAGE.simulateur + lien }, "Voir ce combat animé")));
       if (m.simulateur !== m.gagnant) {
@@ -207,8 +207,8 @@
     el("info-adverse").textContent = avant ? "son équipe au dernier combat" : "au départ";
     el("info-ia").textContent = `${d.energie} énergie, ${d.relances} relance${d.relances > 1 ? "s" : ""}`;
     boite.replaceChildren(
-      creer("h2", {}, icone(d.choix), d.choix === "Prêt" ? "Elle lance le combat" : d.choix),
-      creer("h3", {}, "Les achats qu'elle a comparés"),
+      creer("h2", {}, icone(d.choix), d.choix === "Prêt" ? "Il lance le combat" : d.choix),
+      creer("h3", {}, "Les achats qu'il a comparés"),
       creer("p", { className: "aide" }, "En simulant les combats contre des équipes adverses possibles. Le chiffre : ses chances de gagner le match."),
       creer("ul", { className: "barres" }, ...d.hesitations.map(([nom, v]) => hesitation(nom, v, nom === d.hesitations[0][0]))),
       chances(d.chances),

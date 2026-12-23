@@ -31,6 +31,12 @@ COLONNES = {
     "intervalle_deplacement": "Marche (s)",
     "mana_max": "Mana",
 }
+# Ce que dit chaque titre quand on passe la souris dessus.
+AIDES_COLONNES = {
+    "nom": "Le nom dans le jeu", "cout": "L'énergie pour la poser", "vie": "Ses points de vie", "degats": "Les dégâts d'un coup",
+    "intervalle_attaque": "Le temps entre deux coups", "dps": "Les dégâts par seconde, si elle frappe sans arrêt", "portee": "Les cases qu'elle peut toucher",
+    "intervalle_deplacement": "Le temps pour avancer d'une case", "mana_max": "Le mana qu'il lui faut pour lancer son sort",
+}
 
 
 @app.context_processor
@@ -140,7 +146,7 @@ def simulateur():
         capacites = [("Passif", "passif", "-base"), ("Passif 2", "passif2", "-passif2"),
                      ("T1", "t1", "-t1"), ("T2", "t2", "-t2"), ("T3", "t3", "-t3")]
         unites[nom] = {
-            "cout": fiche["cout"], "image": image("unites", nom),
+            "cout": fiche["cout"], "image": image("unites", nom), "rendu": image("rendus", nom),
             "lien": url_for("trickster", nom=nom),
             "capacites": [{"nom": titre, "titre": fiche.get(cle + "_nom"), "texte": colorer_effet(fiche[cle]),
                            "image": image("effets", nom, suffixe)}
@@ -155,9 +161,9 @@ def simulateur():
     return render_template("simulateur.html", page=page)
 
 
-# Combien Lorelei réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
+# Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
 REFLEXION = {"adversaires": 32, "essais": 160, "mains": 5}
-# Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Lorelei.
+# Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Kregg.
 POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",
                    "reflexion": "ia/reflexion.py", "partie": "ia/partie.py"}
 
@@ -175,7 +181,7 @@ def unites():
     liste = [{"nom": nom, "dps": dps(fiche), **fiche}
              for nom, fiche in donnees["tricksters"].items()]
     return render_template(
-        "unites.html", unites=liste, colonnes=COLONNES, erreur=request.args.get("erreur"),
+        "unites.html", unites=liste, colonnes=COLONNES, aides=AIDES_COLONNES, erreur=request.args.get("erreur"),
     )
 
 
@@ -268,14 +274,14 @@ def doutes():
     return render_template("doutes.html", categories=categories, resolus=resolus)
 
 
-# --- Lorelei -----------------------------------------------------------------------------
+# --- Kregg -----------------------------------------------------------------------------
 
 BASE_IA = Path(__file__).parent / "ia" / "resultats" / "matchs.db"
 
 
 def images_ia(donnees, noms):
-    """Les images dont les pages de Lorelei ont besoin."""
-    return {"images": {nom: image("unites", nom) for nom in noms},
+    """Les images dont les pages de Kregg ont besoin."""
+    return {"images": {nom: image("unites", nom) for nom in noms}, "rendus": {nom: image("rendus", nom) for nom in noms},
             "tiers": {nom: [image("effets", nom, f"-t{t}") for t in (1, 2, 3)] for nom in noms},
             "portees": {nom: donnees["tricksters"][nom]["portee"] for nom in noms},
             "gears": {champ["cle"]: {"nom": champ["nom"], "image": image("gears-plats", champ["nom"])}
@@ -283,7 +289,7 @@ def images_ia(donnees, noms):
 
 
 def lire_ia():
-    """La sélection fabriquée par ia/evaluer.py, ou None si Lorelei n'a pas encore été mesurée."""
+    """La sélection fabriquée par ia/evaluer.py, ou None si Kregg n'a pas encore été mesurée."""
     fichier = Path(app.static_folder) / "ia" / "index.json"
     return json.loads(fichier.read_text(encoding="utf-8")) if fichier.is_file() else None
 
@@ -320,9 +326,9 @@ def jouer_contre_ia():
     return render_template("jouer.html", ia=index, page=page)
 
 
-@app.get("/ia/donnees")
+@app.get("/donnees")
 def donnees_ia():
-    """Toutes les statistiques de Lorelei (voir ia/statistiques.py et static/donnees.js)."""
+    """Toutes les statistiques de Kregg (voir ia/statistiques.py et static/donnees.js)."""
     general = Path(app.static_folder) / "ia" / "donnees" / "general.json"
     if not general.is_file():
         abort(404)
@@ -331,7 +337,8 @@ def donnees_ia():
     page = {"deck": lire_ia()["deck"], "dossier": url_for("static", filename="ia/donnees/"), "version": zlib.crc32(general.read_bytes()),
             "simulateur": url_for("simulateur"), "fiches": {nom: url_for("trickster", nom=nom) for nom in fiches},
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
-            "plateaux": stockage.lire_json("cartes.json", {}), **images_ia(donnees, fiches)}
+            "plateaux": stockage.lire_json("cartes.json", {}), "officiel": stockage.lire_json("officiel.json", {}),
+            "effets_gears": {champ["cle"]: donnees["gears"][champ["cle"]] for champ in SECTIONS["gears"]["champs"]}, **images_ia(donnees, fiches)}
     return render_template("donnees.html", page=page)
 
 

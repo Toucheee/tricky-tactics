@@ -1,10 +1,10 @@
-"""La grande base de données de Lorelei : ia/resultats/lorelei.db (SQLite), et les statistiques du site.
+"""La grande base de données de Kregg : ia/resultats/kregg.db (SQLite), et les statistiques du site.
 
     python donnees.py                 tout refaire avec la dernière version de tous.py
     python donnees.py --matchs 20000  avec moins de matchs (200 000 sinon)
     python donnees.py stats           seulement les pages du site, sans rejouer
 
-Lorelei joue contre elle-même : cartes, decks et Gears tirés au hasard. Le moteur Rust (carnet.rs) note
+Kregg joue contre lui-même : cartes, decks et Gears tirés au hasard. Le moteur Rust (carnet.rs) note
 tout. Ici, on range, on vérifie, puis statistiques.py fabrique les fichiers du site.
 """
 
@@ -24,7 +24,7 @@ import moteur
 import tous
 
 DOSSIER = Path(__file__).parent / "resultats"
-BASE, TABLEAUX = DOSSIER / "lorelei.db", DOSSIER / "lorelei.npz"
+BASE, TABLEAUX = DOSSIER / "kregg.db", DOSSIER / "kregg.npz"
 UNITES, GEARS = moteur.NOMS[:24], moteur.GEARS                       # GEARS[0] = aucun
 CARTES = monde.stockage.lire_json("cartes.json", {})
 GENRES = ["prêt", "relancer", "poser", "améliorer", "gear", "déplacer", "jeter"]
@@ -126,13 +126,13 @@ create view v_unites as select u.nom unite, u.role, u.cout, count(*) decks, avg(
     from decks d join unites u on u.id = d.unite join parties p on p.id = d.partie where p.gagnant is not null group by u.id;
 """
 DESCRIPTION = {
-    "parties": "Un match de Lorelei contre elle-même. gagnant : 0 ou 1 (le camp), vide = égalité.",
+    "parties": "Un match de Kregg contre lui-même. gagnant : 0 ou 1 (le camp), vide = égalité.",
     "decks": "Les 6 unités de chaque camp, tirées au hasard. Les places 1 et 2 sont les unités de départ.",
     "equipements": "Les 2 Gears de chaque camp, tirés au hasard.",
     "manches": "Un combat. premier : le camp qui agit en premier. gagnant_si_autre_premier : le même combat, si l'autre avait agi en premier.",
-    "joueurs": "Chaque camp juste avant le combat. chances : ce qu'elle pense de ses chances de gagner le match. placements_essayes et placements_gagnants : en déplaçant une seule unité neuve, combien d'autres places gagnaient ce combat.",
+    "joueurs": "Chaque camp juste avant le combat. chances : ce qu'il pense de ses chances de gagner le match. placements_essayes et placements_gagnants : en déplaçant une seule unité neuve, combien d'autres places gagnaient ce combat.",
     "poses": "Chaque unité de chaque combat. Les cases sont notées du côté de son joueur : a1 = devant à gauche, e4 = au fond à droite. inflige compte aussi les squelettes de la Frog Witch et l'épouvantail du Gear Strawman.",
-    "coups": "Chaque décision. envie : la part qu'elle donnait à ce choix. hesitation_bits : 0 = sûre d'elle, 1 = comme entre 2 choix égaux, 3 = entre 8.",
+    "coups": "Chaque décision. envie : la part qu'il donnait à ce choix. hesitation_bits : 0 = sûr de lui, 1 = comme entre 2 choix égaux, 3 = entre 8.",
     "ecartes": "Les trois autres choix qui la tentaient le plus.",
     "raisons": "On cache un élément et on regarde ce qui change : effet_envie (son envie de jouer ce coup) et effet_chances (ses chances estimées). Positif = cet élément la pousse, ou la rassure.",
 }
@@ -321,6 +321,21 @@ def duel(a, b, matchs=1000):
     return json.loads(r.stdout)["gagnes"]
 
 
+def relecture(version, matchs=1000, imaginees=16):
+    """Combien de défaites Kregg pouvait éviter honnêtement, sans voir l'équipe d'en face.
+
+    D'un côté il joue d'instinct. De l'autre, avant chaque combat, il imagine 16 équipes adverses possibles et
+    relit les places de ses unités neuves (moteur/src/relecture.rs). Ses achats restent les mêmes."""
+    arene = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
+    tous.regles().astype("<f4").tofile(DOSSIER / "regles-toutes.bin")
+    cerveau = str(tous.DOSSIER / f"version-{version:04d}.bin")
+    r = subprocess.run([str(arene), str(DOSSIER / "regles-toutes.bin"), str(matchs), "21", f"{cerveau}%{imaginees}", cerveau],
+                       capture_output=True, text=True, check=True, env={**os.environ, "FILS": str(FILS)})
+    vu = json.loads(r.stdout)
+    perdus, sauves, gagnes, gaches = vu["relus"]
+    return {"matchs": matchs, "imaginees": imaginees, "victoires": vu["gagnes"], "perdus": perdus, "sauves": sauves, "gagnes": gagnes, "gaches": gaches}
+
+
 def niveaux(numeros, duels):
     """Un niveau par version, comme aux échecs : 200 points de plus = environ 76 % de victoires. La première vaut 0."""
     niveau = dict.fromkeys(numeros, 0.0)
@@ -339,7 +354,7 @@ def evolution(points=24, matchs=3000):
     import statistiques
     cache = json.loads(EVOLUTION.read_text(encoding="utf-8")) if EVOLUTION.exists() else {"versions": {}, "duels": {}}
     toutes = sorted(int(f.stem[8:]) for f in tous.DOSSIER.glob("version-*.bin") if f.with_suffix(".pt").exists())
-    # Plus de points au début : c'est là qu'elle change le plus vite.
+    # Plus de points au début : c'est là qu'il change le plus vite.
     numeros = sorted({toutes[round((len(toutes) - 1) * (i / (points - 1)) ** 1.5)] for i in range(points)})
     for n in numeros:
         if str(n) not in cache["versions"]:
@@ -361,7 +376,7 @@ def evolution(points=24, matchs=3000):
 def principal(arguments):
     import statistiques
     ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)   # l'entraînement passe avant
-    debut, infos = time.time(), DOSSIER / "lorelei.json"
+    debut, infos = time.time(), DOSSIER / "kregg.json"
 
     def dire(texte):
         print(f"[{time.time() - debut:4.0f} s] {texte}", flush=True)
@@ -379,6 +394,10 @@ def principal(arguments):
     else:
         z = np.load(TABLEAUX)
         t, lu = {nom: z[nom] for nom in z.files}, json.loads(infos.read_text(encoding="utf-8"))
+    if lu.get("relecture", {}).get("version") != lu["version"]:
+        lu["relecture"] = {"version": lu["version"], **relecture(lu["version"])}
+        infos.write_text(json.dumps(lu, ensure_ascii=False), encoding="utf-8")
+        dire("places relues")
     suite = evolution()
     dire("évolution mesurée")
     statistiques.fabriquer(t, lu, suite)

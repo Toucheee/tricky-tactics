@@ -1728,7 +1728,7 @@ impl<'a> Combat<'a> {
             degats += 2.0 * self.puissance(u);      // x3, sans tripler les +5 du Piranha
         }
         if moi.nom == LOBBER && moi.a(3) && self.a_effet(e, ETOURDI) {
-            degats += 2.0 * self.puissance(u);
+            degats *= 3.0; // version 1.41 : tout le coup est triplé, bonus de Gear compris
         }
         if moi.nom == VAGABOND && moi.a(3) && lui.gear != 0 {
             degats += 2.0;
@@ -2067,13 +2067,16 @@ impl<'a> Combat<'a> {
         }
         let (a, b) = (self.unites[u].pos(), self.unites[e].pos());
         let (sx, sy) = ((b.0 - a.0).signum(), (b.1 - a.1).signum());
+        // Filmé : elle vole au-dessus du terrain. Seuls une unité ou le bord l'arrêtent.
         let mut arrivee = b;
-        for _ in 0..cases {
-            let c = (arrivee.0 + sx, arrivee.1 + sy);
-            if !self.praticable(c) {
+        for pas in 1..=cases {
+            let c = (b.0 + sx * pas, b.1 + sy * pas);
+            if !dedans(c) || self.cases[num(c)] != PERSONNE {
                 break;
             }
-            arrivee = c;
+            if self.praticable(c) {
+                arrivee = c;
+            }
         }
         if arrivee != b {
             self.deplacer_vers(e, arrivee, false, 600.0);

@@ -1,10 +1,10 @@
-"""Mesure les versions de Lorelei, note des matchs en détail et prépare les pages de Lorelei sur le site.
+"""Mesure les versions de Kregg, note des matchs en détail et prépare les pages de Kregg sur le site.
 
     python evaluer.py [matchs détaillés contre chaque adversaire] [numéro de version à garder]
 
 1. Toutes les versions jouent les unes contre les autres (en Rust) : cela donne leur niveau, comme aux échecs.
-2. La meilleure devient la Lorelei du site. Elle réfléchit avant chaque combat (voir reflexion.py).
-3. Elle joue des matchs neufs, notés coup par coup dans la base, et une sélection va dans static/ia/.
+2. La meilleure devient le Kregg du site. Il réfléchit avant chaque combat (voir reflexion.py).
+3. Il joue des matchs neufs, notés coup par coup dans la base, et une sélection va dans static/ia/.
 """
 
 import ctypes
@@ -35,7 +35,7 @@ RUST = journal.DOSSIER / "moteur"                     # les cerveaux au format d
 ARENE = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
 NEUFS = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 REFLEXION = (32, 160, 5)                              # comme REFLEXION dans app.py
-STYLES = (16, 14)                                     # les autres joueurs qu'elle imagine en face, en plus d'elle-même
+STYLES = (16, 14)                                     # les autres joueurs qu'il imagine en face, en plus de lui-même
 DUEL = 400                                            # matchs entre deux versions, pour leur niveau
 CLES = [f"{lettre}{genre}{i}" for lettre in "cv" for i in range(3) for genre in ("", "b")]
 _ias, _cerveaux = {}, {}
@@ -103,7 +103,7 @@ def niveaux(numeros):
 # --- Les matchs détaillés -----------------------------------------------------------------
 
 def un_match(demande):
-    """demande = (version de Lorelei, adversaire, graine). Un adversaire : un bot, « instinct » ou un numéro de version."""
+    """demande = (version de Kregg, adversaire, graine). Un adversaire : un bot, « instinct » ou un numéro de version."""
     version, adversaire, graine = demande
     if version not in _ias:
         poids = memoryview((RUST / "site.bin").read_bytes()).cast("f")
@@ -122,7 +122,7 @@ def victoires(resultats):
     return round(sum(r == 1 for r in resultats) / len(resultats), 3)
 
 
-# --- Ce que Lorelei aime faire ---------------------------------------------------------------
+# --- Ce que Kregg aime faire ---------------------------------------------------------------
 
 def habitudes(matchs):
     """Des chiffres sur sa façon de jouer, calculés sur les équipes de fin et les décisions."""

@@ -27,7 +27,7 @@ def main(numero, minutes):
     reseau = apprendre.Reseau(256).to(carte)
     reseau.charger(apprendre.DOSSIER / "versions" / f"version-{numero:04d}.npz")
     poids = apprendre.a_plat(reseau.tableaux())
-    juge = reseau.note                              # on part de ce qu'elle estime déjà
+    juge = reseau.note                              # on part de ce qu'il estime déjà
     optimiseur = torch.optim.Adam(juge.parameters(), lr=1e-3)
     regles = np.array(moteur.regles(monde.STATS, monde.COUTS, monde.PLATEAU, vue.DECK), np.float64)
     lecons = np.zeros(MATCHS * 10, apprendre.FORMAT)

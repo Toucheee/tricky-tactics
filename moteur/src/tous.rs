@@ -1,6 +1,6 @@
 //! Le cerveau « toutes unités » : il connaît les 24 unités et les 11 Gears, au lieu d'un seul deck.
 //!
-//! Chaque unité passe par le même petit réseau, qui apprend ce qu'elle vaut selon son nom, ses
+//! Chaque unité passe par le même petit réseau, qui apprend ce que l'unité vaut selon son nom, ses
 //! améliorations, son Gear et sa case. Leur somme résume chaque équipe. Un réseau commun lit ces
 //! résumés, puis chaque carte du deck reçoit ses notes : où la poser, quoi améliorer, quel Gear mettre.
 

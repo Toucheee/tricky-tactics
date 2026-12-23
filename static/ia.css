@@ -1,4 +1,4 @@
-/* Les pages de Lorelei : jouer contre elle, ses matchs, ses habitudes, ses progrès. */
+/* Les pages de Kregg : jouer contre lui, ses matchs, ses habitudes, ses progrès. */
 #menu-ia { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -24px; padding: 8px 24px 0; background: var(--panneau); border-bottom: 3px solid #a3143a; }
 #menu-ia a { padding: 7px 16px 8px; font: 16px "Lilita One", Verdana, sans-serif; color: var(--discret); text-decoration: none; }
 #menu-ia a:hover { color: #fff; background: #34405a; }
@@ -100,8 +100,8 @@
 .unites-ia h2 a { color: #fff; text-decoration: none; }
 .unites-ia .corps { display: flex; gap: 18px; }
 .places { flex: none; margin: 0; }
-.places td { width: 36px; height: 36px; background: color-mix(in srgb, var(--jaune) calc(var(--part) * 100%), #56656c); }
-.places td b { color: #10151c; font: 14px "Lilita One", Verdana, sans-serif; }
+.places td { width: 36px; height: 36px; background: var(--fond-case); }
+.places td b { font: 14px "Lilita One", Verdana, sans-serif; }
 .places tr:nth-child(4) td { border-bottom: 1px solid #2c363b; }
 .places tr:first-child td { border-top: 3px solid var(--jaune); }
 .unites-ia dl { margin: 0; }
@@ -134,7 +134,7 @@
 .equipe-fin span { display: inline-flex; align-items: center; margin-right: 12px; }
 .equipe-fin img:not(.mini) { width: 20px; height: 20px; }
 
-/* Jouer contre elle */
+/* Jouer contre lui */
 .energie { display: flex; align-items: center; justify-content: center; width: 32px; height: 34px; margin: -4px 0; padding-top: 1px; font: 18px "Lilita One", Verdana, sans-serif;
   -webkit-text-stroke: 3px #14307c; paint-order: stroke fill; background: url("img/energie.webp") center / contain no-repeat; }
 #manches { display: flex; gap: 5px; margin: 0 0 12px; padding: 0; list-style: none; }

@@ -1,11 +1,11 @@
-"""La base de données des matchs de Lorelei (SQLite) : ia/resultats/matchs.db
+"""La base de données des matchs de Kregg (SQLite) : ia/resultats/matchs.db
 
 Tables :
-  versions   chaque version de Lorelei et ses résultats contre les bots
+  versions   chaque version de Kregg et ses résultats contre les bots
   lecons     l'entraînement leçon par leçon (4096 matchs) : ses victoires contre ses anciennes versions
   matchs     les matchs notés : adversaire, résultat, équipes à la fin
   manches    les matchs détaillés : les deux équipes de chaque combat, et qui gagne
-  decisions  les matchs détaillés : ce qu'elle voit, les achats qu'elle compare, ce qu'elle choisit
+  decisions  les matchs détaillés : ce qu'il voit, les achats qu'il compare, ce qu'il choisit
 """
 
 import json
@@ -45,7 +45,7 @@ def equipe(match, camp):
 
 
 def jouer_en_detail(ia, reglages, nom_adversaire, adversaire, hasard):
-    """Joue un match et note tout ce que Lorelei voit et compare. ia : moteur.Ia. Rend un dictionnaire."""
+    """Joue un match et note tout ce que Kregg voit et compare. ia : moteur.Ia. Rend un dictionnaire."""
     m = monde.nouveau_match(hasard.randrange)
     camp = 0                                      # en bas, comme dans le simulateur du site
     manches, decisions = [], []

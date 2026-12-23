@@ -304,6 +304,13 @@ button:disabled:hover { background: var(--bleu); }
 .integre #simu { --case: calc((100vw - 8px) / 5); display: block; padding: 0; }
 .integre #plateau button { pointer-events: none; }
 .integre #lecture { margin-top: 8px; flex-wrap: nowrap; }
+/* Dans les matchs commentés, le plateau prend les couleurs du jeu */
+.facon-jeu { background: #3c7d44; }
+.facon-jeu #simu { --case: calc(100vw / 5); }
+.facon-jeu #cadre { width: 100%; border: 0; }
+.facon-jeu #plateau button { background: #b9d3da; }
+.facon-jeu #plateau > div:nth-child(odd) button:nth-child(even), .facon-jeu #plateau > div:nth-child(even) button:nth-child(odd) { background: #8c9da6; }
+.facon-jeu #plateau > div:nth-child(4) button { box-shadow: none; }
 /* Ce qu'une unité peut atteindre (portees.js) */
 .zone { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .zone-portee { background: rgba(35, 110, 215, .36); }
@@ -318,3 +325,5 @@ button:disabled:hover { background: var(--bleu); }
 .legende-portees b { font: 16px "Lilita One", Verdana, sans-serif; }
 .legende-portees span { display: flex; align-items: center; gap: 8px; line-height: 1.3; }
 .legende-portees .zone { position: static; flex: none; width: 18px; height: 18px; border-width: 2px; }
+/* Un titre de colonne qui s'explique quand on passe la souris dessus */
+.explique { text-decoration: underline dotted var(--discret); text-underline-offset: 4px; cursor: help; }

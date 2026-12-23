@@ -1,9 +1,8 @@
-{# Le menu de la partie « Lorelei » du site. #}
-<nav id="menu-ia" aria-label="Lorelei">
-  <a href="{{ url_for('jouer_contre_ia') }}" {% if request.path == '/jouer' %}class="ici"{% endif %}>Jouer contre Lorelei</a>
+{# Le menu de la partie « Kregg » du site. #}
+<nav id="menu-ia" aria-label="Kregg">
+  <a href="{{ url_for('jouer_contre_ia') }}" {% if request.path == '/jouer' %}class="ici"{% endif %}>Jouer contre Kregg</a>
   <a href="{{ url_for('ia') }}#matchs" data-partie="matchs">Ses matchs</a>
   <a href="{{ url_for('ia') }}#habitudes" data-partie="habitudes">Ses habitudes</a>
   <a href="{{ url_for('ia') }}#progres" data-partie="progres">Ses progrès</a>
-  <a href="{{ url_for('donnees_ia') }}" {% if request.path == '/ia/donnees' %}class="ici"{% endif %}>Ses données</a>
   {% if not version_web %}<a href="{{ url_for('direct') }}" {% if request.path == '/ia/direct' %}class="ici"{% endif %}>Entraînement en direct</a>{% endif %}
 </nav>

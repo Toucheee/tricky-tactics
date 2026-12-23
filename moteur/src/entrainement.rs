@@ -1,4 +1,4 @@
-//! Des milliers de matchs de Lorelei contre elle-même, pour l'entraînement (ia/apprendre.py).
+//! Des milliers de matchs de Kregg contre lui-même, pour l'entraînement (ia/apprendre.py).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -85,7 +85,7 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                             let c = &cerveaux[if apprend { 0 } else { adversaires[n] as usize }];
                             for essai in 0.. {
                                 let permises = p.permises(r, camp);
-                                // Jamais plus de 60 décisions : au-delà, elle se dit prête.
+                                // Jamais plus de 60 décisions : au-delà, il se dit prêt.
                                 let action = if essai == 60 { PRET } else { tirer(&c.probabilites(&p, r, camp, &permises), &mut h).unwrap_or(PRET) };
                                 if apprend {
                                     let mut octets = Vec::with_capacity(LECON_GENERALE);

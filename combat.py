@@ -2,7 +2,7 @@
 
 Ce fichier sert à deux endroits :
 - dans le navigateur, pour la page du simulateur (grâce à MicroPython) ;
-- sur le PC, pour les tests et plus tard pour entraîner Lorelei.
+- sur le PC, pour les tests et plus tard pour entraîner Kregg.
 C'est pourquoi il n'utilise presque aucun module et ne lit aucun fichier.
 
 Repères :
@@ -1287,7 +1287,7 @@ class Combat:
         if u.nom == "Slinger" and u.a(3) and (e.bouclier or self.somme(e, "defense") > 0):
             degats += 2 * self.puissance(u)
         if u.nom == "Lobber" and u.a(3) and self.a_effet(e, "etourdi"):
-            degats += 2 * self.puissance(u)
+            degats *= 3        # notes de la version 1.41 : tout le coup est triplé, bonus de Gear compris
         if u.nom == "Vagabond" and u.a(3) and e.gear:
             degats += 2
         return degats
@@ -1527,18 +1527,19 @@ class Combat:
         self.blesser(e, self.puissance(u) * (3 if u.a(1) else 2), u)
 
     def pousser(self, u, e, cases):
-        """Recule l'ennemi, jusqu'au bord ou au premier obstacle."""
+        """Projette l'ennemi. Filmé 4 fois : il vole au-dessus des haies, des rochers et de l'eau, et retombe
+        sur la dernière case libre du trajet. Une unité ou le bord du plateau l'arrêtent."""
         # Filmé : enraciné, un Juggernut prend les dégâts du Mossy Elk mais ne recule pas.
         if self.a_effet(e, "inarretable") or self.a_effet(e, "enracine"):
             return
         sx, sy = signe(e.x - u.x), signe(e.y - u.y)      # vu en vidéo : en diagonale aussi
         arrivee = e.pos
-        for _ in range(cases):
-            c = (arrivee[0] + sx, arrivee[1] + sy)
-            if (not (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES) or c in self.cases
-                    or self.terrain.get(c, ".") in BLOQUE_PASSAGE):
+        for pas in range(1, cases + 1):
+            c = (e.x + sx * pas, e.y + sy * pas)
+            if not (0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES) or c in self.cases:
                 break
-            arrivee = c
+            if self.terrain.get(c, ".") not in BLOQUE_PASSAGE:
+                arrivee = c
         if arrivee != e.pos:
             depart = e.pos
             self.deplacer_vers(e, arrivee, "recule", 600)
@@ -1798,7 +1799,7 @@ def charger_stats(texte):
 def simuler(texte):
     """Un combat complet, avec son journal et le gagnant dans les 2 cas possibles."""
     demande = json.loads(texte)
-    premier = demande.get("premier", 0)      # dans un match contre Lorelei, il est tiré au sort
+    premier = demande.get("premier", 0)      # dans un match contre Kregg, il est tiré au sort
     combat = Combat(STATS, demande["equipes"], demande.get("carte"), 1, premier)
     gagnants = [combat.jouer()]
     gagnants.append(Combat(STATS, demande["equipes"], demande.get("carte"), 1, 1 - premier, False).jouer())

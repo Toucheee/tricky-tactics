@@ -1,5 +1,5 @@
 {
-  "aide": "Le rôle est un classement du site, pas du jeu. Les capacités sont lues dans les textes du jeu par ia/etiquettes.py, et le comportement vient des statistiques de Lorelei.",
+  "aide": "Le rôle est un classement du site, pas du jeu. Les capacités sont lues dans les textes du jeu par ia/etiquettes.py, et le comportement vient des statistiques de Kregg.",
   "roles": {
     "Tank": ["Bucketeer", "Farmer", "Scarecrow", "Mossy Elk", "Juggernut"],
     "Combattant": ["Batter", "Haymaker", "Woodcarver", "Vagabond", "Assassin"],

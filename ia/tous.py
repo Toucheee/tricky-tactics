@@ -1,11 +1,11 @@
-"""Entraîne Lorelei « toutes unités » : 24 unités, 11 Gears, 23 cartes. À chaque match, tout est tiré au hasard.
+"""Entraîne Kregg « toutes unités » : 24 unités, 11 Gears, 23 cartes. À chaque match, tout est tiré au hasard.
 
     python tous.py nuit 480     s'entraîne 480 minutes, puis son juge ; se relance seule en cas de panne
-    python tous.py 60           s'entraîne 60 minutes, en reprenant là où elle en était
+    python tous.py 60           s'entraîne 60 minutes, en reprenant là où il en était
     python tous.py juge 5       entraîne le juge de la dernière version pendant 5 minutes
 
 Même méthode qu'apprendre.py (PPO), mais un autre réseau (moteur/src/tous.rs est son jumeau) : chaque
-unité passe par le même lecteur. Ce qu'elle apprend sur le Bucketeer sert donc dans tous les decks.
+unité passe par le même lecteur. Ce qu'il apprend sur le Bucketeer sert donc dans tous les decks.
 Chaque joueur a son propre deck, et personne ne connaît celui d'en face.
 """
 
@@ -224,7 +224,7 @@ def entrainer(minutes, deja=0.0):
     r = regles()
 
     def jouer(cerveau, lecons):
-        """Une leçon de matchs : souvent contre elle-même, sinon contre une ancienne version."""
+        """Une leçon de matchs : souvent contre lui-même, sinon contre une ancienne version."""
         choisies = [hasard] + random.sample(anciennes[-4:], min(2, len(anciennes))) + random.sample(anciennes, min(4, len(anciennes)))
         def tirer():
             x = random.random()
@@ -237,7 +237,7 @@ def entrainer(minutes, deja=0.0):
             raise RuntimeError("le moteur n'a rien joué")
         return lecons[:n], [(notes[k].mean() + 1) / 2 if k.any() else np.nan for k in (adversaires > 1, adversaires == 1)]
 
-    # Les matchs de la leçon suivante se jouent pendant qu'elle étudie la précédente.
+    # Les matchs de la leçon suivante se jouent pendant qu'il étudie la précédente.
     pages = [np.zeros(MATCHS * 200, FORMAT) for _ in range(2)]
     assistant = ThreadPoolExecutor(1)
     debut, lecon, contre = time.time() - deja * 60, 0, []
@@ -269,7 +269,7 @@ def entrainer(minutes, deja=0.0):
 
 
 def contre_specialiste(version):
-    """Sa part de victoires, sans réfléchir, contre la Lorelei du site, sur le seul deck que celle-ci connaît."""
+    """Sa part de victoires, sans réfléchir, contre la Kregg du site, sur le seul deck que celle-ci connaît."""
     dossier = DOSSIER.parent / "moteur"                       # préparé par evaluer.py
     site = Path(__file__).parent.parent / "static" / "ia" / "index.json"
     autre = f"v{json.loads(site.read_text(encoding='utf-8'))['meilleure']}"

@@ -6,6 +6,7 @@ pub mod combat;
 pub mod entrainement;
 pub mod jeu;
 pub mod recherche;
+pub mod relecture;
 pub mod reseau;
 pub mod tous;
 
@@ -222,7 +223,7 @@ pub struct Ia {
     cerveau: reseau::Cerveau,
 }
 
-/// Lorelei joue une manche. situation : voir « situation » dans ia/reflexion.py. Lorelei est toujours le
+/// Kregg joue une manche. situation : voir « situation » dans ia/reflexion.py. Kregg est toujours le
 /// camp 0 ici, son plateau est vu de son côté. Écrit les étapes (voir « lire_etapes ») et rend leur taille.
 ///
 /// # Safety

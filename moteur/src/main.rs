@@ -1,8 +1,9 @@
-//! Fait jouer Lorelei contre elle-même, sur tous les cœurs du PC.
+//! Fait jouer Kregg contre lui-même, sur tous les cœurs du PC.
 //!
 //! arene <regles.bin> <matchs> <graine> <joueur A> <joueur B> [fichier de leçons]
 //! Un joueur : cerveau.bin (instinct seul, toujours son coup préféré), cerveau.bin~ (instinct qui varie ses
-//! coups) ou cerveau.bin@adversaires,essais,mains (il réfléchit). On peut ajouter +a.bin+b.bin :
+//! coups), cerveau.bin%24 (instinct, puis il relit ses places contre 24 équipes imaginées) ou
+//! cerveau.bin@adversaires,essais,mains (il réfléchit). On peut ajouter +a.bin+b.bin :
 //! d'autres styles de joueurs, qu'il imagine en face une fois sur deux.
 
 use std::io::Write;
@@ -13,12 +14,15 @@ use std::time::Instant;
 use moteur::entrainement::{self, LECON, LECON_GENERALE};
 use moteur::jeu::*;
 use moteur::recherche::{instinct, regles_du_match, Etape, Recherche, Reglages};
+use moteur::relecture::relire;
 use moteur::reseau::Cerveau;
 
 struct Participant {
     cerveau: Cerveau,
     reglages: Option<Reglages>,
     varie: bool,
+    /// Équipes imaginées pour relire ses places (0 = il ne relit pas).
+    relit: usize,
 }
 
 fn nombres(fichier: &str) -> Vec<f32> {
@@ -29,7 +33,8 @@ fn nombres(fichier: &str) -> Vec<f32> {
 fn participant(texte: &str) -> Participant {
     let varie = texte.ends_with('~');
     let (texte, autres) = texte.split_once('+').unwrap_or((texte, ""));
-    let morceaux: Vec<&str> = texte.trim_end_matches('~').split('@').collect();
+    let (texte, relit) = texte.trim_end_matches('~').split_once('%').map_or((texte.trim_end_matches('~'), 0), |(t, n)| (t, n.parse().unwrap()));
+    let morceaux: Vec<&str> = texte.split('@').collect();
     let mut cerveau = Cerveau::lire(&nombres(morceaux[0])).expect("cerveau illisible");
     for f in autres.split('+').filter(|f| !f.is_empty()) {
         cerveau.autres.push(Cerveau::lire(&nombres(f)).expect("cerveau illisible"));
@@ -38,10 +43,10 @@ fn participant(texte: &str) -> Participant {
         let n: Vec<usize> = t.split(',').map(|v| v.parse().unwrap()).collect();
         Reglages { adversaires: n[0], essais: n[1], mains: n[2] }
     });
-    Participant { cerveau, reglages, varie }
+    Participant { cerveau, reglages, varie, relit }
 }
 
-/// Une leçon : ce que Lorelei voyait, ce qui était permis, sa décision, le résultat du match.
+/// Une leçon : ce que Kregg voyait, ce qui était permis, sa décision, le résultat du match.
 fn ecrire(sortie: &mut Vec<u8>, general: bool, r: &Regles, camp: usize, etapes: &[Etape], resultat: f32) {
     for e in etapes {
         for (m, action) in e.decisions(r, camp) {
@@ -59,6 +64,8 @@ fn main() {
     let fils = std::env::var("FILS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let (suivant, debut) = (AtomicUsize::new(0), Instant::now());
     let total = Mutex::new((0.0f32, 0usize, 0usize, 0usize));     // points de A, combats simulés, manches, leçons
+    // Pour A : combats perdus, dont sauvés par la relecture, combats gagnés, dont gâchés par elle.
+    let relus = Mutex::new([0usize; 4]);
     std::thread::scope(|s| {
         for _ in 0..fils {
             s.spawn(|| loop {
@@ -75,6 +82,7 @@ fn main() {
                 let mut etapes: [Vec<Etape>; 2] = [Vec::new(), Vec::new()];
                 let mut combats = 0;
                 while !p.finie() {
+                    let mut avant = None;
                     for camp in 0..2 {
                         let j = &joueurs[(camp != camp_a) as usize];
                         // Chacun joue sans voir ce que l'autre fait dans la même manche.
@@ -84,9 +92,26 @@ fn main() {
                             combats += c.combats;
                         } else {
                             instinct(&mut p, &r, camp, &j.cerveau, &mut h, !j.varie, true);
+                            if j.relit > 0 {
+                                let sans = p.joueurs[camp].equipe;
+                                relire(&mut p, &r, camp, &j.cerveau, j.relit, &mut h);
+                                if camp == camp_a {
+                                    avant = Some(sans);
+                                }
+                            }
                         }
                     }
-                    let (gagnant, _) = p.combat(&r, h.entier(2) as u8);
+                    let premier = h.entier(2) as u8;
+                    let (gagnant, _) = p.combat(&r, premier);
+                    if let Some(equipe) = avant {
+                        // Le même combat avec les places de l'instinct : la relecture a-t-elle sauvé ou gâché ?
+                        let mut q = p.clone();
+                        q.joueurs[camp_a].equipe = equipe;
+                        let (a, b) = (q.combat(&r, premier).0 == camp_a as i8, gagnant == camp_a as i8);
+                        let mut t = relus.lock().unwrap();
+                        t[if a { 2 } else { 0 }] += 1;
+                        t[if a { 3 } else { 1 }] += (a != b) as usize;
+                    }
                     p.finir_manche(gagnant);
                     p.remplir(0, &mut h);
                     p.remplir(1, &mut h);
@@ -108,6 +133,6 @@ fn main() {
     });
     let t = total.lock().unwrap();
     let secondes = debut.elapsed().as_secs_f32();
-    println!("{{\"gagnes\": {:.4}, \"matchs\": {matchs}, \"secondes\": {secondes:.1}, \"combats\": {}, \"manches\": {}, \"lecons\": {}}}",
-             t.0 / matchs as f32, t.1, t.2, t.3);
+    println!("{{\"gagnes\": {:.4}, \"matchs\": {matchs}, \"secondes\": {secondes:.1}, \"combats\": {}, \"manches\": {}, \"lecons\": {}, \"relus\": {:?}}}",
+             t.0 / matchs as f32, t.1, t.2, t.3, relus.lock().unwrap());
 }

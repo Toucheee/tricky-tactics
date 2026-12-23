@@ -1,4 +1,4 @@
-//! Le carnet de Lorelei : des matchs contre elle-même, notés dans le détail pour ses statistiques.
+//! Le carnet de Kregg : des matchs contre lui-même, notés dans le détail pour ses statistiques.
 //! Cinq tableaux, lus par ia/donnees.py (mêmes colonnes, dans le même ordre) :
 //! parties, manches, poses (chaque unité de chaque combat), coups (chaque décision), raisons.
 
@@ -46,7 +46,7 @@ fn concernee(action: usize) -> usize {
     }
 }
 
-/// Ce qu'elle verrait sans cet élément. None s'il n'y a rien à cacher.
+/// Ce qu'il verrait sans cet élément. None s'il n'y a rien à cacher.
 fn cacher(v: &Vue, e: usize, sauf: usize) -> Option<Vue> {
     let mut w = *v;
     match e {
@@ -253,8 +253,8 @@ fn noter_coup(p: &Partie, r: &Regles, camp: usize, ordre: u8, action: usize, l: 
     }
 }
 
-/// Pourquoi ce coup : on cache un élément à la fois, et on regarde si elle le jouerait encore autant,
-/// et si elle croirait encore autant à la victoire.
+/// Pourquoi ce coup : on cache un élément à la fois, et on regarde s'il le jouerait encore autant,
+/// et s'il croirait encore autant à la victoire.
 fn noter_raisons(p: &Partie, r: &Regles, cerveau: &Cerveau, camp: usize, ordre: u8, action: usize, l: &[f32], chance: f32, permises: &[bool], id: [u8; 4], t: &mut Vec<u8>) {
     let Some(g) = cerveau.toutes_unites() else { return };
     let v = tous::voir(p, r, camp);

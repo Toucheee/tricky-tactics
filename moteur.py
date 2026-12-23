@@ -73,7 +73,7 @@ def rejouer(nombres_regles, ordres, taille):
 
 
 class Ia:
-    """Lorelei qui réfléchit (moteur/src/recherche.rs). poids : le cerveau, à plat (voir ia/evaluer.py)."""
+    """Kregg qui réfléchit (moteur/src/recherche.rs). poids : le cerveau, à plat (voir ia/evaluer.py)."""
 
     def __init__(self, nombres_regles, poids):
         # On garde les tableaux dans self : Rust les a déjà copiés, mais ainsi rien ne peut disparaître.

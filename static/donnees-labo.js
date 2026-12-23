@@ -1,4 +1,5 @@
-// Le laboratoire : des milliers de matchs entiers, que le navigateur filtre lui-même.
+// Le laboratoire : des milliers de matchs entiers, que le navigateur filtre lui-même. Presque tout se choisit en images.
+// L'autre moitié, « Pourquoi ? », est dans donnees-pourquoi.js.
 // Le fichier est rangé colonne par colonne (voir laboratoire() dans ia/statistiques.py).
 let labo = null;
 const demande = { carte: "", manche: "", conditions: [], detail: "allies" };
@@ -20,7 +21,15 @@ async function lireLabo() {
   return { matchs, manches, p, m, q, match, numero, debuts };
 }
 
-const LIEUX = [["", "n'importe où"], ...[1, 2, 3, 4].map((l) => ["l" + l, `ligne ${l}${l === 1 ? " (devant)" : l === 4 ? " (au fond)" : ""}`]), ...[..."abcde"].map((l, i) => ["c" + i, "colonne " + l]), ...Array.from({ length: 20 }, (_, n) => ["n" + n, nomCase(n % 5, 4 + Math.floor(n / 5))])];
+// Les images des choix. Une valeur vide veut dire « peu importe ».
+const vide = (texte = "?") => el("span", { class: "signe-vide" }, texte);
+const choixUnites = () => [["", () => vide(), "Choisis une unité"], ...G.noms.map((n, i) => [i, () => portrait(n, ""), n])];
+const choixGears = (rien = true) => [["", () => vide("∗"), "Avec ou sans Gear"], ...(rien ? [[0, () => vide("0"), "Sans Gear"]] : []), ...G.gears.map((g, i) => [i + 1, () => imageGear(g, ""), NOM_GEAR(g)])];
+const miniPlateau = (allumees) => el("span", { class: "mini-plateau", "aria-hidden": "true" }, Array.from({ length: 20 }, (_, n) => el("i", { class: allumees(n) ? "oui" : null })));
+const ligneDe = (n) => Math.floor(n / 5) + 1;
+// Les places : d'abord n'importe où et les 4 lignes, puis les 5 colonnes, puis les 20 cases rangées comme sur le plateau.
+const LIEUX = () => [["", () => miniPlateau(() => true), "N'importe où"], ...[1, 2, 3, 4].map((l) => ["l" + l, () => miniPlateau((n) => ligneDe(n) === l), `Ligne ${l}${l === 1 ? ", devant" : l === 4 ? ", au fond" : ""}`]),
+  ...[..."abcde"].map((l, i) => ["c" + i, () => miniPlateau((n) => n % 5 === i), "Colonne " + l]), ...Array.from({ length: 20 }, (_, n) => ["n" + n, () => el("b", {}, nomCase(n % 5, 4 + Math.floor(n / 5))), nomCase(n % 5, 4 + Math.floor(n / 5))])];
 
 // Compte tout ce qui répond aux conditions. Chaque combat est vu deux fois : une fois par camp.
 function chercher(f) {
@@ -67,17 +76,16 @@ function chercher(f) {
 
 const DETAILS = { allies: "Avec quelles unités", adverses: "Contre quelles unités", cases: "Où elle est posée", tiers: "Ses améliorations", gears: "Son Gear", cartes: "Sur quelle carte", manches: "À quelle manche", taille: "Taille de l'équipe" };
 
-PAGES.labo = async () => {
+async function chercheur() {
   labo ??= await lireLabo();
   const zone = el("div"), conditions = el("div", { class: "conditions" });
-  const noms = G.noms.map((n, i) => [i, n]).sort((a, b) => a[1].localeCompare(b[1])), gears = [["", "avec ou sans Gear"], [0, "sans Gear"], ...G.gears.map((g, i) => [i + 1, NOM_GEAR(g)])];
   const montrer = () => {
     const r = chercher(demande), t = r.total, taux = t.gagne / Math.max(1, t.n), base = r.temoin.gagne / Math.max(1, r.temoin.n);
     if (t.n < 30) { zone.replaceChildren(el("p", { class: "note" }, `Seulement ${t.n} combats répondent à ces conditions : trop peu pour en tirer quelque chose. Enlève une condition.`)); return; }
     const suffisant = (n) => n >= 40;
     const lignes = (cle) => { const c = r.d[cle], sortie = []; for (let i = 0; i < c.n.length; i++) if (suffisant(c.n[i])) sortie.push({ i, n: c.n[i], v: c.g[i] / c.n[i] }); return sortie; };
     const NOMS = { allies: (i) => lienUnite(G.noms[i]), adverses: (i) => lienUnite(G.noms[i]), cartes: (i) => el("a", { href: "#cartes/" + encodeURIComponent(G.cartes[i]) }, G.cartes[i]), manches: (i) => "Manche " + i, taille: (i) => (i === 6 ? "6 unités" : `${i} unité${i > 1 ? "s" : ""}`),
-      gears: (i) => (i ? el("span", { class: "unite-lien" }, imageGear(G.gears[i - 1]), NOM_GEAR(G.gears[i - 1])) : "Sans Gear"), tiers: (i) => [1, 2, 3].filter((k) => i >> (k - 1) & 1).map((k) => "T" + k).join(" et ") || "Aucune" };
+      gears: (i) => (i ? lienGear(G.gears[i - 1]) : "Sans Gear"), tiers: (i) => (i ? [1, 2, 3].filter((k) => i >> (k - 1) & 1).map((k) => el("span", { "data-aide": `T${k}\n${D.textes[qui][k - 1]}` }, imageTier(qui, k), " T" + k + " ")) : "Aucune") };
     const TEXTE = { allies: (i) => G.noms[i], adverses: (i) => G.noms[i], cartes: (i) => G.cartes[i], manches: (i) => "" + i, taille: (i) => "" + i, gears: (i) => (i ? NOM_GEAR(G.gears[i - 1]) : " "), tiers: (i) => "" + i };
     const cles = Object.keys(DETAILS).filter((k) => r.premiere || !["cases", "tiers", "gears"].includes(k)), cle = cles.includes(demande.detail) ? demande.detail : "allies", dejaPrises = new Set(r.conditions.filter((c) => c.presence === "avec" && c.camp === (cle === "allies" ? "elle" : "face")).map((c) => c.unite));
     const l = lignes(cle).filter((x) => !(["allies", "adverses"].includes(cle) && dejaPrises.has(x.i)));
@@ -90,17 +98,32 @@ PAGES.labo = async () => {
       el("h2", {}, "Dans le détail"), el("div", { class: "filtres" }, choix(cles.map((k) => [k, DETAILS[k]]), cle, (v) => { demande.detail = v; montrer(); }, "Détail")), ...[detail].flat());
   };
   const dessiner = () => {
-    conditions.replaceChildren(...demande.conditions.map((c, i) => el("div", { class: "condition" + (c.camp === "face" ? " adverse" : "") },
-      liste([["elle", "Dans son équipe"], ["face", "En face"]], c.camp, (v) => { c.camp = v; dessiner(); }, "Camp"), liste([["avec", "avec"], ["sans", "sans"]], c.presence, (v) => { c.presence = v; montrer(); }, "Présence"),
-      liste([["", "Choisis une unité"], ...noms], c.unite, (v) => { c.unite = v; montrer(); }, "Unité"), liste([["", "toutes améliorations"], [1, "avec T1"], [2, "avec T2"], [3, "avec T3"]], c.tier, (v) => { c.tier = v; montrer(); }, "Amélioration"),
-      liste(gears, c.gear, (v) => { c.gear = v; montrer(); }, "Gear"), liste(LIEUX, c.place, (v) => { c.place = v; montrer(); }, "Place"), el("button", { type: "button", "aria-label": "Enlever cette condition", onclick: () => { demande.conditions.splice(i, 1); dessiner(); } }, "×"))));
+    conditions.replaceChildren(...demande.conditions.map((c, i) => {
+      const nom = c.unite === "" ? null : G.noms[c.unite], bascule = (actif, contenu, texte, changer, classe = "") => el("button", { type: "button", class: "bascule " + classe, "aria-pressed": actif, "aria-label": texte, "data-aide": texte, onclick: () => { changer(); dessiner(); } }, contenu);
+      return el("div", { class: "condition" + (c.camp === "face" ? " adverse" : "") },
+        bascule(c.camp === "elle", c.camp === "elle" ? "Avec toi" : "En face", c.camp === "elle" ? "Dans son équipe\nClique pour la mettre en face" : "En face\nClique pour la mettre dans son équipe", () => { c.camp = c.camp === "elle" ? "face" : "elle"; }, "camp"),
+        bascule(c.presence === "avec", c.presence === "avec" ? "✓" : "✗", c.presence === "avec" ? "Présente\nClique pour demander qu'elle soit absente" : "Absente\nClique pour demander qu'elle soit présente", () => { c.presence = c.presence === "avec" ? "sans" : "avec"; }),
+        choisirImage(choixUnites(), c.unite, (v) => { c.unite = String(v); c.tier = ""; dessiner(); }, "Unité"),
+        nom ? [1, 2, 3].map((t) => bascule(+c.tier === t, imageTier(nom, t, ""), `Seulement avec T${t}\n${D.textes[nom][t - 1]}`, () => { c.tier = +c.tier === t ? "" : t; }, "tier")) : null,
+        choisirImage(choixGears(), c.gear, (v) => { c.gear = v; montrer(); }, "Gear"), choisirImage(LIEUX(), c.place, (v) => { c.place = v; montrer(); }, "Place", true),
+        el("button", { type: "button", class: "bascule enlever", "aria-label": "Enlever cette condition", "data-aide": "Enlever", onclick: () => { demande.conditions.splice(i, 1); dessiner(); } }, "×"));
+    }));
     montrer();
   };
   const ajouter = (camp) => { demande.conditions.push({ camp, presence: "avec", unite: "", tier: "", gear: "", place: "" }); dessiner(); };
   if (!demande.conditions.length) demande.conditions.push({ camp: "elle", presence: "avec", unite: String(G.noms.indexOf("Hunter")), tier: "", gear: "", place: "" });
   dessiner();
-  return [titre("Laboratoire", `Pose ta question à ${nombre(labo.matchs)} matchs. Les places sont notées du côté de l'unité : a1 = devant à gauche.`),
+  return [el("p", { class: "aide" }, `Pose ta question à ${nombre(labo.matchs)} matchs. Les places sont notées du côté de l'unité : a1 = devant à gauche. Passe la souris sur une image pour savoir ce que c'est.`),
     el("div", { class: "filtres" }, liste([["", "Toutes les cartes"], ...G.cartes.map((c, i) => [i, c])], demande.carte, (v) => { demande.carte = v; montrer(); }, "Carte"), liste([["", "Toutes les manches"], ...[1, 2, 3, 4, 5].map((i) => [i, "Manche " + i])], demande.manche, (v) => { demande.manche = v; montrer(); }, "Manche"),
-      el("button", { type: "button", onclick: () => ajouter("elle") }, "+ Une unité à elle"), el("button", { type: "button", onclick: () => ajouter("face") }, "+ Une unité en face")), conditions,
+      el("button", { type: "button", onclick: () => ajouter("elle") }, "+ Une unité avec toi"), el("button", { type: "button", onclick: () => ajouter("face") }, "+ Une unité en face")), conditions,
     el("p", { class: "aide" }, "Attention : une unité améliorée ou équipée a souvent coûté plus cher, ce qui aide déjà à gagner. Choisis une manche précise pour comparer plus justement."), zone];
+};
+
+PAGES.labo = async (mode = "chercher", ...suite) => {
+  const zone = el("div");
+  const montrer = async (m) => { zone.replaceChildren(el("p", { class: "aide" }, "Chargement…")); const contenu = m === "pourquoi" ? await pagePourquoi(...suite) : await chercheur(); suite = []; zone.replaceChildren(...[contenu].flat(9).filter(Boolean)); };
+  if (mode !== "pourquoi") mode = "chercher";
+  await montrer(mode);
+  return [titre("Laboratoire", "Cherche toi-même dans les matchs de Kregg, ou demande-lui pourquoi un choix vaut mieux qu'un autre."),
+    el("div", { class: "filtres" }, choix([["chercher", "Chercher"], ["pourquoi", "Pourquoi ?"]], mode, (v) => { history.replaceState(null, "", "#labo" + (v === "pourquoi" ? "/pourquoi" : "")); montrer(v); }, "Partie du laboratoire")), zone];
 };

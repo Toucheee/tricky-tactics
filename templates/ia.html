@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}Lorelei{% endblock %}
+{% block titre %}Kregg{% endblock %}
 {% macro pour_cent(v) %}{{ (v * 100)|round|int }} %{% endmacro %}
 {% macro milliers(n) %}{{ "{:,}".format(n).replace(",", " ") }}{% endmacro %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
@@ -8,8 +8,8 @@
 {% include "ia_menu.html" %}
 
 <section id="matchs" class="partie">
-  <div class="titre-partie"><h1>Les matchs de Lorelei</h1>
-    <p class="aide">Suis un match coup par coup : ce qu'elle voit, ce qu'elle compare, ce qu'elle choisit.</p></div>
+  <div class="titre-partie"><h1>Les matchs de Kregg</h1>
+    <p class="aide">Suis un match coup par coup : ce qu'il voit, ce qu'il compare, ce qu'il choisit.</p></div>
   <div id="revoir">
     <div id="choix-match">
       <div class="barre">
@@ -21,7 +21,7 @@
     <div id="table-match">
       <div class="bandeau rouge"><b id="nom-adverse"></b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
       <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
-      <div class="bandeau"><b>Lorelei</b><span id="coeurs-ia" class="coeurs"></span><span id="info-ia"></span></div>
+      <div class="bandeau"><b>Kregg</b><span id="coeurs-ia" class="coeurs"></span><span id="info-ia"></span></div>
       <div id="legende-portees" class="legende-portees"></div>
       <p class="aide" id="astuce-portees">Clique sur une unité pour voir sa portée et ses effets.</p>
     </div>
@@ -39,16 +39,16 @@
 </section>
 
 <section id="habitudes" class="partie" hidden>
-  <div class="titre-partie"><h1>Les habitudes de Lorelei</h1>
-    <p class="aide">Version {{ ia.meilleure }}, sur {{ ia.habitudes.matchs }} matchs. Les plateaux montrent où elle place chaque unité, de son côté.</p></div>
+  <div class="titre-partie"><h1>Les habitudes de Kregg</h1>
+    <p class="aide">Version {{ ia.meilleure }}, sur {{ ia.habitudes.matchs }} matchs. Les plateaux montrent où il place chaque unité, de son côté.</p></div>
   <div class="unites-ia">
     {% for nom, h in ia.habitudes.unites.items() %}
     <article>
       <h2>{{ m.visage(nom, image("unites", nom), "mini") }}<a href="{{ url_for('trickster', nom=nom) }}">{{ nom }}</a></h2>
       <div class="corps">
-        <table class="grille places" aria-label="Où elle place {{ nom }}">
+        <table class="grille places" aria-label="Où il place {{ nom }}">
           {% for y in range(4) %}<tr>{% for x in range(5) %}{% set c = h.cases[y * 5 + x] %}{% set lettre = page.carte[y + 4][x] %}
-            <td style="--part: {{ [c * 1.3, 1]|min }}" title="{{ 'abcde'[x] }}{{ y + 1 }} : {{ pour_cent(c) }}">
+            <td style="{% if c >= 0.4 %}--fond-case:#fff3bd;color:#10141a{% elif c >= 0.25 %}--fond-case:#ffd04a;color:#10141a{% elif c >= 0.15 %}--fond-case:#c99a22;color:#10141a{% elif c >= 0.07 %}--fond-case:#8a6b18{% elif c >= 0.02 %}--fond-case:#4d3f13{% else %}--fond-case:#2b313c{% endif %}" title="{{ 'abcde'[x] }}{{ y + 1 }} : {{ pour_cent(c) }}">
               {%- if lettre != "." %}{{ m.icone("t-" ~ lettre, "terrain") }}{% elif c >= 0.05 %}<b>{{ (c * 100)|round|int }}</b>{% endif %}</td>{% endfor %}</tr>{% endfor %}
         </table>
         <dl>
@@ -63,7 +63,7 @@
   </div>
   <h2>Manche par manche</h2>
   <div class="defile"><table class="liste" id="par-manche">
-    <tr><th>Manche</th><th>Gagnées</th><th>Unités posées</th><th>Énergie gardée</th><th>Matchs arrivés là</th></tr>
+    <tr><th class="explique" title="Le numéro de la manche, de 1 à 5">Manche</th><th class="explique" title="La part de ces manches que Kregg gagne">Gagnées</th><th class="explique" title="Combien d’unités il a sur le plateau, en moyenne">Unités posées</th><th class="explique" title="L’énergie qu’il n’a pas dépensée, en moyenne">Énergie gardée</th><th class="explique" title="Combien de matchs ont duré jusqu’à cette manche">Matchs arrivés là</th></tr>
     {% for h in ia.habitudes.manches %}
     <tr><td class="n">{{ h.manche }}</td><td class="n">{{ pour_cent(h.gagnees) }}</td><td class="n">{{ h.unites|fr }}</td><td class="n">{{ h.energie|fr }}</td><td class="n">{{ h.nombre }}</td></tr>
     {% endfor %}
@@ -71,25 +71,25 @@
 </section>
 
 <section id="progres" class="partie" hidden>
-  <div class="titre-partie"><h1>Les progrès de Lorelei</h1>
-    <p class="aide">Elle apprend seule, en jouant contre elle-même : {{ milliers(ia.progres[-1].matchs) }} matchs jusqu'ici, sur une seule carte ({{ ia.carte }}) et avec un seul deck, le même que son adversaire.</p></div>
+  <div class="titre-partie"><h1>Les progrès de Kregg</h1>
+    <p class="aide">Il apprend seul, en jouant contre lui-même : {{ milliers(ia.progres[-1].matchs) }} matchs jusqu'ici, sur une seule carte ({{ ia.carte }}) et avec un seul deck, le même que son adversaire.</p></div>
   <ul class="jauges">
-    {% for nom, texte in [("instinct", "Elle-même, sans réfléchir"), (ia.ancienne, "Sa version " ~ ia.ancienne ~ ", la première du site"), ("calcul", "Bot qui calcule"), ("simple", "Bot au plan simple"), ("hasard", "Bot au hasard")] if nom in ia.notes %}
+    {% for nom, texte in [("instinct", "Lui-même, sans réfléchir"), (ia.ancienne, "Sa version " ~ ia.ancienne ~ ", la première du site"), ("calcul", "Bot qui calcule"), ("simple", "Bot au plan simple"), ("hasard", "Bot au hasard")] if nom in ia.notes %}
     <li><span>{{ texte }}</span><b>{{ pour_cent(ia.notes[nom].victoires) }}</b><div><i style="width: {{ ia.notes[nom].victoires * 100 }}%"></i></div><small>de victoires, sur {{ ia.notes[nom].matchs }} matchs</small></li>
     {% endfor %}
   </ul>
-  <h2>Comment elle joue</h2>
+  <h2>Comment il joue</h2>
   <ol class="etapes">
     <li><b>L'instinct</b> : un réseau de neurones propose des coups et estime ses chances de gagner le match.</li>
-    <li><b>La réflexion</b> : elle imagine plusieurs équipes que tu pourrais poser, essaie des milliers de combats, et garde le plan qui marche le mieux contre toutes.</li>
-    <li><b>Les relances</b> : elle compare ce plan à ce qu'elle peut espérer avec de nouvelles cartes.</li>
+    <li><b>La réflexion</b> : il imagine plusieurs équipes que tu pourrais poser, essaie des milliers de combats, et garde le plan qui marche le mieux contre toutes.</li>
+    <li><b>Les relances</b> : il compare ce plan à ce qu'il peut espérer avec de nouvelles cartes.</li>
   </ol>
   <h2>Le niveau de son instinct</h2>
   <p class="aide">Comme aux échecs : 200 points de plus veut dire environ 76 % de victoires. Sa première version vaut 0. La réflexion n'est pas comptée ici.</p>
   <div id="courbe"></div>
   <details><summary>Toutes les versions</summary>
   <div class="defile"><table class="liste">
-    <tr><th>Version</th><th>Niveau</th><th>Matchs joués</th><th>Temps d'entraînement</th></tr>
+    <tr><th class="explique" title="Kregg est enregistré régulièrement pendant son entraînement">Version</th><th class="explique" title="Comme aux échecs : 200 points de plus = environ 76 % de victoires">Niveau</th><th class="explique" title="Le nombre de matchs d’entraînement depuis le début">Matchs joués</th><th class="explique" title="Le temps passé à s’entraîner depuis le début">Temps d'entraînement</th></tr>
     {% for v in ia.progres|reverse %}
     <tr {% if v.version == ia.meilleure %}class="meilleure"{% endif %}><td class="n">{{ v.version }}{% if v.version == ia.meilleure %} (sur le site){% endif %}</td>
       <td class="n">{{ v.niveau }}</td><td class="n">{{ milliers(v.matchs) }}</td><td class="n">{{ v.minutes|round|int }} min</td></tr>

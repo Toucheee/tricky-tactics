@@ -1,6 +1,6 @@
-"""Un match contre Lorelei, dans le navigateur. La page envoie et reçoit du texte JSON.
+"""Un match contre Kregg, dans le navigateur. La page envoie et reçoit du texte JSON.
 
-Toi = camp 0 (en bas), Lorelei = camp 1. Les règles sont dans match.py, Lorelei dans moteur/src/recherche.rs.
+Toi = camp 0 (en bas), Kregg = camp 1. Les règles sont dans match.py, Kregg dans moteur/src/recherche.rs.
 """
 
 import json
@@ -49,12 +49,12 @@ def agir(texte):
 
 
 def situation():
-    """Ce que Lorelei sait, en nombres, pour sa recherche en Rust."""
+    """Ce que Kregg sait, en nombres, pour sa recherche en Rust."""
     return json.dumps(reflexion.situation(m, 1))
 
 
 def jouer_ia(texte):
-    """Joue la manche de Lorelei avec la réponse de Rust. Rend ses plans, pour les montrer après le combat."""
+    """Joue la manche de Kregg avec la réponse de Rust. Rend ses plans, pour les montrer après le combat."""
     etapes = reflexion.lire_etapes(json.loads(texte))
     reflexion.appliquer(m, 1, etapes)
     return json.dumps([{"chances": e["chances"], "phrases": [c["choix"] for c in reflexion.phrases(e, m.couts)],

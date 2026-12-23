@@ -1,4 +1,4 @@
-//! Le cerveau de Lorelei : de petits réseaux. Un pour choisir, un pour estimer ses chances pendant les
+//! Le cerveau de Kregg : de petits réseaux. Un pour choisir, un pour estimer ses chances pendant les
 //! achats, et un « juge » (facultatif) pour estimer ses chances juste après un combat.
 
 use crate::jeu::{Hasard, Partie, Regles, ACTIONS, VUE};
@@ -95,7 +95,7 @@ impl Cerveau {
         matches!(self.reseaux, Reseaux::General(_))
     }
 
-    /// Les joueurs qu'elle imagine en face : elle-même une fois sur deux, sinon un autre style.
+    /// Les joueurs qu'il imagine en face : lui-même une fois sur deux, sinon un autre style.
     pub fn adversaires(&self) -> Vec<&Cerveau> {
         if self.autres.is_empty() { vec![self] } else { self.autres.iter().flat_map(|a| [self, a]).collect() }
     }

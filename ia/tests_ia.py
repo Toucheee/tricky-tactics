@@ -1,4 +1,4 @@
-"""Vérifications de Lorelei, à lancer avec le Python du dossier tricky-ia-gpu : python tests_ia.py"""
+"""Vérifications de Kregg, à lancer avec le Python du dossier tricky-ia-gpu : python tests_ia.py"""
 
 import random
 import tempfile
@@ -104,7 +104,7 @@ class TestMonde(unittest.TestCase):
 
 class TestRust(unittest.TestCase):
     def test_memes_matchs(self):
-        """Les règles du match et la vue de Lorelei sont les mêmes en Rust et en Python."""
+        """Les règles du match et la vue de Kregg sont les mêmes en Rust et en Python."""
         import comparer_match
         for graine in range(900_000, 900_020):
             self.assertIsInstance(comparer_match.un_match(graine), int)

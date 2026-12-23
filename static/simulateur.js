@@ -23,7 +23,7 @@
       u("Batter", 0, 4, 7), u("Lobber", 1, 0, 0, [1])] },
   };
 
-  // Vrai quand cette page est montrée dans la page « Jouer contre Lorelei » (voir tout en bas).
+  // Vrai quand cette page est montrée dans la page « Jouer contre Kregg » (voir tout en bas).
   const integre = window.parent !== window && location.search === "?match";
 
   // ---------------------------------------------------------------- État
@@ -35,6 +35,10 @@
   let t = 0, joue = false, avant = 0;
 
   const lignes = () => PAGE.cartes[carte] || Array(8).fill(".....");
+  // Dans les matchs commentés : « tourne » montre le combat depuis le côté rouge, « jeu » dessine les unités comme dans le jeu.
+  // Le combat calculé reste le même : seul le dessin change.
+  let tourne = false, jeu = false;
+  const plan = () => (tourne ? [...lignes()].reverse().map((l) => [...l].reverse().join("")) : lignes());
   const uniteEn = (x, y) => equipes.find((e) => e.x === x && e.y === y);
   const campDe = (y) => (y < 4 ? 1 : 0);
   const libre = (x, y) => !PLEINES.includes(lignes()[y][x]) && !uniteEn(x, y);
@@ -143,7 +147,7 @@
   function actualiser() {
     arreter();
     el("carte").value = carte;
-    lignes().forEach((ligne, y) => [...ligne].forEach((lettre, x) => {
+    plan().forEach((ligne, y) => [...ligne].forEach((lettre, x) => {
       const b = caseEn(x, y), e = uniteEn(x, y);
       dessinerTerrain(b, lettre);
       b.className = e ? "prise" : "";
@@ -501,7 +505,7 @@
     if (!combat || !joue) return;
     t += Math.min(100, maintenant - avant) * Number(el("vitesse").value);
     avant = maintenant;
-    if (t >= combat.fin) { t = combat.fin; joue = false; boutons(); }
+    if (t >= combat.fin) { t = combat.fin; joue = false; boutons(); if (integre) window.parent.postMessage("fini", location.origin); }
     el("temps").value = Math.min(t, combat.duree);
     dessiner();
     if (joue) requestAnimationFrame(image);
@@ -546,6 +550,22 @@
     }
     // Après le chrono, tout le monde perd 1 PV toutes les 50 ms.
     if (e.finTemps) for (const a of e.unites.values()) if (!a.mort) a.pv = Math.max(1, a.pv);
+    return e;
+  }
+
+  // Fait faire un demi-tour à tout ce qui se dessine (pas au combat lui-même).
+  function demiTour(e) {
+    for (const a of e.unites.values()) {
+      Object.assign(a, { x: 4 - a.x, y: 7 - a.y, x0: 4 - a.x0, y0: 7 - a.y0 });
+      if (a.attaque) a.attaque = { ...a.attaque, x: 4 - a.attaque.x, y: 7 - a.attaque.y };
+    }
+    const cases = (l) => l.map(([x, y]) => [4 - x, 7 - y]);
+    e.tirs.forEach((s) => Object.assign(s, { x0: 4 - s.x0, y0: 7 - s.y0, x1: 4 - s.x1, y1: 7 - s.y1 }));
+    e.zones.forEach((z) => { z.cases = cases(z.cases); });
+    e.miels.forEach((m) => { m.cases = cases(m.cases); });
+    e.textes.forEach((n) => { n.x = 4 - n.x; n.y = 7 - n.y; });
+    e.terrain = e.terrain.reverse().map((l) => l.reverse());
+    e.touche = Object.fromEntries(Object.entries(e.touche).map(([c, q]) => { const [x, y] = c.split(","); return [`${4 - x},${7 - y}`, q]; }));
     return e;
   }
 
@@ -602,11 +622,12 @@
     if (alpha <= 0) return;
     const cx = (x + 0.5) * C, cy = (y + 0.5) * C;
     ctx.globalAlpha = alpha;
-    // Le socle : bleu pour toi, rouge pour l'adversaire.
+    // Le socle : bleu pour toi, rouge pour l'adversaire. Façon jeu : une simple ombre.
     ctx.beginPath(); ctx.ellipse(cx, cy + C * 0.33, C * 0.36, C * 0.13, 0, 0, 7);
-    ctx.fillStyle = a.camp ? "#c22747" : "#2f7ee0"; ctx.fill();
-    ctx.lineWidth = C * 0.03; ctx.strokeStyle = "#0a0c10"; ctx.stroke();
-    const cote = C * 0.8 * grand, haute = cy - haut * C - cote / 2 + C * 0.04, src = PAGE.unites[a.nom] && PAGE.unites[a.nom].image, im = photo(src);
+    ctx.fillStyle = jeu ? "rgba(20, 35, 45, .38)" : a.camp ? "#c22747" : "#2f7ee0"; ctx.fill();
+    if (!jeu) { ctx.lineWidth = C * 0.03; ctx.strokeStyle = "#0a0c10"; ctx.stroke(); }
+    const infos = PAGE.unites[a.nom], src = infos && (jeu && infos.rendu || infos.image), im = photo(src);
+    const cote = C * (jeu ? 0.86 : 0.8) * grand, haute = cy - haut * C - cote / 2 + C * 0.04;
     if (im) ctx.drawImage(im, cx - cote / 2, haute, cote, cote);
     else {
       ctx.fillStyle = a.nom === "Skeleton" ? "#d8dbe0" : a.nom === "Strawman" ? "#d9a940" : "#2f8a45";
@@ -621,11 +642,15 @@
     const l = C * 0.72, h = Math.max(5, C * 0.09), bx = cx - l / 2, by = (y + 0.03) * C - haut * C;
     const plein = Math.max(a.pv_max, a.pv + a.bouclier);
     ctx.fillStyle = "#0a0c10"; ctx.fillRect(bx - 1.5, by - 1.5, l + 3, h + 3 + (a.mana_max ? h * 0.7 : 0));
-    ctx.fillStyle = a.camp ? "#ff4a5e" : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
+    ctx.fillStyle = (jeu && tourne ? !a.camp : a.camp) ? (jeu ? "#e0262d" : "#ff4a5e") : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
     ctx.fillStyle = "#fff"; ctx.fillRect(bx + l * a.pv / plein, by, l * a.bouclier / plein, h);
     if (a.mana_max) { ctx.fillStyle = "#26c9dc"; ctx.fillRect(bx, by + h + 1, l * a.mana / a.mana_max, h * 0.6); }
     // Symboles des améliorations en bas : T1 à gauche, T2 au milieu, T3 à droite. Gear à gauche, comme dans le jeu.
-    a.tiers.forEach((n) => {
+    if (jeu) {                     // un losange : gris sans amélioration, bleu avec une, doré avec deux
+      const lx = bx - C * 0.05, ly = by + h / 2, r = C * 0.1;
+      ctx.beginPath(); ctx.moveTo(lx, ly - r); ctx.lineTo(lx + r, ly); ctx.lineTo(lx, ly + r); ctx.lineTo(lx - r, ly); ctx.closePath();
+      ctx.fillStyle = ["#4b5058", "#8fb4ff", "#ffc021"][a.tiers.length]; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#0a0c10"; ctx.stroke();
+    } else a.tiers.forEach((n) => {
       const capacite = PAGE.unites[a.nom].capacites.find((c) => c.nom === "T" + n), im = photo(capacite && capacite.image);
       const ct = C * 0.28, tx = cx + (n - 2) * C * 0.33, ty = cy + C * 0.35;
       ctx.fillStyle = "#0a0c10"; ctx.fillRect(tx - ct / 2 - 1.5, ty - ct / 2 - 1.5, ct + 3, ct + 3);
@@ -634,7 +659,7 @@
     });
     if (a.gear) {
       const g = photo(PAGE.gears[a.gear].image);
-      if (g) { const cg = C * 0.34; ctx.drawImage(g, cx - C * 0.48, cy - C * 0.22, cg, cg * g.naturalHeight / g.naturalWidth); }
+      if (g) { const cg = C * 0.34; ctx.drawImage(g, cx - C * 0.48, cy - C * (jeu ? 0.32 : 0.22), cg, cg * g.naturalHeight / g.naturalWidth); }
     }
     if (combat && a.mort === null) {
       const actifs = [...new Set(Object.keys(a.effets).filter((n) => a.effets[n] > t).map((n) => ICONES[n]))];
@@ -696,8 +721,9 @@
 
   function dessiner() {
     ctx.clearRect(0, 0, C * 5, C * 8);
-    const e = combat ? etatA(t) : null;
+    const e = combat ? (tourne ? demiTour(etatA(t)) : etatA(t)) : null, depart = plan();
     if (!e) {
+      if (integre) return;
       const debut = (a) => {
         const s = PAGE.stats[a.nom], vie = s.vie + s.amelioration_vie * a.tiers.length;
         return { ...a, pv: vie, pv_max: vie, bouclier: 0, mana: s.mana_depart, mana_max: a.nom === "Herbalist" && a.tiers.includes(1) ? 4 : s.mana_max, effets: {} };
@@ -709,8 +735,8 @@
     }
     // Obstacles détruits, touchés, ou poussés sur une autre case.
     e.terrain.forEach((ligne, y) => ligne.forEach((lettre, x) => {
-      dessinerTerrain(caseEn(x, y), lettre === "." ? lignes()[y][x] : lettre);
-      caseEn(x, y).classList.toggle("detruit", lettre === "." && lignes()[y][x] !== ".");
+      dessinerTerrain(caseEn(x, y), lettre === "." ? depart[y][x] : lettre);
+      caseEn(x, y).classList.toggle("detruit", lettre === "." && depart[y][x] !== ".");
       caseEn(x, y).classList.toggle("touchee", t - (e.touche[x + "," + y] ?? -999) < 120);
     }));
     for (const m of e.miels.values()) if (m.fin > t) {
@@ -778,13 +804,15 @@
     boutons(); dessiner();
   });
 
-  // ---------------------------------------------------------------- Dans la page « Jouer contre Lorelei »
+  // ---------------------------------------------------------------- Dans la page « Jouer contre Kregg »
   // Cette page montre ses combats ici, dans un cadre : elle envoie les équipes, on lance tout de suite.
   if (integre) {
     document.body.classList.add("integre");
     const prevenir = (quoi) => window.parent.postMessage(quoi, location.origin);
     window.addEventListener("message", (ev) => {
       if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data.equipes) return;
+      tourne = Boolean(ev.data.tourne); jeu = Boolean(ev.data.jeu);
+      document.body.classList.toggle("facon-jeu", jeu);
       charger({ carte: ev.data.carte, equipes: ev.data.equipes });
       premierCamp = ev.data.premier;
       const attendre = () => (moteurPret ? el("lancer").click() : setTimeout(attendre, 100));

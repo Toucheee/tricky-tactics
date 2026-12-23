@@ -1,5 +1,5 @@
 // Les morceaux de graphiques des pages de données. Tout est dessiné ici, sans bibliothèque.
-// Couleurs : bleu = mieux que prévu, rouge = moins bien, gris = pareil. Une couleur suit toujours la même chose.
+// Couleurs : bleu = mieux que prévu, rouge = moins bien, gris = pareil, jaune = une quantité. Une couleur suit toujours la même chose.
 const COULEURS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#9887ef"];
 
 // Jamais de « : » ni de « % » tout seul en début de ligne.
@@ -22,16 +22,23 @@ const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
 const virgule = (v, n = 1) => (v === null || v === undefined ? "–" : v.toLocaleString("fr-FR", { minimumFractionDigits: n, maximumFractionDigits: n }));
 const pourcent = (v, n = 0) => (v === null || v === undefined ? "–" : virgule(v * 100, n) + " %");
 // Un écart en points de pourcentage : +3,2 ou −1,0.
-const points = (v, n = 1) => (v === null || v === undefined ? "–" : (v >= 0 ? "+" : "−") + virgule(Math.abs(v * 100), n));
+const points = (v, n = 1) => (v === null || v === undefined ? "–" : Math.abs(v * 100) < 0.5 / 10 ** n ? "0" : (v >= 0 ? "+" : "−") + virgule(Math.abs(v * 100), n));
 
-// Du rouge au bleu en passant par le gris du fond. v = l'écart, max = l'écart le plus fort.
+// Des paliers bien séparés plutôt qu'un dégradé : on voit tout de suite à quel palier est une case.
+// Du plus faible au plus fort, de plus en plus clair. Le premier palier, gris, veut dire « presque rien ».
+const GRIS = "#2b313c", BLEUS = ["#1b4478", "#2673cc", "#48a5ff", "#8fd6ff"], ROUGES = ["#6b2227", "#bd3030", "#ff6648", "#ffb27a"], JAUNES = ["#4d3f13", "#8a6b18", "#c99a22", "#ffd04a", "#fff3bd"];
+const SEUILS = [0.1, 0.3, 0.6, 1];                     // en part de l'écart le plus fort
+const CLAIRES = new Set([BLEUS[2], BLEUS[3], ROUGES[2], ROUGES[3], JAUNES[2], JAUNES[3], JAUNES[4]]);
+
 function teinte(v, max) {
   if (v === null || v === undefined) return "transparent";
-  const force = Math.min(1, Math.abs(v) / max);
-  return `color-mix(in oklab, ${v >= 0 ? "#338ced" : "#dc4a4b"} ${Math.round(force * 100)}%, #343b47)`;
+  const rang = SEUILS.filter((s) => Math.abs(v) / max >= s - 1e-9).length;
+  return rang ? (v > 0 ? BLEUS : ROUGES)[rang - 1] : GRIS;
 }
-// Du fond au bleu clair, pour une quantité de 0 à 1.
-const intensite = (v) => `color-mix(in oklab, #8ec1fa ${Math.round(Math.min(1, v) * 100)}%, #2a313d)`;
+// Pour une quantité de 0 à 1 : du gris au jaune clair.
+const intensite = (v) => (v < 0.03 ? GRIS : JAUNES[Math.min(4, Math.floor(v * 5))]);
+// Le fond d'une case, et une encre qui se lit dessus.
+const peindre = (fond) => `background:${fond};color:${CLAIRES.has(fond) ? "#0a0c10" : "#fff"}`;
 
 // --- La bulle d'aide : tout élément avec data-aide l'affiche au survol, au clavier ou au toucher ---
 (function () {
@@ -53,13 +60,29 @@ const intensite = (v) => `color-mix(in oklab, #8ec1fa ${Math.round(Math.min(1, v
 // Une barre qui part du milieu : à droite si l'écart est positif, à gauche sinon.
 function barreEcart(v, max, aide) {
   const part = Math.min(1, Math.abs(v ?? 0) / max) * 50;
-  return el("span", { class: "barre-ecart", "data-aide": aide }, el("i", { style: `left:${v >= 0 ? 50 : 50 - part}%;width:${part}%;background:${v >= 0 ? "#338ced" : "#dc4a4b"}` }));
+  return el("span", { class: "barre-ecart", "data-aide": aide }, el("i", { style: `left:${v >= 0 ? 50 : 50 - part}%;width:${part}%;background:${v >= 0 ? "#5aaeff" : "#ff6b57"}` }));
 }
 // Une barre simple, de 0 à 1.
 const barre = (v, couleur = "#338ced", aide) => el("span", { class: "barre-simple", "data-aide": aide }, el("i", { style: `width:${Math.max(0, Math.min(1, v ?? 0)) * 100}%;background:${couleur}` }));
 
 // Une tuile : un grand nombre et ce qu'il veut dire.
 const tuile = (valeur, titre, detail, aide) => el("div", { class: "tuile-nombre", "data-aide": aide, tabindex: aide ? 0 : null }, el("b", {}, valeur), el("span", {}, titre), detail ? el("small", {}, detail) : null);
+
+// Ce que veut dire chaque titre de colonne, affiché au survol. Une colonne peut avoir sa propre explication (aide).
+const AIDES = {
+  "Unité": "L'unité dont parle la ligne", "Gear": "Le Gear dont parle la ligne", "Duo": "Deux unités dans le même deck", "Trio": "Trois unités dans le même deck", "Coût": "Le prix de l'unité en énergie",
+  "Victoires": "La part des matchs gagnés quand elle est dans le deck, et pas dans celui d'en face",
+  "Écart": "La différence avec 50 % de victoires. À droite, en bleu : elle fait gagner. À gauche, en rouge : elle fait perdre",
+  "Marge": "L'incertitude due au hasard : le vrai chiffre a 95 chances sur 100 d'être dans cet intervalle. Deux chiffres plus proches que leur marge sont à égalité",
+  "Bonus": "Ce que ces unités gagnent à être ensemble, en plus de la valeur de chacune, en points de pourcentage", "Cas": "Le nombre de matchs sur lesquels le chiffre est calculé",
+  "Ligne": "La place moyenne : 1 = tout devant, 4 = au fond", "Combats": "Le nombre de combats sur lesquels le chiffre est calculé", "Combats gagnés": "La part des combats gagnés, une manche à la fois",
+  "Dégâts": "Les dégâts infligés pendant ce combat", "Reçus": "Les dégâts reçus pendant ce combat", "Soins": "Les PV rendus pendant ce combat", "Élim.": "Le nombre d'ennemis éliminés", "PV à la fin": "Les PV qui restent, sur le maximum",
+  "Manche": "Un match dure de 3 à 5 manches", "Unités": "Le nombre d'unités sur le plateau", "Améliorations": "Le nombre d'améliorations achetées, toutes unités confondues", "Énergie sur le plateau": "Tout ce qui a été dépensé en unités et en améliorations",
+  "Énergie gardée": "L'énergie non dépensée au moment du combat", "Relances gardées": "Les relances qui restent au moment du combat", "Durée": "La durée du combat, en secondes",
+  "Table": "Le nom de la table dans la base", "Lignes": "Le nombre de lignes de la table", "Colonnes": "Ce qui est noté sur chaque ligne", "Élément": "Ce qu'on cache à Kregg pour voir si son choix change",
+};
+// Un titre de colonne expliqué au survol : souligné en pointillé.
+const enTeteAide = (titre, aide = AIDES[titre]) => (titre instanceof Node ? titre : el("span", aide ? { class: "explique", "data-aide": `${titre}\n${aide}` } : {}, titre));
 
 // Un tableau qu'on trie en cliquant sur ses titres. colonnes : [{ titre, aide, valeur(ligne), case(ligne), n: true si c'est un nombre }]
 function tableau(colonnes, lignes, options = {}) {
@@ -76,31 +99,38 @@ function tableau(colonnes, lignes, options = {}) {
     corps.replaceChildren(...rangees.slice(0, options.max ?? 999).map((l) => el("tr", options.clic ? { class: "cliquable", onclick: () => options.clic(l) } : {}, colonnes.map((c) => el("td", { class: c.n ? "n" : c.classe }, c.case ? c.case(l) : String(c.valeur(l) ?? "–"))))));
     [...tete.children].forEach((th, i) => (i === tri ? th.setAttribute("aria-sort", sens < 0 ? "descending" : "ascending") : th.removeAttribute("aria-sort")));
   };
-  colonnes.forEach((c, i) => tete.append(el("th", { "data-aide": c.aide ? c.titre + "\n" + c.aide : null }, c.valeur ? el("button", { type: "button", class: "tri", onclick: () => { sens = i === tri ? -sens : c.n ? -1 : 1; if (!c.n && i !== tri) sens = -1; tri = i; dessiner(); } }, c.titre) : c.titre)));
+  colonnes.forEach((c, i) => tete.append(el("th", {}, c.valeur ? el("button", { type: "button", class: "tri", onclick: () => { sens = i === tri ? -sens : c.n ? -1 : 1; if (!c.n && i !== tri) sens = -1; tri = i; dessiner(); } }, enTeteAide(c.titre, c.aide)) : enTeteAide(c.titre, c.aide))));
   dessiner();
   return el("div", { class: "defile" }, el("table", { class: "liste" }, el("thead", {}, tete), corps));
 }
 
-// Une grille de couleurs : lignes x colonnes. valeur(i, j) rend l'écart, aide(i, j) le texte de la bulle.
+// Une grille de couleurs : lignes x colonnes. valeur(i, j) rend l'écart, aide(i, j) le texte de la bulle. Le chiffre, en points, est écrit dans la case.
 function matrice({ lignes, colonnes, enTete, valeur, max, aide, clic, titre }) {
   const table = el("table", { class: "matrice", "aria-label": titre });
   table.append(el("tr", {}, el("th", {}), colonnes.map((c) => el("th", { class: "col" }, enTete(c)))));
   lignes.forEach((l, i) => table.append(el("tr", {}, el("th", {}, enTete(l)), colonnes.map((c, j) => {
     const v = valeur(i, j);
-    return el("td", { style: `background:${teinte(v, max)}`, class: v === null || v === undefined ? "vide" : clic ? "cliquable" : null, "data-aide": aide(i, j), onclick: clic && v !== null ? () => clic(i, j) : null });
+    return el("td", { style: peindre(teinte(v, max)), class: v === null || v === undefined ? "vide" : clic ? "cliquable" : null, "data-aide": aide(i, j), onclick: clic && v !== null ? () => clic(i, j) : null }, v === null || v === undefined || Math.abs(v) < max / 10 ? null : points(v, 0));
   }))));
   return el("div", { class: "defile" }, table);
 }
-const echelle = (max, gauche = "moins bien", droite = "mieux") => el("p", { class: "echelle" }, el("span", {}, `${points(-max, 0)} pts, ${gauche}`), el("i"), el("span", {}, `${droite}, ${points(max, 0)} pts`));
+// La légende : un carré par palier, avec ses bornes en points.
+const echelle = (max, gauche = "moins bien", droite = "mieux") => {
+  const bornes = SEUILS.map((s) => virgule(s * max * 100, s * max * 100 >= 3 || Number.isInteger(s * max * 100) ? 0 : 1));
+  const carre = (fond, texte) => el("span", { style: peindre(fond) }, texte);
+  return el("div", { class: "echelle" }, el("b", {}, gauche), [3, 2, 1, 0].map((i) => carre(ROUGES[i], i === 3 ? `−${bornes[3]} et moins` : `−${bornes[i]}`)), carre(GRIS, "pareil"), [0, 1, 2, 3].map((i) => carre(BLEUS[i], i === 3 ? `+${bornes[3]} et plus` : `+${bornes[i]}`)), el("b", {}, droite), el("small", {}, "en points de pourcentage"));
+};
+// La légende des quantités : du gris au jaune.
+const echelleQuantite = (peu = "peu", beaucoup = "beaucoup") => el("div", { class: "echelle" }, el("b", {}, peu), [GRIS, ...JAUNES].map((c) => el("span", { style: peindre(c) })), el("b", {}, beaucoup));
 
-// Un plateau 5 x 4 vu du côté de Lorelei (a1 en haut à gauche = devant). couleur(n), texte(n), aide(n) : n de 0 à 19.
-function demiPlateau({ carte, couleur, texte, aide, classe = "" }) {
+// Un plateau 5 x 4 vu du côté de celui qui joue (a1 en haut à gauche = devant). couleur(n), texte(n), aide(n) : n de 0 à 19.
+function demiPlateau({ carte, couleur, texte, aide, classe = "", clic, choisies = [] }) {
   const table = el("table", { class: "grille plateau-chaleur " + classe });
   for (let y = 0; y < 4; y++) {
     table.append(el("tr", {}, [0, 1, 2, 3, 4].map((x) => {
       const n = y * 5 + x, terrain = carte ? carte[20 + n] : ".";
       if ("HREJX".includes(terrain)) return el("td", { class: "obstacle" }, icone("t-" + terrain, "terrain"));
-      return el("td", { style: `background:${couleur(n)}`, "data-aide": `${nomCase(x, y + 4)}\n${aide(n)}` }, texte(n) ?? "", el("small", {}, nomCase(x, y + 4)));
+      return el("td", { style: peindre(couleur(n)), class: [clic && "cliquable", choisies.includes(n) && "choisie"].filter(Boolean).join(" ") || null, onclick: clic ? () => clic(n) : null, "data-aide": `${nomCase(x, y + 4)}\n${aide(n)}` }, texte(n) ?? "", el("small", {}, nomCase(x, y + 4)));
     })));
   }
   return table;
@@ -168,3 +198,64 @@ const liste = (options, actuel, changer, nom) => {
   const s = el("select", { "aria-label": nom, onchange: () => changer(s.value) }, options.map(([v, t]) => el("option", { value: v, selected: String(v) === String(actuel) }, t)));
   return s;
 };
+
+// Un choix en images : un bouton montre l'image choisie, et ouvre une grille. options : [[valeur, image, nom]].
+function choisirImage(options, actuel, changer, nom, large) {
+  const boite = el("div", { class: "selecteur" }), panneau = el("div", { class: "selecteur-panneau" + (large ? " large" : ""), hidden: true });
+  const bouton = el("button", { type: "button", class: "selecteur-bouton", "aria-haspopup": "true", "aria-expanded": "false" });
+  const ouvrir = (oui) => { panneau.hidden = !oui; bouton.setAttribute("aria-expanded", oui); };
+  const montrer = (v) => { const o = options.find(([x]) => String(x) === String(v)) ?? options[0]; bouton.replaceChildren(o[1]()); bouton.dataset.aide = `${nom}\n${o[2]}`; bouton.setAttribute("aria-label", `${nom} : ${o[2]}`); [...panneau.children].forEach((b, i) => b.setAttribute("aria-pressed", options[i] === o)); };
+  options.forEach(([v, image, texte]) => panneau.append(el("button", { type: "button", "aria-label": texte, "data-aide": texte, onclick: () => { montrer(v); ouvrir(false); changer(v); } }, image())));
+  bouton.addEventListener("click", () => { const oui = panneau.hidden; document.querySelectorAll(".selecteur-panneau").forEach((p) => { p.hidden = true; p.previousElementSibling.setAttribute("aria-expanded", "false"); }); ouvrir(oui); });
+  montrer(actuel);
+  boite.append(bouton, panneau);
+  return boite;
+}
+document.addEventListener("pointerdown", (ev) => document.querySelectorAll(".selecteur-panneau:not([hidden])").forEach((p) => { if (!p.parentNode.contains(ev.target)) { p.hidden = true; p.previousElementSibling.setAttribute("aria-expanded", "false"); } }));
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll(".selecteur-panneau").forEach((p) => { p.hidden = true; }); });
+
+// Quatre zones, comme le graphique publié par l'équipe du jeu : à droite les plus jouées, en haut celles qui font gagner.
+// points : [{ nom, image, lien, usage, ecart, officiel: [usage %, écart %] }]. visible(p) : son image reste-t-elle affichée ?
+const reglageZones = { source: "kregg" };
+function zones({ points: lot, visible, quoi = "unité" }) {
+  const boite = el("figure", { class: "courbes zones" }), aide = el("p", { class: "aide" });
+  const dessiner = () => {
+    const officiel = reglageZones.source === "officiel";
+    const l = lot.map((p) => ({ ...p, x: officiel ? (p.officiel ? p.officiel[0] / 100 : null) : p.usage, y: officiel ? (p.officiel ? p.officiel[1] / 100 : null) : p.ecart })).filter((p) => p.x !== null && p.y !== null && p.x !== undefined && p.y !== undefined);
+    const L = Math.max(300, boite.clientWidth || 800), H = Math.min(620, Math.max(380, L * 0.56)), g = 52, d = 14, h = 14, b = 46, t = L > 700 ? 42 : 30;
+    const milieu = 1 / lot.length, usages = [...l.map((p) => p.x), milieu], large = Math.max(...usages) - Math.min(...usages), x1 = Math.max(...usages) + large * 0.08, x0 = Math.max(0, Math.min(...usages) - large * 0.08), bas = Math.min(...l.map((p) => p.y), -0.02) - 0.015, haut = Math.max(...l.map((p) => p.y), 0.02) + 0.015;
+    const X = (v) => g + ((v - x0) / (x1 - x0)) * (L - g - d), Y = (v) => h + ((haut - v) / (haut - bas)) * (H - h - b);
+    const svg = el("svg", { width: L, height: H, role: "img", "aria-label": "Victoires selon l'usage" });
+    svg.append(el("rect", { x: g, y: h, width: L - g - d, height: Y(0) - h, class: "fond-bon" }), el("rect", { x: g, y: Y(0), width: L - g - d, height: H - b - Y(0), class: "fond-mauvais" }));
+    const pasY = haut - bas > 0.25 ? 0.05 : 0.02, pasX = x1 - x0 > 0.2 ? 0.05 : x1 - x0 > 0.09 ? 0.02 : 0.01;
+    for (let k = Math.ceil(bas / pasY); k * pasY <= haut; k++) svg.append(el("text", { x: g - 7, y: Y(k * pasY) + 4, "text-anchor": "end" }, k ? points(k * pasY, 0) : "0"));
+    for (let k = Math.ceil(x0 / pasX - 1e-9); k * pasX <= x1; k++) svg.append(el("text", { x: X(k * pasX), y: H - b + 16, "text-anchor": "middle" }, pourcent(k * pasX)));
+    svg.append(el("line", { x1: X(milieu), x2: X(milieu), y1: h, y2: H - b, class: "axe" }), el("line", { x1: g, x2: L - d, y1: Y(0), y2: Y(0), class: "axe" }));
+    const e = quoi === "unité" ? "e" : "", zone = (x, y, ancre, texte) => svg.append(el("text", { x, y, "text-anchor": ancre, class: "zone" }, texte));
+    zone(g + 8, h + 20, "start", `Trop peu joué${e}`); zone(L - d - 8, h + 20, "end", `Trop fort${e} ?`);
+    zone(g + 8, H - b - 10, "start", `Faible et peu joué${e}`); zone(L - d - 8, H - b - 10, "end", `Trop joué${e}`);
+    svg.append(el("text", { x: L - d, y: H - 8, "text-anchor": "end" }, quoi === "unité" ? "Usage : sa part de toutes les unités posées" : "Usage : sa part de tous les Gears portés"), el("text", { x: g, y: H - 8 }, "En hauteur : combats gagnés, en points d'écart avec 50 %"));
+    // Les images trop proches s'écartent ; un trait les relie à leur vraie place.
+    const poses = l.map((p) => ({ p, vx: X(p.x), vy: Y(p.y), x: X(p.x), y: Y(p.y) }));
+    for (let tour = 0; tour < 250; tour++) {
+      let bouge = false;
+      poses.forEach((a, i) => poses.slice(i + 1).forEach((c) => {
+        const dx = c.x - a.x || 0.01 * (i + 1), dy = c.y - a.y || 0.01, loin = Math.hypot(dx, dy), manque = t * 0.92 - loin;
+        if (manque > 0) { bouge = true; const kx = (dx / loin) * manque * 0.5, ky = (dy / loin) * manque * 0.5; a.x -= kx; a.y -= ky; c.x += kx; c.y += ky; }
+      }));
+      poses.forEach((a) => { a.x = Math.max(g + t / 2, Math.min(L - d - t / 2, a.x)); a.y = Math.max(h + t / 2, Math.min(H - b - t / 2, a.y)); });
+      if (!bouge) break;
+    }
+    // Quand on cherche, seules les images trouvées restent. Les axes et les places ne bougent pas.
+    for (const { p, vx, vy, x, y } of poses.filter(({ p }) => !visible || visible(p))) {
+      const infos = { "data-aide": `${p.nom}\nUsage : ${pourcent(p.x, 1)}\n${points(p.y)} points de combats gagnés`, onclick: () => { location.hash = p.lien; } };
+      if (Math.hypot(x - vx, y - vy) > 6) svg.append(el("line", { x1: vx, y1: vy, x2: x, y2: y, class: "trait" }), el("circle", { cx: vx, cy: vy, r: 3, fill: p.y >= 0 ? BLEUS[2] : ROUGES[2] }));
+      svg.append(p.image ? el("image", { x: x - t / 2, y: y - t / 2, width: t, height: t, href: p.image, ...infos }) : el("text", { x, y: y + 4, "text-anchor": "middle", class: "nom-serie cible", ...infos }, p.nom));
+    }
+    boite.replaceChildren(svg);
+    aide.textContent = insecable(officiel ? `⚠ Ancienne version du jeu, avant la mise à jour : ces chiffres de vrais joueurs (${D.officiel.dates}) ne reflètent pas la meta actuelle. Kregg ne s'en sert pas.` : "Les combats de Kregg contre lui-même, avec les règles actuelles. La ligne verticale : l'usage si tout était joué autant.");
+    aide.className = officiel ? "note" : "aide";
+  };
+  new ResizeObserver(() => { if (boite.clientWidth && boite.dataset.largeur !== String(boite.clientWidth)) { boite.dataset.largeur = boite.clientWidth; dessiner(); } }).observe(boite);
+  return [el("div", { class: "filtres" }, choix([["kregg", "Kregg"], ["officiel", "Vrais joueurs, ancienne version"]], reglageZones.source, (v) => { reglageZones.source = v; dessiner(); }, "Quels chiffres")), aide, el("div", { class: "bloc" }, boite)];
+}

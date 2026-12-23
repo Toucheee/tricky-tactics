@@ -14,6 +14,7 @@ Cases : `a1` = ton côté, juste devant la coupure. `1a` = en face, juste devant
 | Haymaker provoqué | Il roule quand même | juste |
 | Chapeau derrière un allié | Il passe au travers | juste |
 | Mossy Elk contre une unité enracinée | Les dégâts comptent, mais elle ne recule pas | corrigé |
+| Mossy Elk qui pousse une unité vers une haie, un rocher ou de l'eau | Elle vole au-dessus et retombe sur la dernière case libre du trajet. Seuls une autre unité ou le bord l'arrêtent (4 films) | corrigé |
 | Mossy Elk qui pousse une unité | Sa case reste prise pendant le vol : le Mossy Elk contourne, et elle y revient | corrigé |
 | Deux Scarecrows | Le dernier posé attire, même s'il est plus loin (5 films) | corrigé |
 | Archer et Lobber provoqués | Ils tirent sans avancer | juste |

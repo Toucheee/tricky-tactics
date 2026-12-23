@@ -1,9 +1,9 @@
-"""Les statistiques de Lorelei pour le site, à partir des tableaux de donnees.py.
+"""Les statistiques de Kregg pour le site, à partir des tableaux de donnees.py.
 
 Trois précautions, partout :
   - les decks sont tirés au hasard : « victoires quand elle est dans le deck » mesure donc vraiment sa valeur ;
   - chaque pourcentage vient avec son nombre de cas, ou sa marge (95 %) ;
-  - ce qu'elle choisit elle-même (Gear, amélioration, case) est comparé à manche égale : une unité
+  - ce qu'il choisit lui-même (Gear, amélioration, case) est comparé à manche égale : une unité
     améliorée apparaît plus tard, et gagner plus tard n'est pas gagner grâce à ça.
 """
 
@@ -17,6 +17,7 @@ import numpy as np
 import donnees
 import etiquettes
 import modele
+import pourquoi
 from donnees import CARTES, CASES, GEARS, UNITES
 
 SITE = Path(__file__).parent.parent / "static" / "ia" / "donnees"
@@ -185,11 +186,13 @@ def fiches_unites(t, cotes, resume):
     carte_v = part(sum(np.stack([(s * cotes.v[k][:, None])[cotes.carte == i].sum(0) for i in range(C)], 1) for k, s in enumerate(seul)), carte_n, 100)
     depart_v, depart_n = valeur(cotes, cotes.depart)
     par_manche_v = part(compter(unite, manche, tailles=(U, 6), poids=gagne), presence)[:, 1:]
+    combats_v = part(compter(unite, tailles=(U,), poids=gagne), total)
     offres = proposees(t)
     sortie = []
     for u, nom in enumerate(UNITES):
         sortie.append({
             "nom": nom, **etiquettes.fiche(nom), "victoires": r(v[u]), "marge": r(marge(v[u], n[u])), "n": int(n[u]),
+            "usage": r(total[u] / total.sum()), "combat_ecart": r(combats_v[u] - 0.5),      # comme le graphique officiel
             "depart": r(depart_v[u]), "presence": r(presence[u, 1:] / np.maximum(possible[u], 1), 3), "arrivee": r(arrivee[u] / max(1, arrivee[u].sum()), 3),
             "combats": int(total[u]), "gagne_par_manche": r(par_manche_v[u]), **{c: r(x[u], 2) for c, x in moyenne.items()},
             "part_degats": r(dans_equipe[u], 3), "degats_par_energie": r(moyenne["inflige"][u] * total[u] / max(1, energie[u]), 2), "tient": r(tient[u], 3),
@@ -206,7 +209,7 @@ def fiches_unites(t, cotes, resume):
 
 
 def proposees(t):
-    """Ce qu'elle fait d'une carte quand elle l'a en main et peut la payer."""
+    """Ce qu'il fait d'une carte quand il l'a en main et peut la payer."""
     k, q = t["coups"], t["poses"]
     vide = {"pose_si_proposee": np.full(U, np.nan), "ameliore_si_proposee": np.full(U, np.nan), "jetee": np.full(U, np.nan)}
     if not len(k):
@@ -235,7 +238,7 @@ def proposees(t):
 
 
 def comportements(unites):
-    """Des tags tirés de ce que Lorelei fait vraiment, et la mesure qui les justifie."""
+    """Des tags tirés de ce que Kregg fait vraiment, et la mesure qui les justifie."""
     def rang(cle, haut=True):
         valeurs = [cle(u) if cle(u) is not None else (-9 if haut else 9) for u in unites]
         return sorted(range(U), key=lambda i: -valeurs[i] if haut else valeurs[i])
@@ -244,17 +247,17 @@ def comportements(unites):
     def donner(tag, aide, choisies):
         for i in choisies:
             tags[i].append([tag, aide])
-    donner("Première ligne", "Elle la pose devant : lignes 1 et 2", [i for i, u in enumerate(unites) if u["ligne"] and u["ligne"] < 2.1])
-    donner("Au fond", "Elle la pose derrière : lignes 3 et 4", [i for i, u in enumerate(unites) if u["ligne"] and u["ligne"] > 2.9])
+    donner("Première ligne", "Il la pose devant : lignes 1 et 2", [i for i, u in enumerate(unites) if u["ligne"] and u["ligne"] < 2.1])
+    donner("Au fond", "Il la pose derrière : lignes 3 et 4", [i for i, u in enumerate(unites) if u["ligne"] and u["ligne"] > 2.9])
     donner("Gros dégâts", "Parmi les 5 plus grosses parts des dégâts de l'équipe", rang(lambda u: u["part_degats"])[:5])
     donner("Survivante", "Parmi les 5 qui finissent le plus souvent en vie", rang(lambda u: u["vivante"])[:5])
-    donner("Porte un Gear", "Parmi les 5 qu'elle équipe le plus", rang(lambda u: 1 - u["gears"][0])[:5])
+    donner("Porte un Gear", "Parmi les 5 qu'il équipe le plus", rang(lambda u: 1 - u["gears"][0])[:5])
     # Une unité chère est moins souvent posée : on la compare aux unités du même coût.
     def envie(u):
         memes = [x["pose_si_proposee"] for x in unites if x["cout"] == u["cout"] and x["pose_si_proposee"] is not None]
         return None if u["pose_si_proposee"] is None else u["pose_si_proposee"] - sum(memes) / len(memes)
-    donner("Achat réflexe", "Parmi les 5 qu'elle pose le plus quand elle les voit, à coût égal", rang(envie)[:5])
-    donner("Boudée", "Parmi les 5 qu'elle pose le moins quand elle les voit, à coût égal", rang(envie, False)[:5])
+    donner("Achat réflexe", "Parmi les 5 qu'il pose le plus quand il les voit, à coût égal", rang(envie)[:5])
+    donner("Boudée", "Parmi les 5 qu'il pose le moins quand il les voit, à coût égal", rang(envie, False)[:5])
 
     def ecart_cartes(u):
         """L'écart entre les cartes, une fois retiré ce que le hasard suffit à expliquer."""
@@ -305,8 +308,35 @@ def fiches_gears(t, cotes, resume, unites):
     qui = compter(q["gear"][fin], q["unite"][fin], tailles=(G, U))
     ligne = compter(q["gear"][porte], tailles=(G,), poids=q["case"][porte] // 5 + 1.0) / np.maximum(manche.sum(1), 1)
     pose = qui.sum(1) / np.maximum(sum(cotes.g[k].sum(0) for k in (0, 1)), 1)
+    gear, total = q["gear"], manche.sum(1)
+    combats_v = part(compter(gear[porte], tailles=(G,), poids=gagne[porte]), total)
+    par_manche = part(compter(gear[porte], q["manche"][porte], tailles=(G, 6), poids=gagne[porte]), manche)[:, 1:]
+    places = compter(gear[porte], q["case"][porte], tailles=(G, 20))
+    # La case, comparée aux autres cases du même Gear, à la même manche.
+    nn, gg = (compter(gear[porte], q["manche"][porte], q["case"][porte], tailles=(G, 6, 20), poids=w) for w in (None, gagne[porte]))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        e = np.nan_to_num(gg / nn - gg.sum(2, keepdims=True) / nn.sum(2, keepdims=True))
+    effet_cases = np.where(nn.sum(1) >= 200, (e * nn).sum(1) / np.maximum(nn.sum(1), 1), np.nan)
+    # Selon la carte, puis contre chaque unité, avec et contre chaque autre Gear. Les decks sont tirés au hasard.
+    seul = [cotes.g[k] * (1 - cotes.g[1 - k]) for k in (0, 1)]
+    carte_n = sum(np.stack([s[cotes.carte == i].sum(0) for i in range(C)], 1) for s in seul)
+    carte_v = part(sum(np.stack([(s * cotes.v[k][:, None])[cotes.carte == i].sum(0) for i in range(C)], 1) for k, s in enumerate(seul)), carte_n, 100)
+    simple, combien = cotes.croiser(cotes.g, cotes.g)
+    brut = part(np.diag(simple), np.diag(combien))
+    simple_d, combien_d = cotes.croiser(cotes.d, cotes.d)
+    brut_d = part(np.diag(simple_d), np.diag(combien_d))
+    def ecart(paires, attendu):
+        v, n = paires
+        return part(v, n, 200) - attendu
+    contre = ecart(cotes.croiser(cotes.g, cotes.d, True), brut[:, None] - brut_d[None] + 0.5)
+    duos = ecart((simple, combien), brut[:, None] + brut[None] - 0.5)
+    duels = ecart(cotes.croiser(cotes.g, cotes.g, True), brut[:, None] - brut[None] + 0.5)
     return [{"cle": GEARS[g], "victoires": r(vg[g]), "marge": r(marge(vg[g], ng[g])), "n": int(ng[g]), "posee": r(pose[g], 3), "ligne": r(ligne[g], 2),
-             "manches": r(manche[g, 1:] / max(1, manche[g].sum()), 3), "porteurs": r(qui[g] / max(1, qui[g].sum()), 4),
+             "manches": r(manche[g, 1:] / max(1, manche[g].sum()), 3),
+             "usage": r(total[g] / total.sum()), "combat_ecart": r(combats_v[g] - 0.5), "combats": int(total[g]), "gagne_par_manche": r(par_manche[g]),
+             "cases": r(places[g] / max(1, places[g].sum())), "cases_effet": r(effet_cases[g], 3), "cartes": r(carte_v[g]), "cartes_n": carte_n[g].astype(int).tolist(),
+             "contre": r(contre[g], 3), "duos": r(duos[g, 1:], 3), "duels": r(duels[g, 1:], 3),
+             "vivante": r(q["vivante"][q["gear"] == g].mean(), 3), "inflige": r(q["inflige"][q["gear"] == g].mean(), 2), "recu": r(q["recu"][q["gear"] == g].mean(), 2), "porteurs": r(qui[g] / max(1, qui[g].sum()), 4),
              "effets": [u["gears_effet"][g] for u in unites], "avec": r(deck_[2][:, g], 3)} for g in range(1, G)]
 
 
@@ -445,7 +475,7 @@ def parties_detaillees(t, nombre=300):
         for i, c in enumerate(ks):
             e, camp = x[debut + i], int(c["camp"])
             equipe = equipes[camp]
-            # Elle essaie souvent plusieurs places dans le même tour : on ne garde que la dernière de chaque unité.
+            # Il essaie souvent plusieurs places dans le même tour : on ne garde que la dernière de chaque unité.
             suite = [b for b in itertools.takewhile(lambda b: b["manche"] == c["manche"] and b["camp"] == c["camp"], ks[i + 1:]) if b["genre"] == 5]
             if c["genre"] == 5 and any(b["unite"] == c["unite"] for b in suite):
                 equipe[int(c["unite"])][1] = int(c["quoi"])
@@ -522,4 +552,5 @@ def fabriquer(t, infos, evolution):
     ecrire("combos.json", {"duos": duos, "trios": trios[:60] + trios[-20:], "trios_total": len(trios)})
     ecrire("pensees.json", {**tete, "economie": economie(t)})
     ecrire("evolution.json", evolution)
-    ecrire("decks.json", modele.pour_le_site(t["parties"][:100_000]))
+    ecrire("pourquoi.json", pourquoi.pour_le_site(t, r))
+    ecrire("decks.json", modele.pour_le_site(t["parties"], [list(etiquettes.ROLES).index(u["role"]) for u in unites]))

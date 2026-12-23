@@ -1,0 +1,19 @@
+{
+  "titre": "Round win delta vs. round usage",
+  "ancienne_version": true,
+  "dates": "8 au 15 décembre 2026",
+  "source": "Deux graphiques publiés par l'équipe du jeu, lus au pixel près le 23/12/2026 (± 0,1 point). Ils datent d'avant la dernière mise à jour : ils ne reflètent pas la meta actuelle, et Kregg ne s'en sert pas. « Huntress » y est notée Hunter ici.",
+  "unites": {
+    "Slinger": [11.8, 1.6], "Bucketeer": [10.5, -1.5], "Batter": [8.2, -0.6], "Garden Gnome": [8.1, 4.2],
+    "Woodcarver": [8.0, 2.3], "Archer": [7.8, 1.5], "Haymaker": [7.7, 4.1], "Dart Thrower": [6.8, -0.1],
+    "Mossy Elk": [5.8, 2.2], "Leafblower": [5.6, 2.0], "Farmer": [3.8, -1.5], "Juggernut": [2.7, -0.7],
+    "Herbalist": [2.6, -3.7], "Vagabond": [2.5, 4.0], "Scarecrow": [2.5, 3.6], "Assassin": [1.8, 3.1],
+    "Hunter": [1.0, 12.0], "Root Wizard": [0.9, 7.1], "Seedling": [0.8, 4.0], "Lobber": [0.4, -6.2],
+    "Forest Spirit": [0.4, -2.5], "Beekeeper": [0.3, 3.4], "Hexcaster": [0.1, -4.0], "Frog Witch": [0.0, -16.7]
+  },
+  "gears": {
+    "honey_band_aid": [28.8, 1.7], "spicy_pepper": [21.9, 2.3], "shadow_veil": [15.2, 4.1], "shell_sprout": [13.9, 6.1],
+    "strawman": [12.8, 2.6], "frog_charm": [4.9, 6.9], "piranha": [1.9, -1.8], "acorn_bomb": [0.4, 8.4],
+    "magical_hourglass": [0.2, -5.4], "sun_dagger": [0.0, -11.5], "turtle_charm": [0.0, -18.4]
+  }
+}

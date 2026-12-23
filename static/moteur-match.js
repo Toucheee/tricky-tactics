@@ -1,5 +1,5 @@
-// Un match contre Lorelei, calculé dans le navigateur, à côté de la page.
-// Python (MicroPython) tient les règles du match. Lorelei est en Rust : moteur.wasm, fabriqué depuis moteur/.
+// Un match contre Kregg, calculé dans le navigateur, à côté de la page.
+// Python (MicroPython) tient les règles du match. Kregg est en Rust : moteur.wasm, fabriqué depuis moteur/.
 const MICROPYTHON = "https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.26.0/micropython.mjs";
 const PLACE = 20000;                              // nombres réservés pour sa réponse
 let partie = null, rust = null, ia = 0, entree = 0, sortie = 0, reglages = null;
@@ -32,7 +32,7 @@ async function charger({ python, cerveau, moteur, regles, reflexion }) {
   [sortie] = ranger(Int32Array, new Int32Array(PLACE));
 }
 
-// Lorelei joue sa manche. Rend ses plans, montrés seulement après le combat.
+// Kregg joue sa manche. Rend ses plans, montrés seulement après le combat.
 function jouerIa() {
   const debut = performance.now(), situation = JSON.parse(partie.situation());
   new Int32Array(rust.memory.buffer, entree, situation.length).set(situation);
@@ -41,7 +41,7 @@ function jouerIa() {
   if (n > PLACE) throw new Error("réponse trop longue");
   const reponse = [...new Int32Array(rust.memory.buffer, sortie, n)];
   const plans = JSON.parse(partie.jouer_ia(JSON.stringify(reponse)));
-  // Elle voit le plateau de son côté : on écrit les cases vues du tien.
+  // Il voit le plateau de son côté : on écrit les cases vues du tien.
   for (const p of plans) {
     p.phrases = p.phrases.map((t) => t.replace(/ en ([a-e])([1-4])$/, (_, x, rang) => ` en ${rang}${"edcba"["abcde".indexOf(x)]}`));
   }

@@ -592,6 +592,15 @@ class TestCombat(unittest.TestCase):
         poussees = [tuple(ligne[3:5]) for ligne in c.journal if ligne[1] == "recule"]
         self.assertEqual(poussees[0], (4, 2))
 
+    def test_la_projection_passe_au_dessus_du_terrain(self):
+        """Filmé 4 fois le 23/12/2026 : par-dessus le buisson, le rocher et l'eau. Trop court, elle retombe devant."""
+        for carte, x, tiers, arrivee in (("Classic", 3, [1, 2], 0), ("Classic", 3, [2], 2),
+                                         ("Gravel Patch", 0, [2], 1), ("Fishing Spots", 4, [1, 2], 0)):
+            c = self.jouer(self.unite("Mossy Elk", 0, x, 4, tiers), self.unite("Bucketeer", 1, x, 3, [3]),
+                           carte=stockage.lire_json("cartes.json", {})[carte])
+            poussees = [tuple(ligne[3:5]) for ligne in c.journal if ligne[1] == "recule"]
+            self.assertEqual(poussees[0], (x, arrivee), carte)
+
     def test_assassin_prend_son_elan(self):
         """Filmé : tué juste après avoir lancé son SPECIAL!, il ne s'est pas téléporté."""
         c = self.jouer(self.unite("Assassin", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3),
@@ -1217,8 +1226,8 @@ class TestMatch(unittest.TestCase):
 
 
 @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué (voir moteur/fabriquer.bat)")
-class TestDonneesLorelei(unittest.TestCase):
-    """Les fichiers des pages « Ses données », fabriqués par ia/statistiques.py."""
+class TestDonneesKregg(unittest.TestCase):
+    """Les fichiers des pages « Données », fabriqués par ia/statistiques.py."""
 
     DOSSIER = Path(__file__).parent / "static" / "ia" / "donnees"
 
@@ -1226,7 +1235,7 @@ class TestDonneesLorelei(unittest.TestCase):
         return json.loads((self.DOSSIER / f"{nom}.json").read_text(encoding="utf-8"))
 
     def test_la_page_et_ses_fichiers(self):
-        page = app.test_client().get("/ia/donnees")
+        page = app.test_client().get("/donnees")
         self.assertEqual(page.status_code, 200)
         general, unites = self.lire("general"), self.lire("unites")
         self.assertEqual([u["nom"] for u in unites], general["noms"])
@@ -1288,10 +1297,44 @@ class TestDonneesLorelei(unittest.TestCase):
         for dit, vrai, n in d["bilan"]["confiance"]:
             self.assertAlmostEqual(dit, vrai, delta=0.06)
 
-    def test_elle_s_appelle_lorelei(self):
+    def test_les_pourquoi(self):
+        """Chaque explication vient de vrais combats : les parts se recoupent."""
+        p, general = self.lire("pourquoi"), self.lire("general")
+        self.assertEqual(len(p["unites"]), 24)
+        for u in p["unites"]:
+            for sujet, combien in {"allies": 24, "ennemis": 24, "gears": 12, "cases": 20, "cartes": 23, "tiers": 3}.items():
+                self.assertEqual((len(u[sujet]["n"]), len(u[sujet]["ecarts"])), (combien, combien))
+            self.assertEqual(sum(u["gears"]["n"]), u["n"])                     # sans Gear, ou avec un seul
+            self.assertEqual(sum(u["cartes"]["n"]), u["n"])
+            self.assertLess(sum(u["cases"]["n"]), u["n"])                      # une place n'est comptée que quand l'unité est posée
+        self.assertEqual(len(general["cartes"]), 23)
+
+    def test_la_relecture(self):
+        """Relire ses places doit sauver plus de combats qu'il n'en gâche."""
+        r = self.lire("general")["relecture"]
+        self.assertGreater(r["victoires"], 0.55)
+        self.assertGreater(r["sauves"], 2 * r["gaches"])
+
+    def test_les_chiffres_des_vrais_joueurs(self):
+        """Ils datent d'une ancienne version : la page doit toujours le dire."""
+        o, general = stockage.lire_json("officiel.json", {}), self.lire("general")
+        self.assertTrue(o["ancienne_version"])
+        self.assertLessEqual(set(o["unites"]), set(general["noms"]))
+        self.assertLessEqual(set(o["gears"]), set(general["gears"]))
+        self.assertIn("ancienne version", (Path(__file__).parent / "static" / "graphiques.js").read_text(encoding="utf-8"))
+
+    def test_chaque_titre_de_colonne_s_explique(self):
+        dossier = Path(__file__).parent
+        for nom in ("ia", "unites", "simulateur"):
+            titres = re.findall(r"<th\b.*?</th>", (dossier / "templates" / f"{nom}.html").read_text(encoding="utf-8"))
+            self.assertTrue(titres)
+            for titre in titres:
+                self.assertIn("explique", titre, nom)
+
+    def test_il_s_appelle_kregg(self):
         dossier = Path(__file__).parent
         for fichier in [*dossier.glob("templates/*.html"), *dossier.glob("static/*.js")]:
-            self.assertIsNone(re.search(r"\b[lL]['’]IA\b", fichier.read_text(encoding="utf-8")), fichier.name)
+            self.assertIsNone(re.search(r"\b[lL]['’]IA\b|Lorelei", fichier.read_text(encoding="utf-8")), fichier.name)
 
 
 class TestMoteurRust(unittest.TestCase):
@@ -1307,7 +1350,7 @@ class TestMoteurRust(unittest.TestCase):
 
 
 class TestPartieContreIA(unittest.TestCase):
-    """ia/partie.py et ia/reflexion.py, comme la page « Jouer contre Lorelei » les utilise."""
+    """ia/partie.py et ia/reflexion.py, comme la page « Jouer contre Kregg » les utilise."""
 
     def setUp(self):
         sys.path.insert(0, str(Path(__file__).parent / "ia"))
@@ -1381,10 +1424,10 @@ class TestPartieContreIA(unittest.TestCase):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))
         avant = self.partie.etat()
         bots.bot_simple(self.partie.m, 1)
-        self.assertEqual(avant, self.partie.etat())              # le joueur ne voit pas ceux de Lorelei
+        self.assertEqual(avant, self.partie.etat())              # le joueur ne voit pas ceux de Kregg
         avant = self.partie.situation()
         bots.bot_simple(self.partie.m, 0)
-        self.assertEqual(avant, self.partie.situation())         # et Lorelei ne voit pas ceux du joueur
+        self.assertEqual(avant, self.partie.situation())         # et Kregg ne voit pas ceux du joueur
 
     def test_achat_interdit(self):
         self.partie.nouvelle(json.dumps({**self.depart, "graine": 1}))

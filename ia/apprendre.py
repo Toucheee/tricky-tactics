@@ -1,10 +1,10 @@
-"""Entraîne Lorelei avec le moteur Rust et la carte graphique, sans internet et sans Claude.
+"""Entraîne Kregg avec le moteur Rust et la carte graphique, sans internet et sans Claude.
 
-    python apprendre.py 60        s'entraîne 60 minutes, en reprenant là où elle en était
+    python apprendre.py 60        s'entraîne 60 minutes, en reprenant là où il en était
 
 On peut arrêter à tout moment avec Ctrl+C : la dernière version enregistrée est gardée.
-Méthode : PPO, écrit ici en entier. À chaque leçon, Lorelei joue des milliers de matchs contre
-elle-même et ses anciennes versions, puis renforce les décisions qui ont mieux marché que prévu.
+Méthode : PPO, écrit ici en entier. À chaque leçon, Kregg joue des milliers de matchs contre
+lui-même et ses anciennes versions, puis renforce les décisions qui ont mieux marché que prévu.
 """
 
 import ctypes
@@ -26,7 +26,7 @@ DOSSIER = Path(__file__).parent / "resultats"
 MATCHS = 4096                   # matchs par leçon
 FILS = 11
 PAQUET = 16384                  # décisions étudiées à la fois
-PASSAGES = 3                    # combien de fois elle relit chaque leçon
+PASSAGES = 3                    # combien de fois il relit chaque leçon
 LECONS_PAR_VERSION = 60
 ENTROPIE = (0.012, 0.004)       # l'envie d'essayer autre chose, au début puis à la fin
 VITESSE = (4e-4, 1e-4)          # la taille des corrections, au début puis à la fin
@@ -125,7 +125,7 @@ def etudier(reseau, optimiseur, lecons, entropie, carte):
             optimiseur.step()
             ecarts.append(((r - 1) - rapport).mean().detach())
             melanges.append(torch.stack([melange.detach(), erreur.detach()]))
-        if torch.stack(ecarts[-5:]).mean() > 0.03:      # elle change trop vite : on passe à la suite
+        if torch.stack(ecarts[-5:]).mean() > 0.03:      # il change trop vite : on passe à la suite
             break
     m = torch.stack(melanges).mean(0)
     return float(torch.stack(ecarts).mean()), float(m[0]), float(m[1])
@@ -152,7 +152,7 @@ def main(minutes):
             part = (time.time() - debut) / (minutes * 60)
             for g in optimiseur.param_groups:
                 g["lr"] = VITESSE[0] + (VITESSE[1] - VITESSE[0]) * part
-            # Un match sur deux contre elle-même, sinon contre une ancienne version (souvent récente).
+            # Un match sur deux contre lui-même, sinon contre une ancienne version (souvent récente).
             choisies = [hasard] + random.sample(anciennes[-4:], min(2, len(anciennes))) + random.sample(anciennes, min(5, len(anciennes)))
             adversaires = [0 if random.random() < 0.5 else 1 if random.random() < 0.05 else random.randint(2, len(choisies))
                            for _ in range(MATCHS)]

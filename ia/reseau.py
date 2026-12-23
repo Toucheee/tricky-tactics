@@ -1,4 +1,4 @@
-"""Le cerveau de Lorelei, en version simple et rapide (sans PyTorch), pour jouer des matchs.
+"""Le cerveau de Kregg, en version simple et rapide (sans PyTorch), pour jouer des matchs.
 
 Deux petits réseaux : un pour choisir, un pour estimer ses chances de gagner.
 """
@@ -32,7 +32,7 @@ class Cerveau:
         return e / e.sum()
 
     def chances(self, vue):
-        """Ses chances de gagner le match, de 0 à 1, selon elle."""
+        """Ses chances de gagner le match, de 0 à 1, selon lui."""
         return float(np.clip((self.passer(self.note, vue)[0] + 1) / 2, 0, 1))
 
     def bot(self, generateur, sur=False):

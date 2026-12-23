@@ -1,9 +1,10 @@
-// La page « Matchs commentés » : chaque décision de Lorelei, ce qu'elle a hésité à faire, et ce qui l'a poussée.
-// Elle joue les deux camps. Le camp bleu est toujours en bas.
-const vueMatch = { carte: "", unite: "", tri: "suspens", lecture: null };
-const lieu = (camp, n) => (camp ? [4 - (n % 5), 3 - Math.floor(n / 5)] : [n % 5, 4 + Math.floor(n / 5)]);
+// La page « Matchs commentés » : un match montré comme dans le jeu, et à côté chaque décision de Kregg expliquée.
+// Il joue les deux camps. On choisit lequel est en bas de l'écran, comme quand on joue.
+const vueMatch = { carte: "", unite: "", tri: "suspens", lecture: null, bas: 0 };
+const lieuBleu = (camp, n) => (camp ? [4 - (n % 5), 3 - Math.floor(n / 5)] : [n % 5, 4 + Math.floor(n / 5)]);   // le bleu en bas
+const lieu = (camp, n) => lieuBleu(camp === vueMatch.bas ? 0 : 1, n);                                             // comme à l'écran
 const nomLieu = (camp, n) => nomCase(...lieu(camp, n));
-const CAMP = ["bleue", "rouge"];
+const CAMP = ["bleu", "rouge"];
 
 // Une décision en clair. c = [genre, unité, quoi]
 function direCoup(camp, [genre, u, quoi]) {
@@ -18,13 +19,14 @@ function iconeCoup([genre, u, quoi]) {
   return el("span", { class: "icone-coup" }, el("img", { src: image, alt: "" }), genre === 5 ? el("i", {}, "↔") : null);
 }
 
+// Une unité debout sur sa case, comme dans le jeu : barre de vie, losange des améliorations, Gear au-dessus.
 function pionMatch(camp, [u, , tiers, gear], classe = "") {
-  const nom = G.noms[u], t = [1, 2, 3].filter((i) => tiers >> (i - 1) & 1);
-  return el("div", { class: `pion ${camp ? "rouge" : ""} ${classe}`, "data-aide": `${nom}\n${t.length ? "Améliorations : " + t.map((i) => "T" + i).join(", ") : "Aucune amélioration"}${gear ? `\nGear : ${NOM_GEAR(G.gears[gear - 1])}` : ""}` },
-    portrait(nom, ""), gear ? imageGear(G.gears[gear - 1], "gear-pose") : null, el("span", { class: "tiers" }, t.map((i) => imageTier(nom, i, ""))));
+  const nom = G.noms[u], t = [1, 2, 3].filter((i) => tiers >> (i - 1) & 1), rendu = D.rendus[nom];
+  return el("div", { class: `debout ${camp === vueMatch.bas ? "" : "adverse"} ${classe}`, "data-aide": `${nom}, Kregg ${camp ? "rouge" : "bleu"}\n${t.length ? t.map((i) => `T${i} : ${D.textes[nom][i - 1]}`).join("\n") : "Aucune amélioration"}${gear ? `\nGear : ${NOM_GEAR(G.gears[gear - 1])}` : ""}` },
+    rendu ? el("img", { class: "corps-u", src: rendu, alt: "" }) : portrait(nom, "corps-u"), el("i", { class: "vie" }), el("i", { class: "losange n" + t.length }), gear ? imageGear(G.gears[gear - 1], "gear-porte") : null);
 }
 
-// Le match, étape par étape : ce que voit celle qui décide.
+// Le match, étape par étape : ce que voit celui qui décide.
 function etapesDuMatch(m) {
   const etapes = [];
   let dernieres = m.depart;
@@ -39,38 +41,51 @@ function etapesDuMatch(m) {
 
 const coeursMatch = (n) => el("span", { class: "coeurs", "aria-label": n + " cœurs" }, [0, 1, 2].map((i) => el("i", { class: i < n ? "" : "perdu-coeur" }, "♥")));
 const barresChoix = (lignes) => el("ul", { class: "barres" }, lignes.map(([icones, texte, v, choisi]) => el("li", { class: choisi ? "choisi" : null }, icones, el("span", {}, texte), el("b", {}, pourcent(v)), el("div", {}, el("i", { style: `width:${Math.max(1, v * 100)}%` })))));
-const surete = (bits) => (bits < 0.5 ? "Sûre d'elle." : `Elle hésite, comme entre ${Math.max(2, Math.round(2 ** bits))} choix.`);
+const surete = (bits) => (bits < 0.5 ? "Sûr de lui." : `Il hésite, comme entre ${Math.max(2, Math.round(2 ** bits))} choix.`);
 
-// Ce qui l'a poussée ou retenue, du plus fort au plus faible.
+// Ce qui l'a poussé ou retenu, en phrases. Kregg refait son choix en cachant un élément à la fois : l'écart est ce que l'élément pesait.
 function raisonsDe(e) {
-  const noms = ["la carte", "le score", "son énergie et ses relances", "ses autres cartes en main"];
-  const lignes = e.c[12].filter((r) => Math.abs(r[2]) >= 0.005 || Math.abs(r[3]) >= 0.005);
-  if (!lignes.length) return el("p", { class: "aide" }, "Rien ne pèse nettement : aucun élément ne change son choix à lui seul.");
-  return el("div", { class: "defile" }, el("table", { class: "liste raisons" }, el("tr", {}, el("th", {}, "Élément"), el("th", { "data-aide": "Son envie\nDe combien de points l'élément augmente ou réduit son envie de jouer ce coup" }, "Son envie"), el("th", { "data-aide": "Ses chances\nDe combien de points l'élément change ses chances estimées de gagner le match" }, "Ses chances")),
-    lignes.map(([j, u, envie, espoir]) => el("tr", {}, el("td", {}, j < 12 ? el("span", { class: "unite-lien" }, portrait(G.noms[u]), `${G.noms[u]} ${j < 6 ? "(à elle)" : "(en face)"}`) : noms[j - 12][0].toUpperCase() + noms[j - 12].slice(1)),
-      el("td", { class: "n" }, points(envie)), el("td", { class: "n" }, points(espoir))))));
+  const quoi = (j, u) => (j < 6 ? `${G.noms[u]} dans son deck` : j < 12 ? `${G.noms[u]} en face` : ["la carte", "le score", "son énergie et ses relances", "ses autres cartes en main"][j - 12]);
+  const lignes = e.c[12].filter((r) => Math.abs(r[2]) >= 0.005 || Math.abs(r[3]) >= 0.005), fortes = lignes.filter((r) => Math.abs(r[2]) >= 0.03).slice(0, 4);
+  const pousse = (plusieurs, v) => (v > 0 ? (plusieurs ? "l'y poussent" : "l'y pousse") : plusieurs ? "l'en retiennent" : "l'en retient") + (Math.abs(v) > 0.25 ? "" : " un peu");
+  const majuscule = (t) => t[0].toUpperCase() + t.slice(1);
+  return [fortes.length ? el("ul", { class: "motifs" }, fortes.map(([j, u, envie]) => el("li", { class: envie > 0 ? "pour" : "malgre" }, j < 12 ? portrait(G.noms[u]) : null, el("span", {}, `${majuscule(quoi(j, u))} ${pousse(j === 15, envie)}`), el("b", {}, points(envie, 0)))))
+    : el("p", { class: "aide" }, "Aucun élément ne change son choix à lui seul."),
+  lignes.length ? el("details", {}, el("summary", {}, "Tous les chiffres"), el("div", { class: "defile" }, el("table", { class: "liste raisons" }, el("tr", {}, el("th", {}, enTeteAide("Élément", "Ce que Kregg voit. Il refait son choix en le cachant, pour savoir combien il pèse.")), el("th", {}, enTeteAide("Son envie", "De combien de points l'élément augmente ou réduit son envie de jouer ce coup.")), el("th", {}, enTeteAide("Ses chances", "De combien de points l'élément change ses chances estimées de gagner le match."))),
+    lignes.map(([j, u, envie, espoir]) => el("tr", {}, el("td", {}, j < 12 ? el("span", { class: "unite-lien" }, portrait(G.noms[u]), `${G.noms[u]} ${j < 6 ? "(à lui)" : "(en face)"}`) : majuscule(quoi(j, u))), el("td", { class: "n" }, points(envie)), el("td", { class: "n" }, points(espoir))))))) : null];
 }
 
-function panneauCoup(m, e) {
-  const [, camp, genre, u, quoi, energie, relances, main, chance, part, entropie, autres] = e.c, coup = [genre, u, quoi];
-  return [el("h2", {}, iconeCoup(coup), direCoup(camp, coup)), el("p", { class: "aide" }, `Lorelei ${CAMP[camp]}, manche ${e.manche}. ${energie} énergie, ${relances} relance${relances > 1 ? "s" : ""}.`),
-    el("h3", {}, "Ce qu'elle a envisagé"), barresChoix([[iconeCoup(coup), direCoup(camp, coup), part, true], ...autres.map((a) => [iconeCoup(a), direCoup(camp, a), a[3], false])]),
-    el("p", { class: "aide" }, surete(entropie), part < Math.max(0, ...autres.map((a) => a[3])) ? " Ce n'était pas son premier choix : dans ces matchs, elle tire au sort selon ses envies, pour varier." : ""),
-    el("div", { class: "chances" }, el("span", {}, "Elle pense gagner le match à ", el("b", {}, pourcent(chance))), el("div", {}, el("i", { style: `width:${chance * 100}%` }))),
-    el("h3", { style: "margin-top:16px" }, "Pourquoi"), raisonsDe(e),
-    el("h3", { style: "margin-top:16px" }, "Ses cartes"), el("div", { class: "main-ia" }, main.map((x) => (G.noms[x] ? el("span", {}, portrait(G.noms[x], ""), el("small", {}, G.noms[x])) : el("span", { class: "vide" }, el("small", {}, "vide")))),
-      m.gears[camp].filter((g) => g && !e.mienne.some((a) => a[3] === g)).map((g) => el("span", {}, imageGear(G.gears[g - 1], ""), el("small", {}, NOM_GEAR(G.gears[g - 1])))))];
+// Ce que ses autres matchs en disent : cette place, ce Gear ou cette amélioration, contre l'autre choix envisagé.
+function enGeneral(e, unites) {
+  const [genre, u, quoi] = e.c.slice(2, 5), pose = [2, 5].includes(genre), sujet = pose ? "cases" : { 3: "tiers", 4: "gears" }[genre];
+  if (!sujet || !G.noms[u]) return null;
+  const memes = e.c[11].filter((a) => a[1] === u && a[2] !== quoi && (pose ? [2, 5].includes(a[0]) : a[0] === genre)), a = genre === 3 ? quoi - 1 : quoi, b = memes.length ? (genre === 3 ? memes[0][2] - 1 : memes[0][2]) : null;
+  if (genre === 3 && e.mienne.find((x) => x[0] === u)?.[2]) return null;       // les chiffres ne portent que sur la première amélioration
+  const x = expliquer({ i: u, p: POURQUOI.unites[u], fiche: unites[u], unites }, sujet, a, b);
+  if (x.vide) return null;
+  return [el("h3", {}, "Dans ses autres matchs"), el("p", { class: "aide" }, x.verdict), el("ul", { class: "motifs" }, [...x.raisons.slice(0, 2).map(([, sens, t]) => el("li", { class: sens === true ? "pour" : sens === false ? "malgre" : null }, t)), ...x.suite.slice(0, 1).map((t) => el("li", {}, t))]),
+    el("p", {}, el("a", { href: `#labo/pourquoi/${encodeURIComponent(G.noms[u])}/${sujet}/${a}${b === null ? "" : "/" + b}` }, "Voir en détail"))];
+}
+
+function panneauCoup(m, e, unites) {
+  const [, camp, genre, u, quoi, , , , chance, part, entropie, autres] = e.c, coup = [genre, u, quoi];
+  return [el("h2", {}, iconeCoup(coup), direCoup(camp, coup)), el("p", { class: "aide" }, `Kregg ${CAMP[camp]}, manche ${e.manche}.`),
+    el("h3", {}, "Ce qu'il a envisagé"), barresChoix([[iconeCoup(coup), direCoup(camp, coup), part, true], ...autres.map((a) => [iconeCoup(a), direCoup(camp, a), a[3], false])]),
+    el("p", { class: "aide" }, surete(entropie), part < Math.max(0, ...autres.map((a) => a[3])) ? " Ce n'était pas son premier choix : dans ces matchs, il tire au sort selon ses envies, pour varier." : ""),
+    el("div", { class: "chances" }, el("span", {}, "Il pense gagner le match à ", el("b", {}, pourcent(chance))), el("div", { class: camp ? "rouge" : null }, el("i", { style: `width:${chance * 100}%` }))),
+    el("h3", {}, "Ce qui le décide"), raisonsDe(e), enGeneral(e, unites)];
 }
 
 function panneauCombat(m, e) {
-  const c = e.combat, lien = "#" + [G.cartes[m.carte], ...c.equipes.flatMap((equipe, camp) => equipe.map(([u, n, t, g]) => [G.noms[u], ...lieu(camp, n), [1, 2, 3].filter((i) => t >> (i - 1) & 1).join(""), g ? G.gears[g - 1] : ""].join(".")))].map(encodeURIComponent).join("~");
+  const c = e.combat, lien = "#" + [G.cartes[m.carte], ...c.equipes.flatMap((equipe, camp) => equipe.map(([u, n, t, g]) => [G.noms[u], ...lieuBleu(camp, n), [1, 2, 3].filter((i) => t >> (i - 1) & 1).join(""), g ? G.gears[g - 1] : ""].join(".")))].map(encodeURIComponent).join("~");
   const gagnant = c.gagnant, perdant = gagnant < 0 ? -1 : 1 - gagnant, p = perdant < 0 ? null : c.camps[perdant];
-  return [el("h2", {}, el("span", { class: "icone-coup combat" }, icone("b-combat")), gagnant < 0 ? "Combat nul" : `Lorelei ${CAMP[gagnant]} gagne le combat`),
-    el("p", { class: "aide" }, `Manche ${e.manche}, ${virgule(c.duree / 1000)} s. Avant le combat, la bleue pensait gagner le match à ${pourcent(c.camps[0][7])}, la rouge à ${pourcent(c.camps[1][7])}.`),
-    p && p[3] ? el("p", { class: "note" }, p[4] ? `La ${CAMP[perdant]} pouvait gagner : ${p[4]} autre${p[4] > 1 ? "s" : ""} place${p[4] > 1 ? "s" : ""} sur ${p[3]} essayées suffisai${p[4] > 1 ? "en" : ""}t${p[5] !== 255 ? `, par exemple ${G.noms[p[5]]} en ${nomLieu(perdant, p[6])}` : ""}.` : `Aucune des ${p[3]} autres places essayées, une unité à la fois, ne sauvait la ${CAMP[perdant]}.`) : null,
-    c.autre !== c.gagnant ? el("p", { class: "note" }, `Combat fragile : si l'autre camp avait agi en premier, le résultat aurait changé.${c.premier ? " Le simulateur, où la bleue commence, montrera donc une autre fin." : ""}`) : null,
-    el("p", {}, el("a", { class: "gros-bouton", href: D.simulateur + lien }, "Voir ce combat animé")),
-    el("div", { class: "defile" }, el("table", { class: "liste" }, el("tr", {}, ["Unité", "Dégâts", "Reçus", "Soins", "Élim.", "PV à la fin"].map((t) => el("th", {}, t))), c.equipes.flatMap((equipe, camp) => [...equipe].sort((a, b) => b[6] - a[6]).map((a) => el("tr", {},
+  const reste = [0, 1].map((k) => 3 - m.manches.slice(0, e.manche).filter((x) => x.gagnant !== k).length), fini = e.manche === m.manches.length;
+  return [el("h2", {}, el("span", { class: "icone-coup combat" }, icone("b-combat")), gagnant < 0 ? "Combat nul" : `Kregg ${CAMP[gagnant]} gagne le combat${fini ? " et le match" : ""}`), fini ? el("p", {}, `Il lui reste ${Math.max(...reste)} cœur${Math.max(...reste) > 1 ? "s" : ""}.`) : null,
+    el("p", { class: "aide" }, `Manche ${e.manche}, ${virgule(c.duree / 1000)} s. Avant le combat, le bleu pensait gagner le match à ${pourcent(c.camps[0][7])}, le rouge à ${pourcent(c.camps[1][7])}.`),
+    p && p[3] ? el("p", { class: "note" }, p[4] ? `Le ${CAMP[perdant]} pouvait gagner, en connaissant l'équipe d'en face : ${p[4]} autre${p[4] > 1 ? "s" : ""} place${p[4] > 1 ? "s" : ""} sur ${p[3]} essayées suffisai${p[4] > 1 ? "en" : ""}t${p[5] !== 255 ? `, par exemple ${G.noms[p[5]]} en ${nomLieu(perdant, p[6])}` : ""}.` : `Aucune des ${p[3]} autres places essayées, une unité à la fois, ne sauvait le ${CAMP[perdant]}.`) : null,
+    c.autre !== c.gagnant ? el("p", { class: "note" }, "Combat fragile : si l'autre camp avait agi en premier, le résultat aurait changé.") : null,
+    el("p", {}, el("a", { class: "gros-bouton", href: D.simulateur + lien }, "Ouvrir dans le simulateur")),
+    el("div", { class: "defile" }, el("table", { class: "liste" }, el("tr", {}, [["Unité", "Bleu ou rouge : la couleur du bord dit son camp."], ["Dégâts", "Les dégâts qu'elle a faits pendant ce combat."], ["Reçus", "Les dégâts qu'elle a pris."], ["Soins", "Les PV qu'elle a rendus."], ["Élim.", "Les ennemis qu'elle a éliminés."], ["PV à la fin", "Ce qui lui restait, sur son maximum."]].map((t) => el("th", {}, enTeteAide(...t)))), c.equipes.flatMap((equipe, camp) => [...equipe].sort((a, b) => b[6] - a[6]).map((a) => el("tr", {},
       el("td", { style: `border-left:4px solid ${camp ? "#dc4a4b" : "#338ced"}` }, lienUnite(G.noms[a[0]])), [a[6], a[7], a[8], a[9]].map((v) => el("td", { class: "n" }, v)), el("td", { class: "n" }, a[5] ? `${a[10]} / ${a[11]}` : "éliminée"))))))];
 }
 
@@ -80,7 +95,27 @@ PAGES.matchs = async (numero, place) => {
   if (!G.parties.length) return [titre("Matchs commentés", "Pas encore de match à montrer.")];
   let n = G.parties.some((l) => l[0] === +numero) && numero ? +numero : choisir()[0]?.[0] ?? G.parties[0][0];
   let m, etapes, ici = 0;
-  const listeBoite = el("ul", { class: "liste-parties" }), table = el("div"), pensee = el("div", { class: "pensee" });
+  const [unites] = await Promise.all([charger("unites.json"), charger("pourquoi.json").then((p) => { POURQUOI = p; })]);
+  const listeBoite = el("ul", { class: "liste-parties" }), pensee = el("div", { class: "pensee" });
+  // L'écran du jeu. Le cadre du combat reste en place : le recréer le rechargerait à chaque étape.
+  const hautJeu = el("div", { class: "haut-jeu" }), plateau = el("div", { class: "sol" }), basJeu = el("div", { class: "bas-jeu" }), annonce = el("b", { class: "annonce", "aria-hidden": "true" });
+  const film = el("iframe", { class: "film-jeu", title: "Le combat", hidden: true }), ecran = el("div", { class: "ecran-jeu" }, hautJeu, plateau, film, basJeu, annonce);
+  const table = el("div", {}, ecran, el("div", { class: "filtres sous-jeu" }, choix([[0, "Bleu en bas"], [1, "Rouge en bas"]], vueMatch.bas, (v) => { vueMatch.bas = +v; montrer(); }, "De quel côté regarder")));
+  let filmPret = null, mancheVue = null;
+  const recevoir = (ev) => {
+    if (!film.isConnected) { if (filmPret) window.removeEventListener("message", recevoir); return; }
+    if (ev.origin !== location.origin || ev.source !== film.contentWindow) return;
+    if (ev.data === "pret") filmPret.ok();
+    if (ev.data === "fini" && vueMatch.lecture) suivant(900);
+  };
+  async function filmer(m, e) {
+    if (!filmPret) { let ok; const p = new Promise((r) => { ok = r; }); filmPret = { ok, p }; window.addEventListener("message", recevoir); film.src = D.simulateur + "?match"; }
+    const ici0 = ici, n0 = n, bas = vueMatch.bas;
+    await filmPret.p;
+    if (ici !== ici0 || n !== n0 || bas !== vueMatch.bas || !film.isConnected) return;
+    const equipes = e.combat.equipes.flatMap((equipe, camp) => equipe.map(([u, k, t, g]) => { const [x, y] = lieuBleu(camp, k); return { nom: G.noms[u], x, y, tiers: [1, 2, 3].filter((i) => t >> (i - 1) & 1), gear: g ? G.gears[g - 1] : null }; }));
+    film.contentWindow.postMessage({ carte: G.cartes[m.carte], equipes, premier: e.combat.premier, tourne: vueMatch.bas === 1, jeu: true }, location.origin);
+  }
 
   const lister = () => {
     const l = choisir();
@@ -103,44 +138,69 @@ PAGES.matchs = async (numero, place) => {
     montrer();
   }
   function montrer() {
-    const e = etapes[ici], finies = m.manches.slice(0, e.manche - 1), carte = D.plateaux[G.cartes[m.carte]];
+    const e = etapes[ici], bas = vueMatch.bas, finies = m.manches.slice(0, e.manche - 1), dessin = D.plateaux[G.cartes[m.carte]], carte = bas ? [...dessin].reverse().map((l) => [...l].reverse().join("")) : dessin;
+    const plaque = (camp) => el("div", { class: "plaque" }, el("span", { class: "tete" + (camp ? " rouge" : "") }, "K"), el("div", {}, el("b", {}, "Kregg " + CAMP[camp]), coeursMatch(3 - finies.filter((c) => c.gagnant !== camp).length)));
+    hautJeu.replaceChildren(plaque(1 - bas), el("div", { class: "plaque droite" }, el("b", {}, "Manche " + e.manche), el("span", {}, e.combat ? `${virgule(e.combat.duree / 1000)} s` : "Préparation")));
+    film.hidden = !e.combat; plateau.style.visibility = e.combat ? "hidden" : "";
+    ecran.classList.toggle("en-combat", Boolean(e.combat));
+
+    // --- Le plateau
     const cases = [0, 1, 2, 3, 4, 5, 6, 7].map((y) => [0, 1, 2, 3, 4].map((x) => { const td = el("td", {}, carte[y][x] !== "." ? icone("t-" + carte[y][x], "terrain") : null); td.dataset.nom = nomCase(x, y); return td; }));
-    const poser = (camp, u, classe) => { const [x, y] = lieu(camp, u[1]); cases[y][x].append(pionMatch(camp, u, classe)); };
-    if (e.combat) e.combat.equipes.forEach((equipe, camp) => equipe.forEach((u) => poser(camp, u, u[5] ? "" : "elimine")));
-    else {
+    if (!e.combat) {
+      const deja = new Set(e.manche > 1 ? m.manches[e.manche - 2].equipes[e.camp].map((u) => u[0]) : []);
+      const poser = (camp, u, classe) => { const [x, y] = lieu(camp, u[1]); cases[y][x].append(pionMatch(camp, u, classe)); if (camp === e.camp && !deja.has(u[0]) && classe !== "part") cases[y][x].classList.add("neuve"); };
       e.autre.forEach((u) => poser(1 - e.camp, u, ""));
-      e.mienne.forEach((u) => poser(e.camp, u, e.c[2] === 5 && u[0] === e.c[3] ? "elimine" : ""));
-      if (e.c[2] === 2 || e.c[2] === 5) poser(e.camp, [e.c[3], e.c[4], e.c[2] === 5 ? e.mienne.find((u) => u[0] === e.c[3])[2] : 0, 0], "fantome");
+      e.mienne.forEach((u) => poser(e.camp, u, e.c[2] === 5 && u[0] === e.c[3] ? "part" : ""));
+      if (e.c[2] === 2 || e.c[2] === 5) poser(e.camp, [e.c[3], e.c[4], ...(e.c[2] === 5 ? e.mienne.find((u) => u[0] === e.c[3]).slice(2) : [0, 0])], "arrive");
       const cible = [3, 4].includes(e.c[2]) && e.mienne.find((u) => u[0] === e.c[3]);
       if (cible) { const [x, y] = lieu(e.camp, cible[1]); cases[y][x].classList.add("visee"); }
     }
-    const bandeau = (camp) => el("div", { class: "bandeau" + (camp ? " rouge" : "") }, el("b", {}, "Lorelei " + CAMP[camp]), coeursMatch(3 - finies.filter((c) => c.gagnant !== camp).length),
-      el("span", {}, e.combat ? "équipe du combat" : e.camp === camp ? "elle joue" : e.manche === 1 ? "au départ" : "vue au dernier combat"));
-    const vu = el("table", { id: "vu", class: "grille", "aria-label": "Plateau" }, el("tbody", {}, cases.map((l) => el("tr", {}, l))));
-    table.replaceChildren(bandeau(1), vu, bandeau(0), el("p", { class: "aide" }, el("a", { href: "#cartes/" + encodeURIComponent(G.cartes[m.carte]) }, G.cartes[m.carte])));
+    plateau.replaceChildren(el("table", { id: "vu", class: "grille", "aria-label": "Plateau" }, el("tbody", {}, cases.map((l) => el("tr", {}, l)))));
+
+    // --- Le bas de l'écran : la main, l'énergie, les relances, les Gears et GO, de celui qui joue
+    if (e.combat) { basJeu.replaceChildren(plaque(bas)); filmer(m, e); }
+    else {
+      const [, camp, genre, u, quoi, energie, relances, main] = e.c, jouee = [2, 3, 6].includes(genre) ? main.indexOf(u) : -1, dispo = m.gears[camp].filter((g) => g && !e.mienne.some((a) => a[3] === g));
+      basJeu.replaceChildren(plaque(bas), el("span", { class: "aqui" + (camp ? " rouge" : "") }, `Kregg ${CAMP[camp]} joue`),
+        el("div", { class: "main-jeu" }, main.map((x, i) => (G.noms[x] ? el("div", { class: "carte-jeu" + (i === jouee ? " joue" : ""), "data-aide": `${G.noms[x]}\n${e.mienne.some((a) => a[0] === x) ? "Déjà posée : la carte sert à l'améliorer" : "Coûte " + unites[x].cout}` }, portrait(G.noms[x], ""), el("b", {}, unites[x].cout), el("small", {}, G.noms[x])) : el("div", { class: "carte-jeu vide" })))),
+        el("div", { class: "energie-jeu", "data-aide": `Énergie : ${energie}` }, el("b", {}, energie), el("div", {}, el("i", { style: `width:${Math.min(100, energie * 10)}%` }))),
+        el("div", { class: "relances-jeu" + (genre === 1 ? " joue" : ""), "data-aide": `Relances : ${relances}` }, icone("b-relancer"), el("b", {}, relances)),
+        el("div", { class: "etui", "data-aide": "Ses Gears pas encore donnés" }, dispo.map((g) => el("span", { class: genre === 4 && quoi === g ? "joue" : null, "data-aide": `${NOM_GEAR(G.gears[g - 1])}\n${D.effets_gears[G.gears[g - 1]] ?? ""}` }, imageGear(G.gears[g - 1], "")))),
+        el("div", { class: "go-jeu" + (genre === 0 ? " joue" : "") }, "GO"));
+    }
+    if (mancheVue !== n + "/" + e.manche && !e.combat) { annonce.textContent = "Manche " + e.manche; annonce.style.animation = "none"; void annonce.offsetWidth; annonce.style.animation = ""; }
+    mancheVue = n + "/" + e.manche;
 
     const bouton = (id, texte, f, eteint) => el("button", { type: "button", "aria-label": texte, title: texte, disabled: eteint, onclick: f }, icone(id));
-    const film = el("div", { class: "fil" }, m.manches.map((c, i) => [0, 1].map((camp) => el("div", { class: "tour" + (camp ? " rouge" : "") }, el("b", {}, camp ? "" : "Manche " + (i + 1)),
+    const fil = el("div", { class: "fil" }, m.manches.map((c, i) => [0, 1].map((camp) => el("div", { class: "tour" + (camp ? " rouge" : "") }, el("b", {}, camp ? "" : "Manche " + (i + 1)),
       etapes.map((x, k) => [x, k]).filter(([x]) => x.manche === i + 1 && (x.combat ? camp === 1 : x.camp === camp)).map(([x, k]) => { const nom = x.combat ? "Combat" : direCoup(x.camp, x.c.slice(2, 5)); return el("button", { type: "button", "aria-label": nom, "data-aide": nom, "aria-current": k === ici ? "true" : null, onclick: () => { arreter(); aller(k); } }, x.combat ? el("span", { class: "icone-coup signe combat" }, icone("b-combat")) : iconeCoup(x.c.slice(2, 5))); })))));
     const ancien = pensee.querySelector(".fil")?.scrollTop ?? 0;
     pensee.replaceChildren(...[el("div", { class: "barre", id: "lecteur" }, el("button", { type: "button", "aria-label": "Coup précédent", disabled: ici === 0, onclick: () => { arreter(); aller(ici - 1); } }, "◀\uFE0E"),
       bouton(vueMatch.lecture ? "b-pause" : "b-lire", vueMatch.lecture ? "Pause" : "Lire le match", lire), el("button", { type: "button", "aria-label": "Coup suivant", disabled: ici === etapes.length - 1, onclick: () => { arreter(); aller(ici + 1); } }, "▶\uFE0E"),
-      el("span", { class: "aide" }, `Étape ${ici + 1} sur ${etapes.length}`)), film, e.combat ? panneauCombat(m, e) : panneauCoup(m, e)].flat(9).filter(Boolean));
-    film.scrollTop = ancien;
-    const actif = film.querySelector("[aria-current]"), h = actif.offsetTop - film.offsetTop;
-    if (h < film.scrollTop || h > film.scrollTop + film.clientHeight - 40) film.scrollTop = h - film.clientHeight / 2;
+      el("span", { class: "aide" }, `Étape ${ici + 1} sur ${etapes.length}`)), fil, e.combat ? panneauCombat(m, e) : panneauCoup(m, e, unites)].flat(9).filter(Boolean));
+    fil.scrollTop = ancien;
+    const actif = fil.querySelector("[aria-current]"), h = actif.offsetTop - fil.offsetTop;
+    if (h < fil.scrollTop || h > fil.scrollTop + fil.clientHeight - 40) fil.scrollTop = h - fil.clientHeight / 2;
   }
-  function arreter() { clearInterval(vueMatch.lecture); vueMatch.lecture = null; }
+  // Lire le match : 1,5 s par décision. Un combat se regarde jusqu'au bout (son cadre prévient quand il est fini).
+  function arreter() { clearTimeout(vueMatch.lecture); vueMatch.lecture = null; }
+  function suivant(delai) {
+    clearTimeout(vueMatch.lecture);
+    vueMatch.lecture = setTimeout(() => {
+      if (!table.isConnected || ici === etapes.length - 1) { arreter(); if (table.isConnected) montrer(); return; }
+      suivant(etapes[ici + 1].combat ? 180000 : 1500);
+      aller(ici + 1);
+    }, delai);
+  }
   function lire() {
     if (vueMatch.lecture) { arreter(); montrer(); return; }
     if (ici === etapes.length - 1) ici = -1;
-    vueMatch.lecture = setInterval(() => { if (!table.isConnected || ici === etapes.length - 1) { arreter(); if (table.isConnected) montrer(); } else aller(ici + 1); }, 1500);
-    aller(ici + 1);
+    suivant(0);
   }
   PAGES.matchs.touche = (pas) => { arreter(); aller(ici + pas); };
   const filtre = (cleFiltre, options, nom) => liste(options, vueMatch[cleFiltre], (v) => { vueMatch[cleFiltre] = v; lister(); }, nom);
   await ouvrir(n, +place || 0);
-  return [titre("Matchs commentés", "Lorelei contre elle-même. Pour chaque décision : ce qu'elle a envisagé, ce qui l'a poussée, et ses chances estimées. Quand elle change plusieurs fois une unité de place, seule la dernière est montrée."),
+  return [titre("Matchs commentés", "Kregg contre lui-même, comme dans le jeu. Pour chaque décision : ce qu'il a envisagé, ce qui le décide, et ce qu'en disent ses autres matchs. Quand il change plusieurs fois une unité de place, seule la dernière est montrée."),
     el("div", { class: "filtres" }, filtre("tri", [["suspens", "Les plus renversants"], ["surprise", "Les plus surprenants"], ["long", "Les plus longs"], ["numero", "Dans l'ordre"]], "Trier"),
       filtre("carte", [["", "Toutes les cartes"], ...G.cartes.map((c, i) => [i, c])], "Carte"), filtre("unite", [["", "Toutes les unités"], ...G.noms.map((x, i) => [i, x]).sort((a, b) => a[1].localeCompare(b[1]))], "Unité")),
     el("div", { class: "table-matchs" }, listeBoite, table, pensee)];

@@ -1,9 +1,9 @@
-//! Lorelei réfléchit : elle essaie des façons de jouer dans le simulateur, comme un moteur d'échecs.
+//! Kregg réfléchit : il essaie des façons de jouer dans le simulateur, comme un moteur d'échecs.
 //!
-//! 1. Elle imagine des équipes que l'adversaire pourrait poser, avec ce qu'elle a le droit de savoir.
-//! 2. Pour ses 3 cartes, elle passe en revue tous les achats possibles.
-//! 3. Elle améliore les meilleurs plans (cases, Gears, achats) en simulant les combats.
-//! 4. Elle compare avec ce qu'elle peut espérer en relançant ses cartes.
+//! 1. Il imagine des équipes que l'adversaire pourrait poser, avec ce qu'il a le droit de savoir.
+//! 2. Pour ses 3 cartes, il passe en revue tous les achats possibles.
+//! 3. Il améliore les meilleurs plans (cases, Gears, achats) en simulant les combats.
+//! 4. Il compare avec ce qu'il peut espérer en relançant ses cartes.
 
 use crate::jeu::*;
 use crate::reseau::{prefere, tirer, Cerveau};
@@ -62,7 +62,7 @@ pub fn regles_du_match(r: &Regles, h: &mut Hasard) -> Regles {
 }
 
 /// Les règles vues par un joueur qui ne connaît du deck d'en face que ce qui a été montré.
-fn imaginer_deck(r: &Regles, vue: &Equipe, camp: usize, h: &mut Hasard) -> Regles {
+pub fn imaginer_deck(r: &Regles, vue: &Equipe, camp: usize, h: &mut Hasard) -> Regles {
     let mut r = r.clone();
     let montres: Vec<u8> = vue.liste().iter().map(|p| p.nom).collect();
     let gears: Vec<u8> = vue.liste().iter().filter(|p| p.gear > 0).map(|p| p.gear - 1).collect();
@@ -230,7 +230,7 @@ impl<'a> Recherche<'a> {
         Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new() }
     }
 
-    /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que Lorelei.
+    /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que Kregg.
     /// Si son deck est caché, chaque équipe imaginée complète au hasard ce qu'il a déjà montré.
     fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
         let (autre, styles) = (1 - camp, self.cerveau.adversaires());
@@ -387,7 +387,7 @@ impl<'a> Recherche<'a> {
             base.deplacements = [0; 2];
             base.quittees = [[0; 6]; 2];
             let meilleur = self.chercher(&base, camp, &adversaires, self.reglages.essais, h);
-            // Pour montrer ce qu'elle a comparé : les mêmes équipes adverses pour chaque plan.
+            // Pour montrer ce qu'il a comparé : les mêmes équipes adverses pour chaque plan.
             let mut compares = vec![(meilleur.joueur, meilleur.moyenne())];
             for mut v in std::mem::take(&mut self.vus) {
                 if !memes_achats(&v.joueur, &meilleur.joueur) {
