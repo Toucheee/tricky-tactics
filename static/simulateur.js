@@ -28,6 +28,7 @@
 
   // ---------------------------------------------------------------- État
   let equipes = [], carte = Object.keys(PAGE.cartes)[0];
+  let miroir = false;      // la carte est retournée de gauche à droite
   let armee = null;        // nom de l'unité prise dans la réserve
   let choisie = null;      // unité sélectionnée sur le plateau
   let historique = [];     // pour le bouton Annuler
@@ -36,7 +37,8 @@
   // Le match en cours : decks, cœurs, énergie, main (voir etat-match.js). prete : la carte de la main sur laquelle on vient de cliquer.
   let match = position.vide(), prete = null, apercu = null, conseil = null, panneau = null;
 
-  const lignes = () => PAGE.cartes[carte] || Array(8).fill(".....");
+  const lettres = (nom, retournee) => { const l = PAGE.cartes[nom] || Array(8).fill("....."); return retournee ? l.map((ligne) => [...ligne].reverse().join("")) : l; };
+  const lignes = () => lettres(carte, miroir);
   // Dans les matchs commentés : « tourne » montre le combat depuis le côté rouge, « jeu » dessine les unités comme dans le jeu.
   // Le combat calculé reste le même : seul le dessin change.
   let tourne = false, jeu = false;
@@ -46,34 +48,34 @@
   const libre = (x, y) => !PLEINES.includes(lignes()[y][x]) && !uniteEn(x, y);
   const cout = (e) => PAGE.unites[e.nom].cout * (1 + e.tiers.length);
   const total = (camp) => equipes.filter((e) => e.camp === camp).reduce((s, e) => s + cout(e), 0);
-  const copie = () => ({ carte, equipes: equipes.map((e) => ({ ...e, tiers: [...e.tiers] })), match: structuredClone(match) });
+  const copie = () => ({ carte, miroir, equipes: equipes.map((e) => ({ ...e, tiers: [...e.tiers] })), match: structuredClone(match) });
   const nombre = (n, chiffres = 1) => n.toFixed(chiffres).replace(".", ",");
   const melange = (liste) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
   // N'accepte que des combats corrects (ils peuvent venir d'un lien).
   function verifier(c) {
     if (!c || !PAGE.cartes[c.carte] || !Array.isArray(c.equipes)) return null;
-    const prises = new Set(), bonnes = [];
+    const prises = new Set(), bonnes = [], sol = lettres(c.carte, c.miroir === true);
     for (const e of c.equipes) {
       const x = Number(e.x), y = Number(e.y);
       if (!PAGE.unites[e.nom] || !(Number.isInteger(x) && x >= 0 && x < 5 && Number.isInteger(y) && y >= 0 && y < 8)) continue;
-      if (prises.has(x + "," + y) || PLEINES.includes(PAGE.cartes[c.carte][y][x])) continue;
+      if (prises.has(x + "," + y) || PLEINES.includes(sol[y][x])) continue;
       prises.add(x + "," + y);
       const tiers = [1, 2, 3].filter((n) => (e.tiers || []).includes(n)).slice(0, 2);
       bonnes.push({ nom: e.nom, camp: campDe(y), x, y, tiers, gear: PAGE.gears[e.gear] ? e.gear : null, neuve: Boolean(e.neuve), gearNeuf: Boolean(e.gearNeuf) });
     }
-    return { carte: c.carte, equipes: bonnes, match: position.verifier(c.match, PAGE.kregg) };
+    return { carte: c.carte, miroir: c.miroir === true, equipes: bonnes, match: position.verifier(c.match, PAGE.kregg) };
   }
 
-  // Le combat dans l'adresse de la page : #Classic~Archer.0.7.13.piranha~... Avec un deck, l'état du match suit (voir etat-match.js),
+  // Le combat dans l'adresse de la page : #Classic~Archer.0.7.13.piranha~... Carte retournée : #Classic.m~... Avec un deck, l'état du match suit (voir etat-match.js),
   // et une unité arrivée dans la manche finit par .n (.g si c'est seulement son Gear).
   const enMatch = () => Boolean(match.decks[0] || match.decks[1]);
-  const versLien = () => "#" + [carte, ...equipes.map((e) => [e.nom, e.x, e.y, e.tiers.join(""), e.gear || "", ...(enMatch() && (e.neuve || e.gearNeuf) ? [(e.neuve ? "n" : "") + (e.gearNeuf ? "g" : "")] : [])].join(".")), ...(enMatch() ? [position.ecrire(match, PAGE.kregg)] : [])]
+  const versLien = () => "#" + [carte + (miroir ? ".m" : ""), ...equipes.map((e) => [e.nom, e.x, e.y, e.tiers.join(""), e.gear || "", ...(enMatch() && (e.neuve || e.gearNeuf) ? [(e.neuve ? "n" : "") + (e.gearNeuf ? "g" : "")] : [])].join(".")), ...(enMatch() ? [position.ecrire(match, PAGE.kregg)] : [])]
     .map(encodeURIComponent).join("~");
   function depuisLien(texte) {
     try {
       const [nomCarte, ...reste] = texte.slice(1).split("~").map(decodeURIComponent), etat = reste.find((r) => r[0] === "=");
-      return verifier({ carte: nomCarte, match: etat && position.lire(etat, PAGE.kregg), equipes: reste.filter((r) => r !== etat).map((r) => {
+      return verifier({ carte: nomCarte.replace(/\.m$/, ""), miroir: nomCarte.endsWith(".m"), match: etat && position.lire(etat, PAGE.kregg), equipes: reste.filter((r) => r !== etat).map((r) => {
         const [nom, x, y, tiers, gear, arrivee] = r.split(".");
         return { nom, x, y, tiers: [...(tiers || "")].map(Number), gear, neuve: arrivee?.includes("n"), gearNeuf: arrivee?.includes("g") };
       }) });
@@ -99,7 +101,7 @@
   function charger(c) {
     const bon = verifier(c);
     if (!bon) return;
-    changer(() => { ({ carte, equipes, match } = bon); choisie = prete = null; });
+    changer(() => { ({ carte, miroir, equipes, match } = bon); choisie = prete = null; });
   }
 
   // ---------------------------------------------------------------- Moteur
@@ -151,6 +153,7 @@
   function actualiser() {
     arreter();
     el("carte").value = carte;
+    el("miroir").setAttribute("aria-pressed", String(miroir));
     plan().forEach((ligne, y) => [...ligne].forEach((lettre, x) => {
       const b = caseEn(x, y), e = uniteEn(x, y);
       dessinerTerrain(b, lettre);
@@ -396,7 +399,7 @@
   });
 
   el("carte").addEventListener("change", (e) => changer(() => {
-    carte = e.target.value;
+    carte = e.target.value; miroir = false;
     equipes = equipes.filter((a) => !PLEINES.includes(lignes()[a.y][a.x]));
     if (!equipes.includes(choisie)) choisie = null;
   }));
@@ -413,10 +416,12 @@
     });
     if (perdues) message(`${perdues} unité(s) retirée(s) : un obstacle occupe leur nouvelle case.`);
   });
+  // De gauche à droite : les obstacles et les unités changent de colonne ensemble, donc personne ne tombe sur un obstacle.
+  el("miroir").addEventListener("click", () => changer(() => { miroir = !miroir; for (const e of equipes) e.x = 4 - e.x; }));
   el("annuler").addEventListener("click", () => {
     const ancien = historique.pop();
     if (!ancien) return;
-    ({ carte, equipes, match } = ancien);
+    ({ carte, miroir, equipes, match } = ancien);
     choisie = prete = null;
     actualiser();
   });
@@ -956,7 +961,7 @@
 
   // ---------------------------------------------------------------- Départ
   const premier = depuisLien(location.hash) || verifier(lireMemoire("dernier", null)) || verifier(EXEMPLES["Exemple : 5 contre 5"]);
-  if (premier) ({ carte, equipes, match } = premier);
+  if (premier) ({ carte, miroir, equipes, match } = premier);
   listeGardes();
   actualiser();
   new ResizeObserver(taille).observe(el("plateau"));

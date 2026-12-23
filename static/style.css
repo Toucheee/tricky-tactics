@@ -315,7 +315,7 @@ body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { displ
 .compteur b { min-width: 20px; text-align: center; font: 18px "Lilita One", Verdana, sans-serif; }
 .compteur button { width: 28px; height: 28px; padding: 0; font-size: 17px; line-height: 1; }
 .bascule { background: #2d3543; }
-.bascule[aria-pressed="true"] { color: #14181f; background: var(--jaune); }
+.bascule[aria-pressed="true"], #miroir[aria-pressed="true"] { color: #14181f; background: var(--jaune); }
 .carte-main { position: relative; }
 .carte-main > button:first-child, .carte-vide { display: flex; align-items: center; justify-content: center; position: relative; width: 54px; height: 54px; padding: 2px; }
 .carte-main .cout { width: 20px; height: 22px; padding-top: 2px; font-size: 12px; -webkit-text-stroke-width: 2px; top: 0; right: 0; }

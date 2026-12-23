@@ -17,6 +17,7 @@
   <symbol id="b-corbeille" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></symbol>
   <symbol id="b-annuler" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="M9 4 4 9l5 5M5 9h9a5.500 5.500 0 0 1 0 11H8"/></symbol>
   <symbol id="b-echanger" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="M7 21V4M3 8l4-4 4 4M17 3v17M13 16l4 4 4-4"/></symbol>
+  <symbol id="b-miroir" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="M21 7H4M8 3 4 7l4 4M3 17h17M16 13l4 4-4 4"/></symbol>
   <symbol id="b-des" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 3h18v18H3zM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm8 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-4 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-4 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm8 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
   <symbol id="b-chercher" viewBox="0 0 24 24"><circle fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" cx="10" cy="10" r="6.500"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="m15 15 6 6M10 7v6M7 10h6"/></symbol>
   <symbol id="b-garder" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M3 3h14l4 4v14H3zM7 5v5h9V5zm5 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol>
