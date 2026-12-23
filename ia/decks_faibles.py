@@ -1,7 +1,7 @@
 """Essaie toutes les unités avec toutes les autres, pour trouver des synergies oubliées. Utilisé par nuit_reflexion.py.
 
 De temps en temps, 60 decks affrontent des decks de la meta : quelques-uns des meilleurs connus rejouent ou se mélangent,
-et 40 sont neufs, choisis pour essayer les duos d'unités et les Gears qu'on a le moins vus.
+15 réunissent plusieurs des meilleures synergies trouvées, et les autres essaient ce qu'on a le moins vu.
 Chaque deck a au moins une troupe faible. Le résultat est dans resultats/reflexion/decks-faibles.json.
 """
 
@@ -16,6 +16,7 @@ import moteur
 BASE = Path(__file__).resolve().parent.parent
 NOMS, GEARS = moteur.NOMS[:24], moteur.GEARS[1:]
 DECKS_PAR_BLOC, AU_MOINS = 60, 1
+REJOUES, MELANGES, SYNERGIQUES = 12, 8, 15       # le reste des decks : ce qu'on a le moins vu
 donnees = json.loads((BASE / "static/ia/donnees/decks.json").read_text(encoding="utf-8"))
 usages = json.loads((BASE / "donnees/officiel.json").read_text(encoding="utf-8"))["unites"]
 # Faible : gagne peu dans les matchs de Kregg, ou presque jamais jouée par les vrais joueurs. La moitié des unités.
@@ -63,6 +64,22 @@ def melange(a, b, couts, vues):
     return neuf(couts, vues)
 
 
+def synergique(liste, couts, vues):
+    """Un deck qui réunit plusieurs synergies. liste : des (duo ou couple), les meilleurs."""
+    for _ in range(50):
+        unites, gears = set(), set()
+        for a, b in random.sample(liste, len(liste)):
+            u, g = unites | {c for c in (a, b) if c < 100}, gears | {c - 100 for c in (a, b) if c > 100}
+            if len(u) <= 6 and len(g) <= 2:
+                unites, gears = u, g
+        unites |= set(random.sample([n for n in range(24) if n not in unites], 6 - len(unites)))
+        gears |= set(random.sample([g for g in range(1, 12) if g not in gears], 2 - len(gears)))
+        deck = valide((*unites, *gears), couts)
+        if deck:
+            return deck
+    return neuf(couts, vues)
+
+
 def moyenne(r):
     """La part de matchs gagnés, ramenée vers 45 % quand il y en a peu : un coup de chance ne suffit pas."""
     return (r[1] + 0.45 * 10) / (r[0] + 10)
@@ -85,7 +102,7 @@ class Vivier:
         return total
 
     def synergies(self):
-        """Ce que chaque duo gagne de plus que ses deux cartes séparément, le plus sûr d'abord : [(surplus, matchs, noms)]."""
+        """Ce que chaque duo gagne de plus que ses deux cartes séparément, le plus sûr d'abord : [(note, surplus, part gagnée, matchs, noms, duo)]."""
         seules, tous, points = {}, 0, 0.0
         for d, r in self.decks.items():
             tous, points = tous + r[0], points + r[1]
@@ -98,18 +115,25 @@ class Vivier:
         for (a, b), r in self.par_paire().items():
             surplus = part(r) - part(seules[a]) - part(seules[b]) + points / tous
             # Ramené vers 0 quand il y a peu de matchs, pour ne pas croire un coup de chance.
-            liste.append((surplus * r[0] / (r[0] + 100), surplus, part(r), r[0], f"{nom(a)} + {nom(b)}"))
+            liste.append((surplus * r[0] / (r[0] + 100), surplus, part(r), r[0], f"{nom(a)} + {nom(b)}", (a, b)))
         return sorted(liste, reverse=True)
 
-    def proposer(self, fichier):
-        """Écrit les decks du prochain bloc."""
+    def proposer(self, fichier, connus=False):
+        """Écrit les decks du prochain bloc. connus : seulement les meilleurs, pour les leçons du juge."""
         espoir = lambda d: moyenne(self.decks[d]) + 0.5 / math.sqrt(self.decks[d][0] + 10)
-        choix = sorted(self.decks, key=espoir, reverse=True)[:12]
+        choix = sorted(self.decks, key=espoir, reverse=True)[:REJOUES]
         bons = sorted(self.decks, key=lambda d: moyenne(self.decks[d]), reverse=True)[:40]
         vues = {p: r[0] for p, r in self.par_paire().items()}
-        while len(set(choix)) < DECKS_PAR_BLOC:
-            melanger = len(bons) >= 20 and len(choix) < 20
-            choix.append(melange(*random.sample(bons, 2), self.couts, vues) if melanger else neuf(self.couts, vues))
+        synergies = [s[5] for s in self.synergies()[:15] if s[0] > 0] if self.decks else []
+        if connus and bons:
+            choix = bons
+        while len(set(choix)) < DECKS_PAR_BLOC and not (connus and bons):
+            if len(bons) >= 20 and len(choix) < REJOUES + MELANGES:
+                choix.append(melange(*random.sample(bons, 2), self.couts, vues))
+            elif synergies and len(choix) < REJOUES + MELANGES + SYNERGIQUES:
+                choix.append(synergique(synergies, self.couts, vues))
+            else:
+                choix.append(neuf(self.couts, vues))
             for p in paires(choix[-1]):
                 vues[p] = vues.get(p, 0) + 2
         Path(fichier).write_bytes(bytes(v for d in dict.fromkeys(choix) for v in d))
@@ -134,7 +158,7 @@ class Vivier:
         dire(f"decks essayés : {len(self.decks)} decks, {matchs} matchs contre la meta, {sum(r[1] for r in self.decks.values()) / matchs:.0%} gagnés")
         vues = self.par_paire()
         dire(f"   {len(vues)} duos et couples essayés sur {276 + 264}, le moins vu : {min(r[0] for r in vues.values())} matchs")
-        for _, surplus, part, n, noms in self.synergies()[:10]:
+        for _, surplus, part, n, noms, _ in self.synergies()[:10]:
             dire(f"   synergie {noms} : {surplus * 100:+.0f} points, {part:.0%} sur {n} matchs")
         for d in sorted(self.decks, key=lambda d: moyenne(self.decks[d]), reverse=True)[:8]:
             n, p = self.decks[d]

@@ -76,21 +76,21 @@ def dire(texte):
         f.write(time.strftime("%d/%m %H:%M:%S ") + texte + "\n")
 
 
-def rencontre(a, b, matchs, graine, lecons=None, vivier=None):
-    """Des matchs entre deux joueurs. Rend ce qu'écrit l'arène, ou None en cas de panne."""
+def rencontre(a, b, matchs, graine, lecons=None, vivier=None, noter=True):
+    """Des matchs entre deux joueurs. noter : compter les résultats des decks essayés. Rend ce qu'écrit l'arène, ou None en cas de panne."""
     global bloc_dure
     classe, fils = priorite()
     essayes, joues = DOSSIER / "decks-essayes.bin", DOSSIER / "decks-joues.bin"
     env = {**os.environ, "FILS": str(fils), "META": "1", **({"APRES": str(lecons)} if lecons else {})}
     if vivier:
-        vivier.proposer(essayes)
+        vivier.proposer(essayes, connus=not noter)
         env |= {"DECKS": str(essayes), "JOUES": str(joues)}
     debut = time.time()
     try:
         r = subprocess.run([str(ARENE), str(DOSSIER / "regles.bin"), str(matchs), str(graine), a, b], capture_output=True, text=True,
                            env=env, timeout=min(3600, max(5, arret - debut)), creationflags=classe)
         resultat = json.loads(r.stdout)
-        if vivier:
+        if vivier and noter:
             vivier.noter(joues, essayes)
         bloc_dure = time.time() - debut
         return resultat
@@ -139,12 +139,13 @@ def gachis(r):
     return f" | unités gâchées {inutiles / posees:.1%} | matchs gâchés {perdus / max(1, surs):.0%}" if posees else ""
 
 
-def matchs_rapides(minutes, cerveau):
-    """Beaucoup de matchs vite réfléchis, seulement pour les leçons du juge."""
+def matchs_rapides(minutes, cerveau, vivier):
+    """Beaucoup de matchs vite réfléchis, seulement pour les leçons du juge. Une fois sur deux, avec les meilleurs decks essayés."""
     fin = time.time() + minutes * 60
     while time.time() < fin and reste(2):
         numero = len(list(DOSSIER.glob("rapides-*.bin")))
-        rencontre(f"{cerveau}@{RAPIDE}", f"{cerveau}@{RAPIDE}", 2 * BLOC, 300_000 + numero, DOSSIER / f"rapides-{numero:04d}.bin")
+        rencontre(f"{cerveau}@{RAPIDE}", f"{cerveau}@{RAPIDE}", 2 * BLOC, 300_000 + numero, DOSSIER / f"rapides-{numero:04d}.bin",
+                  vivier if numero % 2 else None, noter=False)
 
 
 def classement(resultats):
@@ -307,7 +308,7 @@ def main(minutes):
     fin_tours, numero = arret - min(0.25 * duree, 130 * 60), 0          # le reste pour la finale
     while time.time() < fin_tours:
         tournoi(min(time.time() + min(TOUR, 0.2 * duree), fin_tours), resultats, garder, cerveau, vivier)
-        matchs_rapides(min(12, 0.04 * minutes), cerveau)
+        matchs_rapides(min(12, 0.04 * minutes), cerveau, vivier)
         noyau.SetPriorityClass(ctypes.c_void_p(-1), priorite()[0])
         numero += 1
         try:
