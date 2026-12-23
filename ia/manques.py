@@ -29,9 +29,9 @@ FILS = int(os.environ.get("FILS") or 7)
 MATCHS = 8192
 
 
-def ouvrir(carte):
+def ouvrir(carte, fichier=SITE):
     """Le cerveau du site sans sa table, son juge et sa table (des zéros s'il n'en a pas encore)."""
-    poids = np.fromfile(SITE, "<f4")
+    poids = np.fromfile(fichier, "<f4")
     reseau = tous.Reseau(int(poids[1]), int(poids[2]))
     ici = 3 + sum(p.numel() for p in reseau.parameters())
     juge = tous.Note(reseau.e, reseau.c).to(carte)
@@ -48,12 +48,15 @@ def matchs(poids, graine):
     return lecons[:n]
 
 
-def main(minutes):
+def main(minutes, fichier=SITE, sortie=tous.DOSSIER / "manques.bin", dire=lambda t: print(t, flush=True)):
+    """fichier : le cerveau de départ. sortie : le même, avec sa nouvelle table."""
     carte = "cuda" if torch.cuda.is_available() else "cpu"
-    poids, juge, e = ouvrir(carte)
+    poids, juge, e = ouvrir(carte, fichier)
     for p in juge.parameters():
         p.requires_grad_(False)
     table = torch.zeros(72, e, device=carte, requires_grad=True)
+    # Le juge a pu apprendre avec des joueurs plus forts que l'instinct, qui joue ici : ce décalage, le même pour tous, est mis à part.
+    niveau = torch.zeros(1, device=carte, requires_grad=True)
     fin, file = time.time() + minutes * 60, queue.Queue(2)
 
     def produire():
@@ -78,9 +81,9 @@ def main(minutes):
             ici = (combien >= a) & (combien <= b)
             texte += f"  {a}-{b} manquantes {float((v - temoin['resultat'])[ici].mean()) * 50:+.1f}"
         return texte
-    print(f"{len(combien)} situations témoins | sans la table : {bilan(None)}", flush=True)
+    dire(f"{len(combien)} situations témoins | sans la table : {bilan(None)}")
     threading.Thread(target=produire, daemon=True).start()
-    optimiseur, debut, reserve, tour = torch.optim.Adam([table], lr=1e-2), time.time(), [], 0
+    optimiseur, debut, reserve, tour = torch.optim.Adam([table, niveau], lr=1e-2), time.time(), [], 0
     while (l := file.get()) is not None:
         reserve = (reserve + [envoyer(l)])[-60:]                 # les derniers matchs, relus plusieurs fois
         part = min(1, (time.time() - debut) / (minutes * 60))
@@ -88,16 +91,16 @@ def main(minutes):
             g["lr"] = 1e-2 * (1 - part) + 1e-4
         for d in [reserve[-1]] + random.sample(reserve, min(3, len(reserve))):
             for i in torch.randperm(len(d["resultat"]), device=carte).split(4096):
-                perte = (avis(d, i, table) - d["resultat"][i]).square().mean() + 1e-5 * table.square().sum() / 72
+                perte = (avis(d, i, table) + niveau - d["resultat"][i]).square().mean() + 1e-5 * table.square().sum() / 72
                 optimiseur.zero_grad(set_to_none=True)
                 perte.backward()
                 optimiseur.step()
         tour += 1
         if tour % 10 == 0:
             print(f"{tour * MATCHS} matchs, {time.time() - debut:.0f} s | {bilan(table)}", flush=True)
-    print(f"fin, {tour * MATCHS} matchs | {bilan(table)}", flush=True)
+    dire(f"fin, {tour * MATCHS} matchs | décalage de niveau {float(niveau.detach()) * 50:+.1f} | {bilan(table)}")
     # Une couche comme les autres pour Rust : les poids rangés par sortie, puis les biais (à zéro).
-    np.concatenate([poids, table.detach().t().cpu().numpy().astype("<f4").ravel(), np.zeros(e, "<f4")]).tofile(tous.DOSSIER / "manques.bin")
+    np.concatenate([poids, table.detach().t().cpu().numpy().astype("<f4").ravel(), np.zeros(e, "<f4")]).tofile(sortie)
 
 
 if __name__ == "__main__":

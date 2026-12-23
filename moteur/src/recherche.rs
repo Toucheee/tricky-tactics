@@ -97,6 +97,19 @@ pub fn regles_du_match(r: &Regles, h: &mut Hasard) -> Regles {
     r
 }
 
+/// Deux decks de la meta, à la place des decks au hasard. Les deux premières unités coûtent 7 au plus : c'est l'énergie de départ.
+pub fn decks_de_la_meta(r: &mut Regles, h: &mut Hasard) {
+    for camp in 0..2 {
+        loop {
+            let d = imaginer_deck(r, &Equipe::default(), camp, h);
+            if d.couts[camp][0] + d.couts[camp][1] <= 7 {
+                *r = d;
+                break;
+            }
+        }
+    }
+}
+
 /// Decks comparés pour en imaginer un, et importance des combos dans ce choix.
 const DECKS_COMPARES: usize = 8;
 const COMBOS: f32 = 4.0;

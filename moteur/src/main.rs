@@ -13,7 +13,7 @@ use std::time::Instant;
 
 use moteur::entrainement::{self, LECON, LECON_GENERALE};
 use moteur::jeu::*;
-use moteur::recherche::{instinct, regles_du_match, Etape, Recherche, Reglages};
+use moteur::recherche::{decks_de_la_meta, instinct, regles_du_match, Etape, Recherche, Reglages};
 use moteur::relecture::relire;
 use moteur::reseau::Cerveau;
 
@@ -65,6 +65,8 @@ fn main() {
     let apres = std::env::var("APRES").ok().map(|f| Mutex::new(std::fs::File::create(f).unwrap()));
     // Avec la variable MANQUES (0 à 1) : la part des améliorations que le joueur A n'a pas débloquées, au hasard à chaque match.
     let manques: f32 = std::env::var("MANQUES").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+    // Avec la variable META=1 : un match sur deux se joue avec des decks de la meta, les autres avec des decks au hasard.
+    let meta = std::env::var("META").is_ok_and(|v| v == "1");
     let fils = std::env::var("FILS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let (suivant, debut) = (AtomicUsize::new(0), Instant::now());
     let total = Mutex::new((0.0f32, 0usize, 0usize, 0usize));     // points de A, combats simulés, manches, leçons
@@ -83,7 +85,12 @@ fn main() {
                 h.suivant();
                 let camp_a = n % 2;
                 // Avec des decks au hasard, chaque paire de matchs se joue avec les mêmes, camps échangés.
-                let r = regles_du_match(&r, &mut Hasard(graine.wrapping_mul(977) + n as u64 / 2));
+                let mut r = regles_du_match(&r, &mut Hasard(graine.wrapping_mul(977) + n as u64 / 2));
+                if meta && n / 2 % 2 == 0 {
+                    let mut h = Hasard(graine.wrapping_mul(1313) + n as u64 / 2 + 1);
+                    h.0 = h.suivant();
+                    decks_de_la_meta(&mut r, &mut h);
+                }
                 let mut p = Partie::nouvelle(&r, &mut h);
                 if manques > 0.0 {
                     let mut h = Hasard(graine.wrapping_mul(7919) + n as u64 + 1);

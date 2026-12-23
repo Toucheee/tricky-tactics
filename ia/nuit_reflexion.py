@@ -3,7 +3,9 @@
     python nuit_reflexion.py 480          pendant 480 minutes (ou double-clic sur nuit-reflexion.bat)
 
 1. Un tournoi : plusieurs façons de réfléchir affrontent celle d'aujourd'hui. Les meilleures jouent plus.
-2. Son « juge » (ses chances après un combat) réapprend avec tous ces matchs réfléchis.
+   Un match sur deux se joue avec des decks de la meta (voir meta.py), les autres avec des decks au hasard.
+2. Son « juge » (ses chances après un combat) réapprend avec tous ces matchs réfléchis, sur les cartes à l'endroit et retournées,
+   puis ce que coûtent les améliorations pas débloquées (manques.py).
 3. La finale : la meilleure façon et le nouveau juge contre le Kregg du site.
 
 Rien n'est mis sur le site : le résultat est dans resultats/reflexion/journal.txt, à lire le lendemain.
@@ -23,6 +25,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import manques
 import monde      # noqa: F401  il dit à Python où trouver moteur.py
 import moteur
 import tous
@@ -47,7 +50,7 @@ def dire(texte):
 
 def rencontre(a, b, matchs, graine, lecons=None):
     """Des matchs entre deux joueurs. Rend ce qu'écrit l'arène, ou None en cas de panne."""
-    env = {**os.environ, "FILS": str(FILS), **({"APRES": str(lecons)} if lecons else {})}
+    env = {**os.environ, "FILS": str(FILS), "META": "1", **({"APRES": str(lecons)} if lecons else {})}
     try:
         r = subprocess.run([str(ARENE), str(DOSSIER / "regles.bin"), str(matchs), str(graine), a, b], capture_output=True, text=True,
                            env=env, timeout=3600, creationflags=subprocess.IDLE_PRIORITY_CLASS)
@@ -94,6 +97,13 @@ def classement(resultats):
                  f" | {combats / n:.0f} combats par manche")
 
 
+def retourner(unites, carte):
+    """La même situation, sur la carte retournée de gauche à droite."""
+    unites, case = unites.clone(), unites[..., 3]
+    unites[..., 3] = torch.where(case < 20, case // 5 * 5 + 4 - case % 5, case)
+    return unites, carte.view(-1, 8, 5).flip(2).reshape(-1, 40)
+
+
 def nouveau_juge(minutes):
     """Reprend le juge du site avec les matchs réfléchis de la nuit. Rend le nouveau cerveau, ou None s'il n'est pas meilleur."""
     fichiers = sorted(DOSSIER.glob("lecons-*.bin"))
@@ -116,16 +126,20 @@ def nouveau_juge(minutes):
             ici += p.numel()
     table = poids[ici:]              # ce que coûtent les améliorations manquantes (manques.py) : gardé, mais à réapprendre ensuite
     assert ici <= len(poids), "le cerveau du site n'a pas de juge"
-    avis = lambda d, i: juge(d["unites"][i], d["commun"][i], d["carte"][i])
+
+    def avis(d, i, envers):
+        """envers : vrai pour les situations à retourner."""
+        unites, cases = retourner(d["unites"][i], d["carte"][i])
+        return juge(torch.where(envers[:, None, None], unites, d["unites"][i]), d["commun"][i], torch.where(envers[:, None], cases, d["carte"][i]))
 
     def erreur():
         with torch.no_grad():
-            return sum(float((avis(temoin, i) - temoin["resultat"][i]).square().sum()) for i in torch.arange(len(temoin["resultat"]), device=carte).split(8192)) / len(temoin["resultat"])
+            return sum(float((avis(temoin, i, i % 2 == 0) - temoin["resultat"][i]).square().sum()) for i in torch.arange(len(temoin["resultat"]), device=carte).split(8192)) / len(temoin["resultat"])
     depart = mieux = erreur()
     garde, optimiseur, debut, sans_progres = None, torch.optim.Adam(juge.parameters(), lr=1e-4, weight_decay=1e-5), time.time(), 0
     while time.time() - debut < minutes * 60 and sans_progres < 8:
         for i in torch.randperm(len(cours["resultat"]), device=carte).split(1024):
-            perte = (avis(cours, i) - cours["resultat"][i]).square().mean()
+            perte = (avis(cours, i, torch.rand(len(i), device=carte) < 0.5) - cours["resultat"][i]).square().mean()
             optimiseur.zero_grad(set_to_none=True)
             perte.backward()
             optimiseur.step()
@@ -186,6 +200,8 @@ def main(minutes):
     neuf = None
     try:
         neuf = nouveau_juge(min(20, 0.08 * minutes))
+        if neuf:                                                  # la table des améliorations manquantes dépend du juge
+            manques.main(min(10, 0.02 * minutes), neuf, neuf, dire)
     except Exception as erreur:                                   # la finale doit se jouer même sans nouveau juge
         dire(f"le juge n'a pas pu apprendre : {erreur}")
     if sures:
