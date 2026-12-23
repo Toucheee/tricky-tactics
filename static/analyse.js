@@ -1,12 +1,15 @@
 // Kregg analyse une position en continu, comme un moteur d'échecs. Plusieurs copies cherchent ensemble (cerveau-match.js) et se
 // partagent le travail. Ici, on rassemble leurs idées. La recherche elle-même est dans moteur/src/analyse.rs.
 const analyse = {
-  // Jusqu'à tant de secondes : combien d'équipes adverses pour chercher, et combien pour noter. Le gros en 5 s, le plus fin en 10 s.
-  // Il passe plus tôt à l'étape suivante s'il n'a plus rien à essayer.
-  ETAPES: [[2, 24, 96], [5, 64, 240], [10, 160, 720], [20, 320, 1500], [Infinity, 640, 3000]],
-  LARGE: 5, FIN: 10,          // secondes
-  CALME: 4,                   // après 10 s, il s'arrête quand son meilleur coup n'a pas changé depuis 4 s
-  LIMITE: 45,                 // et de toute façon après 45 s
+  // Jusqu'à tant de secondes : combien d'équipes adverses pour chercher, et combien pour noter. Une première idée tout de suite,
+  // l'essentiel en 3 s, puis des petits ajustements. Il passe plus tôt à l'étape suivante s'il n'a plus rien à essayer.
+  ETAPES: [[0.15, 8, 48], [0.5, 24, 96], [1.1, 64, 240], [2.6, 160, 720], [6, 320, 1500], [Infinity, 640, 3000]],
+  FIN: 3,                     // secondes : son conseil est prêt
+  CALME: 1.5,                 // son meilleur coup est « stable » quand il n'a pas changé depuis ce temps
+  ARRET: 6,                   // après 3 s, il continue les petits ajustements, et s'arrête quand rien n'a changé depuis ce temps
+  LIMITE: 20,                 // ou de toute façon après ce temps
+  TRANCHES: [[0.3, 25], [3, 80], [Infinity, 120]],            // jusqu'à tant de secondes : millisecondes entre deux partages d'idées
+  VOIR: 100,                  // millisecondes entre deux mises à jour de l'écran (la moitié moins souvent ensuite)
   FINALISTES: 8,              // idées notées devant le jury
   UNITE: 7,                   // nombres pour décrire une unité
 
@@ -76,18 +79,23 @@ const analyse = {
       actuel: { chances: part(actuel.chances), manche: part(actuel.manche) } };
   },
 
-  // K : ce que la page donne sur Kregg (app.py). demandes : une fonction (ordre, contenu) par copie. voir(r) reçoit les idées chaque seconde.
-  preparer(K, demandes, voir) {
-    const adresse = (a) => new URL(a, location.href).href, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms)), N = demandes.length;
-    let pret = null, tour = 0, file = Promise.resolve();
-    const charger = () => (pret ??= Promise.all(demandes.map((d) => d("charger", { cerveau: adresse(K.cerveau), moteur: adresse(K.moteur), regles: K.regles }))));
-    async function chercher(position, moi) {
-      await charger();
+  // K : ce que la page donne sur Kregg (app.py). groupes : des équipes de copies, une fonction (ordre, contenu) par copie. Une seule
+  // équipe cherche à la fois. L'autre est prête : une nouvelle position n'attend pas que l'ancienne finisse son calcul. voir(r) reçoit les idées dix fois par seconde.
+  preparer(K, groupes, voir) {
+    const adresse = (a) => new URL(a, location.href).href, dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const equipes = groupes.map((demandes) => ({ demandes, pret: null, travail: null }));
+    let tour = 0, reveiller = () => {};
+    const suivant = () => { reveiller(); return ++tour; };          // l'analyse en cours s'arrête tout de suite, même si elle dormait
+    const charger = (e) => (e.pret ??= Promise.all(e.demandes.map((d) => d("charger", { cerveau: adresse(K.cerveau), moteur: adresse(K.moteur), regles: K.regles }))));
+    async function chercher(position, moi, equipe) {
+      const { demandes } = equipe, N = demandes.length;
+      await charger(equipe);
       if (moi !== tour) return;
+      const arret = new Promise((ok) => { reveiller = ok; }), pause = (ms) => Promise.race([dormir(ms), arret]);
       const graine = Math.floor(Math.random() * 2 ** 31), copies = demandes.map(() => null), fixe = position.mode >= 2;
       await Promise.all(demandes.map((d, rang) => d("analyser", { ...position, graine, rang, copies: N })));
       const debut = performance.now(), temps = () => (performance.now() - debut) / 1000;
-      let fini = false, meilleure = "", depuis = 0, idees = null, version = 0, etape = 0;
+      let fini = false, montre = false, meilleure = "", depuis = 0, idees = null, version = 0, etape = 0;
       const rassembler = () => {
         const r = analyse.fondre(copies.filter(Boolean), fixe, position.mode === 3), cles = r.finalistes.map((j) => j.cle).join("/");
         const [, recherche] = analyse.ETAPES[etape], pret = r.epuise && copies.every((c) => c && (fixe || c.recherche === recherche) && c.cles === idees?.cles);
@@ -103,29 +111,37 @@ const analyse = {
           etape = Math.max(etape, analyse.ETAPES.findIndex(([fin]) => t < fin));
           const [, recherche, jury] = analyse.ETAPES[etape];
           recue = version;
-          const reponse = analyse.lire(await d("avancer", { duree: t < 2 ? 120 : 240, equipes: [recherche, Math.ceil(jury / N)], idees: nouvelles ? idees.nombres : null }));
+          const reponse = analyse.lire(await d("avancer", { duree: analyse.TRANCHES.find(([fin]) => t < fin)[1], equipes: [recherche, Math.ceil(jury / N)], idees: nouvelles ? idees.nombres : null }));
           copies[n] = { ...reponse, cles };
           if (copies.every(Boolean)) rassembler();
-          if (reponse.epuise) await dormir(30);        // plus rien à essayer : il laisse le processeur tranquille en attendant les autres
+          if (reponse.epuise) await pause(30);        // plus rien à essayer : il laisse le processeur tranquille en attendant les autres
         }
       });
       const montrer = async () => {
-        while (moi === tour && !(version && copies.every((r) => r.jugees.length))) await dormir(20);
+        while (moi === tour && !copies.some((r) => r?.idees.length)) await pause(5);         // la première idée, dès qu'il en a une
         while (moi === tour) {
           const r = rassembler(), t = temps(), mieux = r.lignes[0], ici = mieux.relance + mieux.joueur.cle;
           if (ici !== meilleure) { meilleure = ici; depuis = t; }
-          fini = (t >= analyse.FIN && t - depuis >= analyse.CALME) || t >= analyse.LIMITE || r.complet;
+          fini = (t >= analyse.FIN && t - depuis >= analyse.ARRET) || t >= analyse.LIMITE || r.complet;
+          if (!montre) { montre = true; for (const e of equipes) charger(e).catch(() => {}); }      // l'autre équipe se prépare
           voir({ ...r, secondes: t, fini, stable: t - depuis >= analyse.CALME || r.complet });
           if (fini) return;
-          await dormir(1000 - (temps() % 1) * 1000);
+          await pause(t < analyse.FIN ? analyse.VOIR : 2 * analyse.VOIR);
         }
       };
       await Promise.all([montrer(), ...travail]);
     }
     return {
-      // Une nouvelle position remplace l'ancienne : les copies finissent leur petit bout de travail, puis changent.
-      chercher(position) { const moi = ++tour; file = file.then(() => (moi === tour ? chercher(position, moi) : null)).catch((erreur) => { if (moi === tour) { tour++; voir({ erreur }); } }); return file; },
-      arreter() { tour++; },
+      // Une nouvelle position remplace l'ancienne : les copies qui cherchaient finissent leur petit bout de travail, puis s'arrêtent.
+      async chercher(position) {
+        const moi = suivant();
+        let equipe;
+        while (moi === tour && !(equipe = equipes.find((e) => !e.travail))) await Promise.race(equipes.map((e) => e.travail));
+        if (moi !== tour) return;
+        equipe.travail = chercher(position, moi, equipe).catch((erreur) => { if (moi === tour) { suivant(); voir({ erreur }); } }).finally(() => { equipe.travail = null; });
+        await equipe.travail;
+      },
+      arreter() { suivant(); },
     };
   },
 };

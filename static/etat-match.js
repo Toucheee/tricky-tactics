@@ -87,9 +87,10 @@ const position = {
       else if (neufs) achats.push(`${neufs} pour ${u.nom}`);
       if (a && (a.x !== u.x || a.y !== u.y)) cases.push(`${u.nom} de ${nomCase(a.x, a.y)} à ${nomCase(u.x, u.y)}`);
       if (u.gear && a?.gear !== u.gear) gears.push(`${nomGear(u.gear)} sur ${u.nom}`);
-      if (a?.gear && !apres.some((v) => v.gear === a.gear)) gears.push(`garder ${nomGear(a.gear)} pour plus tard`);
+      if (a?.gear && a.gear !== u.gear && !apres.some((v) => v.gear === a.gear)) gears.push(`garder ${nomGear(a.gear)} pour plus tard`);
     }
-    return [...achats, ...cases, ...gears];
+    const ventes = avant.filter((a) => !apres.some((v) => v.nom === a.nom)).map((a) => `revendre ${a.nom}`);
+    return [...ventes, ...achats, ...cases, ...gears];
   },
   // Un joueur de Rust redevient une équipe du plateau et des cartes en main.
   traduire(joueur, deck) {
@@ -180,6 +181,19 @@ function panneauDuMatch(PAGE, S) {
       creer("div", { className: "bande-deck" }, ...K.cles_gears.map((g) => bouton("cg" + g, PAGE.gears[g].nom, [gear(g)], () => basculer("gears", g, 2), { choisi: deck.gears.includes(g), disabled: deck.gears.length >= 2 && !deck.gears.includes(g) }))))];
   }
 
+  // Les améliorations que tu as débloquées : les mêmes que dans « Jouer contre Kregg » (tiers.js). Il n'en conseille pas d'autres.
+  const reglage = { images: {}, tiers: {}, textes: {} };
+  for (const [nom, f] of Object.entries(PAGE.unites)) {
+    const t = [1, 2, 3].map((n) => f.capacites.find((c) => c.nom === "T" + n));
+    reglage.images[nom] = f.image; reglage.tiers[nom] = t.map((c) => c?.image); reglage.textes[nom] = t.map((c) => (c?.texte || "").replace(/<[^>]*>/g, ""));
+  }
+  let tiersOuverts = false;
+  function ameliorations(unites) {
+    return tiers.boite({ qui: "toi", noms: unites, PAGE: reglage, ouverte: tiersOuverts, ouvrir: (v) => { tiersOuverts = v; }, change: analyser });
+  }
+
+  function relancer(m) { m.main = [null, null, null]; m.relances--; }
+
   function montrerMatch() {
     const { match: m, equipes, prete } = S.etat(), boite = el("etat-match"), actif = boite.contains(document.activeElement) && document.activeElement.dataset.cle;
     const compteur = (cle, nom, valeur) => creer("span", { className: "compteur" }, nom + " ", bouton(cle + "-", `${nom} : un de moins`, ["−"], () => S.changer((e) => { e.match[cle]--; }), { disabled: valeur <= 0 }), creer("b", { className: valeur < 0 ? "erreur" : "" }, String(valeur)),
@@ -191,13 +205,14 @@ function panneauDuMatch(PAGE, S) {
         bouton("ferme", "Coche si tu vois son équipe définitive. Sinon, Kregg imagine ce qu'il peut encore acheter.", ["Son équipe est définitive"], () => S.changer((e) => { e.match.ferme = !e.match.ferme; }), { className: "bascule", choisi: m.ferme })));
     }
     contenu.push(ligneDeck(0), ...cartesDuDeck(0));
-    if (m.decks[0]) contenu.push(creer("div", { className: "ligne-match" }, compteur("energie", "Énergie", position.energie(m, 0, equipes, S.cout)), compteur("relances", "Relances", position.relances(m))),
+    if (m.decks[0]) contenu.push(creer("div", { className: "ligne-match" }, compteur("energie", "Énergie", position.energie(m, 0, equipes, S.cout)), compteur("relances", "Relances", position.relances(m)),
+      bouton("relancer", "Relancer : vide ta main et consomme une relance. Remets ensuite tes nouvelles cartes.", [dessin("relancer")], () => S.changer((e) => relancer(e.match)), { className: "bouton-ico", disabled: position.relances(m) <= 0 })),
       creer("div", { className: "ligne-match main-match" }, creer("span", { className: "aide" }, "Main"), ...m.main.map((nom, i) => {
         if (!nom) return creer("span", { className: "carte-vide", title: "Clique sur une unité de ton deck pour la mettre ici" }, "?");
         const la = equipes.some((e) => e.camp === 0 && e.nom === nom);
         return creer("span", { className: "carte-main" }, bouton("main" + i, la ? `Améliorer ${nom} : clique ici, puis choisis T1, T2 ou T3` : `Poser ${nom} : clique ici, puis sur une case`, [visage(nom), creer("span", { className: "cout" }, String(PAGE.unites[nom].cout))], () => S.armer(nom, i), { choisi: prete === i }),
           bouton("oter" + i, `Enlever ${nom} de ta main`, ["×"], () => S.changer((e) => { e.match.main[i] = null; }), { className: "oter" }));
-      })));
+      })), ...(m.decks[0].unites.length ? [ameliorations(m.decks[0].unites)] : []));
     else contenu.push(creer("p", { className: "aide" }, "Avec ton deck, Kregg analyse aussi les achats et les relances. Sans deck, il cherche le meilleur placement."));
     boite.replaceChildren(...contenu);
     if (actif) boite.querySelector(`[data-cle="${CSS.escape(actif)}"]`)?.focus();
@@ -205,7 +220,7 @@ function panneauDuMatch(PAGE, S) {
 
   // ---------------------------------------------------------------- L'analyse
   const lireChoix = () => { try { return localStorage.getItem("tt-analyse") !== "non"; } catch { return true; } };
-  let allume = lireChoix(), moteur = null, minuteur = 0, cle = "", demande = null, resultat = null, survol = null, epingle = null, plans = [];
+  let allume = lireChoix(), moteur = null, minuteur = 0, cle = "", demande = null, resultat = null, survol = -1, epingle = null, plans = [], souris = 0, reprise = 0;
   const copies = Math.max(1, Math.min(6, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
 
   function ouvrir() {
@@ -222,15 +237,18 @@ function panneauDuMatch(PAGE, S) {
     const e = S.etat(), p = S.enCombat() ? { attente: "" } : position.preparer({ ...e, carte: S.lettres() }, K, S.cout, (unites) => tiers.bloques({ unites, tiers: tiers.duDeck("toi", unites) }));
     const nouvelle = JSON.stringify(p) + allume;
     if (nouvelle === cle) return;
-    cle = nouvelle; demande = p; resultat = null; survol = epingle = null;
-    clearTimeout(minuteur);
+    cle = nouvelle; demande = p; resultat = null; epingle = null; plans = [];
+    clearTimeout(minuteur); clearTimeout(reprise);
     moteur?.arreter();
     apercevoir();
-    montrerAnalyse();
-    if (allume && !p.attente && p.situation && !document.hidden) minuteur = setTimeout(lancer, 200);
+    // Sa première idée arrive presque tout de suite : en attendant, les anciennes restent à l'écran, grisées.
+    const cherche = allume && !p.attente && p.situation && !document.hidden;
+    el("analyse").classList.toggle("ancien", Boolean(cherche && moteur));
+    if (!cherche || !moteur) montrerAnalyse();
+    if (cherche) minuteur = setTimeout(lancer, 20);
   }
   function lancer() {
-    moteur ??= analyse.preparer(K, Array.from({ length: copies }, ouvrir), (r) => { resultat = r; montrerAnalyse(); });
+    moteur ??= analyse.preparer(K, [0, 1].map(() => Array.from({ length: copies }, ouvrir)), (r) => { resultat = r; montrerAnalyse(); });
     const { deck, attente, ...p } = demande;
     moteur.chercher(p);
   }
@@ -241,24 +259,25 @@ function panneauDuMatch(PAGE, S) {
   const lignes = el("coups-kregg"), rangs = Array.from({ length: COUPS }, (_, i) => {
     const voir = creer("button", { type: "button", className: "coup" }), jouer = bouton("jouer" + i, "Jouer ce coup sur le plateau", [dessin("suite")], () => jouerPlan(plans[i]), { className: "bouton-ico" });
     const li = creer("li", { hidden: true }, voir, jouer);
-    voir.onclick = () => { epingle = epingle === plans[i].cle ? null : plans[i].cle; survol = null; apercevoir(); };
-    li.onpointerenter = (e) => { if (e.pointerType === "mouse") { survol = plans[i]?.cle; apercevoir(); } };
-    li.onpointerleave = () => { survol = null; apercevoir(); };
+    voir.onclick = () => { if (!plans[i]) return; epingle = epingle === plans[i].cle ? null : plans[i].cle; survol = -1; apercevoir(); };
+    li.onpointerenter = (e) => { if (e.pointerType === "mouse") { survol = i; apercevoir(); } };
+    li.onpointermove = (e) => { if (e.pointerType === "mouse") souris = performance.now(); };
+    li.onpointerleave = () => { survol = -1; souris = 0; apercevoir(); };
     lignes.append(li);
     return { li, voir, jouer };
   });
   function apercevoir() {
-    const p = plans.find((x) => x.cle === (survol || epingle));
+    const p = plans[survol] || plans.find((x) => x.cle === epingle), mieux = plans[0];
     rangs.forEach(({ voir }, i) => voir.setAttribute("aria-pressed", String(Boolean(epingle) && plans[i]?.cle === epingle)));
-    S.apercevoir(p && !p.relance ? p.equipe : null);
+    S.apercevoir(p?.phrases.length ? p.equipe : null, !p && mieux?.phrases.length ? mieux.equipe : null);
   }
   function jouerPlan(p) {
     if (!p) return;
     S.changer((e) => {
       e.equipes = [...e.equipes.filter((u) => u.camp === 1), ...p.equipe.map((u) => ({ ...u, tiers: [...u.tiers] }))];
       if (!e.match.decks[0]) return;
-      e.match.main = p.relance ? [null, null, null] : p.main;
-      if (p.relance) e.match.relances--;                        // l'énergie, elle, se recalcule depuis l'équipe
+      e.match.main = p.main;                                    // l'énergie se recalcule depuis l'équipe
+      if (p.relance) relancer(e.match);
     });
   }
 
@@ -279,7 +298,11 @@ function panneauDuMatch(PAGE, S) {
     el("detail-kregg").textContent = !mieux ? "" : (seul ? "" : `de gagner le match au mieux${mieux.manche === null ? "" : `, ${pour100(mieux.manche)} cette manche`}. `) + `Sans rien changer : ${seul ? duel(r.actuel).toLowerCase() : pour100(r.actuel.chances)}.`;
     etat.className = r?.erreur ? "erreur" : "aide";
     etat.textContent = !allume ? "Analyse arrêtée." : demande?.attente ? demande.attente : r?.erreur ? "L'analyse a échoué : " + r.erreur.message : !r ? (moteur ? "Kregg regarde..." : "Kregg arrive...")
-      : `${Math.floor(r.secondes)} s, ${r.combats.toLocaleString("fr-FR")} combats. ${r.fini ? "Terminé" : r.secondes < analyse.LARGE ? "Recherche" : r.secondes < analyse.FIN ? "Affinage" : "Vérification"}${!r.fini && r.stable ? ", coup stable" : ""}.`;
+      : `${Math.floor(r.secondes)} s, ${r.combats.toLocaleString("fr-FR")} combats. ${r.fini ? "Terminé" : r.secondes < analyse.FIN ? "Recherche" : "Ajustements"}${!r.fini && r.stable ? ", coup stable" : ""}.`;
+    el("analyse").classList.remove("ancien");
+    // La souris bouge sur les coups : ils ne changent pas de place sous elle.
+    clearTimeout(reprise);
+    if (r && plans.length && performance.now() - souris < 700) { reprise = setTimeout(montrerAnalyse, 250); return; }
     const vus = new Set();
     plans = !r?.lignes ? [] : r.lignes.filter((x) => !seul || x.jugee).map((x) => ({ ...x, ...position.traduire(x.joueur, demande.deck), cle: Number(x.relance) + x.joueur.cle }))
       .map((x) => ({ ...x, phrases: position.phrases(equipe, x.equipe, (g) => PAGE.gears[g].nom) })).filter((x) => { const t = Number(x.relance) + x.phrases.join(); return !vus.has(t) && vus.add(t); }).slice(0, COUPS);

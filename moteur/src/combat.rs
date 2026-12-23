@@ -5,6 +5,7 @@
 //! Une case est un numéro : colonne * 8 + ligne.
 
 use std::cmp::Ordering;
+use std::cell::Cell;
 use std::collections::BinaryHeap;
 
 pub const COLONNES: i32 = 5;
@@ -457,6 +458,8 @@ pub struct Combat<'a> {
     terrain: [u8; CASES],
     pv_terrain: [i64; CASES], // 0 = rien à casser
     vue_libre: bool,
+    /// D'où l'on voit chaque case, calculé une seule fois tant que les obstacles ne changent pas (0 = pas encore calculé).
+    vues: [Cell<u64>; CASES],
 }
 
 impl<'a> Combat<'a> {
@@ -467,6 +470,7 @@ impl<'a> Combat<'a> {
             temps_ecoule: false, unites: Vec::with_capacity(16), cases: [PERSONNE; CASES],
             departs: [0; CASES], quittees: [0; CASES], pas: [0.0; CASES], zones: Vec::new(), fleches: Vec::new(),
             trous: [PERSONNE; CASES], terrain: [b'.'; CASES], pv_terrain: [0; CASES], vue_libre: true,
+            vues: [const { Cell::new(0) }; CASES],
         };
         for y in 0..LIGNES {
             for x in 0..COLONNES {
@@ -1290,6 +1294,7 @@ impl<'a> Combat<'a> {
         let lettre = self.terrain[n];
         self.terrain[n] = b'.';
         self.vue_libre = !self.terrain.iter().any(|&l| bloque_vue(l));
+        self.vues.iter().for_each(|v| v.set(0));
         if lettre == b'J' || lettre == b'X' {
             self.prevoir(1000.0, Suite::Baril(n, lettre));
         }
@@ -1337,6 +1342,20 @@ impl<'a> Combat<'a> {
             }
         }
         true
+    }
+
+    /// Les cases d'où cette unité toucherait la case b. Pareil que « touche_case » pour chaque case, en plus rapide.
+    fn d_ou_toucher(&self, u: usize, b: Case) -> u64 {
+        let u = &self.unites[u];
+        let proches = masque(|c| a_portee(c, b, u.portee));
+        if u.portee == 1 || u.nom == LOBBER || self.vue_libre {
+            return proches;
+        }
+        let vue = &self.vues[num(b)];
+        if vue.get() == 0 {
+            vue.set(masque(|c| self.voit(c, b)));       // jamais 0 : une case se voit elle-même
+        }
+        proches & vue.get()
     }
 
     // --- Cible et déplacement
@@ -1455,7 +1474,8 @@ impl<'a> Combat<'a> {
             .filter(|&v| self.terrain[v] != b'E')
     }
 
-    fn distances(&self, arrivees: u64, u: usize, degats: i64) -> [f64; CASES] {
+    /// poids : ce que coûte chaque case à cette unité (son prix, puis la gêne). Rempli au fur et à mesure, pour servir à tous les buts.
+    fn distances(&self, arrivees: u64, u: usize, degats: i64, poids: &mut [f64; CASES]) -> [f64; CASES] {
         let but = num(self.unites[u].pos());
         let mut couts = [ABSENT; CASES];
         let mut essais = [ABSENT; CASES];
@@ -1477,8 +1497,10 @@ impl<'a> Combat<'a> {
             if n == but {
                 break;
             }
-            total += self.cout(n, degats) as f64;
-            total += self.gene(u, n);
+            if poids[n] == ABSENT {
+                poids[n] = self.cout(n, degats) as f64 + self.gene(u, n);
+            }
+            total += poids[n];
             for c in self.voisines(n) {
                 if couts[c] == ABSENT && total < essais[c] {
                     essais[c] = total;
@@ -1526,16 +1548,16 @@ impl<'a> Combat<'a> {
         let degats = self.force(u);
         let ici = num(moi.pos());
         // Si tout est pris autour du premier ennemi, on essaie les suivants, puis on revient au premier.
-        let tours = buts.iter().map(|&b| (b, false)).chain(buts.iter().map(|&b| (b, true)));
-        for (but, bouche) in tours {
-            let b = self.vue(but);
-            let mut arrivees = 0u64;
-            for n in 0..CASES {
-                if case(n) != b && self.terrain[n] != b'E' && self.touche_case(u, case(n), b) {
-                    arrivees |= 1 << n;
-                }
+        let eau = (0..CASES).filter(|&n| self.terrain[n] == b'E').fold(0u64, |m, n| m | 1 << n);
+        let mut poids = [ABSENT; CASES];
+        let mut calculs = Vec::with_capacity(buts.len());
+        let tours = (0..buts.len()).map(|i| (i, false)).chain((0..buts.len()).map(|i| (i, true)));
+        for (i, bouche) in tours {
+            let b = self.vue(buts[i]);
+            if !bouche {
+                calculs.push(self.distances(self.d_ou_toucher(u, b) & !eau & !(1 << num(b)), u, degats, &mut poids));
             }
-            let couts = self.distances(arrivees, u, degats);
+            let couts = calculs[i];
             if couts[ici] == ABSENT || (couts[ici] >= GENE_BLOQUEE && moi.patience != 0 && !bouche) {
                 continue;
             }
@@ -2323,6 +2345,7 @@ impl<'a> Combat<'a> {
                         self.effet(u, ENRACINE, 1.0, 5000.0);
                     }
                     self.terrain[num((x, y))] = b'.';
+                    self.vues.iter().for_each(|v| v.set(0));
                 }
             }
         }

@@ -1516,8 +1516,14 @@ class TestPartieContreIA(unittest.TestCase):
         """Les idées de l'analyse respectent les règles du match, et ses chances sont des chances."""
         for graine in (3, 8):
             ia, m, situation = self.en_cours(graine)
-            ia.nouveau_match(self.depart["carte"], self.depart["decks"], camp=0)
             j, deck = m.joueurs[0], self.depart["decks"][0]
+            # Une unité achetée dans la manche : il peut conseiller de la revendre. Et il n'a débloqué que les T1.
+            achat = next(((place, nom) for place, nom in enumerate(j.main) if nom and not j.unite(nom) and self.depart["couts"][nom] <= j.energie), None)
+            if achat:
+                m.acheter(0, achat[0], *m.cases_libres(0)[0])
+            situation = self.partie.reflexion.situation(m, 0)
+            ia.nouveau_match(self.depart["carte"], [{**deck, "tiers": {nom: [1] for nom in deck["unites"]}}, self.depart["decks"][1]], camp=0)
+            vendues = 0
             avant = {u["nom"]: u for u in j.unites}
             for mode in range(4):
                 for l in ia.analyser(situation, mode, (200, 1500), 16, 32, graine):
@@ -1532,6 +1538,13 @@ class TestPartieContreIA(unittest.TestCase):
                         i = fin
                         self.assertEqual(relances, j.relances)
                         self.assertGreaterEqual(energie, 0)
+                        restent = {deck["unites"][u[0]] for u in unites}
+                        partis = [nom for nom in avant if nom not in restent]
+                        vendues += len(partis)
+                        self.assertTrue(all(achat and nom == achat[1] for nom in partis))
+                        for nom, _, tiers, *_ in unites:
+                            u = avant.get(deck["unites"][nom])
+                            self.assertFalse({t for t in (2, 3) if tiers >> t & 1} - set(u["tiers"] if u else []))    # pas débloquées
                         cout = sum(self.depart["couts"][deck["unites"][nom]] * (1 + bin(tiers).count("1")) for nom, _, tiers, *_ in unites)
                         deja = sum(self.depart["couts"][u["nom"]] * (1 + len(u["tiers"])) for u in j.unites)
                         self.assertEqual(j.energie - energie, cout - deja)
@@ -1545,6 +1558,7 @@ class TestPartieContreIA(unittest.TestCase):
                             if u and u["manche"] != m.manche:
                                 self.assertEqual((x, y), (u["x"], u["y"]))
                         self.assertEqual(len({u[1] for u in unites}), len(unites))
+            self.assertEqual(bool(vendues), bool(achat))
 
     @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
     def test_position_du_simulateur(self):

@@ -73,7 +73,8 @@ pub struct Analyse {
     h: Hasard,
     recherche: Vec<Adverse>,
     jury: Vec<Adverse>,
-    achats: Vec<Achats>,
+    /// Les achats possibles, chacun avec le joueur qui les fait : lui, ou lui après avoir revendu des unités de cette manche.
+    achats: Vec<(Joueur, Achats)>,
     debuts: usize,
     /// Une liste d'idées par achat, la meilleure d'abord.
     lignes: Vec<Vec<Idee>>,
@@ -99,6 +100,26 @@ fn empreinte(j: &Joueur) -> u64 {
     l.sort();
     let h = l.iter().flatten().fold(0xcbf2_9ce4_8422_2325, |h: u64, &o| (h ^ o as u64).wrapping_mul(0x0100_0000_01b3));
     h ^ h >> 29
+}
+
+/// Lui, puis lui après chaque revente possible : toute unité achetée dans la manche peut être revendue, au prix payé.
+/// Les deux unités de départ ne se revendent pas. Voir « revendre » dans match.py.
+fn reventes(j: &Joueur, couts: &[i32; 6], mode: i32) -> Vec<Joueur> {
+    let mut l = vec![*j];
+    if mode == COMBAT_SEUL {
+        return l;
+    }
+    for p in j.equipe.liste().iter().filter(|p| p.neuve && !p.offerte) {
+        for avant in l.clone() {
+            let mut k = avant;
+            let reste: Vec<_> = avant.equipe.liste().iter().filter(|q| q.nom != p.nom).copied().collect();
+            k.equipe = Equipe { nombre: reste.len(), ..Default::default() };
+            k.equipe.liste_mut().copy_from_slice(&reste);
+            k.energie += couts[p.nom as usize] * (1 + p.tiers.count_ones() as i32);
+            l.push(k);
+        }
+    }
+    l
 }
 
 /// Donne aux unités de j les cases et les Gears qu'elles ont dans une autre idée.
@@ -143,7 +164,8 @@ impl Analyse {
         let mut base = sans_secret(p, &r, camp);
         base.deplacements = [0; 2];
         base.quittees = [[0; 6]; 2];
-        let achats = tous_les_achats(&base.joueurs[camp], &r.couts[camp]);
+        let achats = reventes(&base.joueurs[camp], &r.couts[camp], mode).into_iter()
+            .flat_map(|j| tous_les_achats(&j, &r.couts[camp]).into_iter().map(move |a| (j, a))).collect();
         let actuel = Idee::new(base.joueurs[camp]);
         Analyse {
             r, camp, mode, commune, rang, copies: copies.max(1), h: Hasard(propre), recherche: Vec::new(), jury: Vec::new(), achats, debuts: 0,
@@ -267,7 +289,8 @@ impl Analyse {
         self.debuts += 1;
         let mut m = self.base.clone();
         if n > 0 {
-            let achats = self.achats[(n - 1) % self.achats.len()].clone();
+            let (joueur, achats) = self.achats[(n - 1) % self.achats.len()].clone();
+            m.joueurs[self.camp] = joueur;
             Recherche::new(&self.r, c, Reglages::default()).acheter(&mut m, self.camp, &achats, None, &mut self.h);
         }
         let seulement = m.joueurs[self.camp];
@@ -378,7 +401,7 @@ impl Analyse {
         while self.combats < fin && rien < 200 {
             if self.debuts <= self.achats.len() * DEBUTS {
                 self.debuter(c);
-            } else if relancable && (self.pour_relances as f32) < PART_RELANCE * self.combats as f32 {
+            } else if relancable && self.combats > 400 && (self.pour_relances as f32) < PART_RELANCE * self.combats as f32 {
                 self.relancer(c);
             } else if relancable && self.vains >= 1500 && self.espoirs.iter().map(|e| e.notes.len()).sum::<usize>() < MAINS {
                 self.relancer(c);           // plus rien d'autre à faire : autant mieux connaître les relances

@@ -75,9 +75,14 @@ const ORDRES = {
   avancer({ duree, equipes: [recherche, jury], idees }) {
     const debut = performance.now();
     if (idees) { const l = [idees.length, ...idees.flat()]; rust.juger_idees(ia, analyse, ranger(Int32Array, l), l.length); }
-    let n;
-    do n = rust.avancer(ia, analyse, 300, recherche, jury, sortie, PLACE);
-    while (performance.now() - debut < duree && !new Int32Array(rust.memory.buffer, sortie, 3)[2]);
+    let n, combats = 40, avant = debut;
+    do {
+      n = rust.avancer(ia, analyse, Math.round(combats), recherche, jury, sortie, PLACE);
+      // Des bouts d'environ 15 ms : certains combats sont dix fois plus longs à calculer que d'autres.
+      const maintenant = performance.now();
+      combats = Math.max(20, Math.min(600, combats * Math.min(4, 15 / Math.max(0.1, maintenant - avant))));
+      avant = maintenant;
+    } while (performance.now() - debut < duree && !new Int32Array(rust.memory.buffer, sortie, 3)[2]);
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },

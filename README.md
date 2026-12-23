@@ -56,7 +56,7 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 | `templates/` et `static/` | Les pages, le style et les images |
 | `static/simulateur.js` | Le plateau et l'animation des combats |
 | `static/etat-match.js` | Dans le simulateur : les decks, les cœurs, l'énergie, la main, et l'affichage de l'analyse de Kregg |
-| `static/analyse.js` | L'analyse en direct : partage le travail entre plusieurs copies de Kregg et rassemble leurs idées chaque seconde |
+| `static/analyse.js` | L'analyse en direct : partage le travail entre plusieurs copies de Kregg et rassemble leurs idées dix fois par seconde |
 | `static/portees.js` | Les cases de la portée et des effets de chaque unité et Gear, sur les plateaux |
 | `static/moteur.js` | Fait tourner `combat.py` dans le navigateur, avec MicroPython |
 | `static/bulles.js` | Les bulles des mots-clés |

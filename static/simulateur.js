@@ -34,7 +34,7 @@
   let combat = null;       // le combat calculé, ou null quand on place les unités
   let t = 0, joue = false, avant = 0;
   // Le match en cours : decks, cœurs, énergie, main (voir etat-match.js). prete : la carte de la main sur laquelle on vient de cliquer.
-  let match = position.vide(), prete = null, apercu = null, panneau = null;
+  let match = position.vide(), prete = null, apercu = null, conseil = null, panneau = null;
 
   const lignes = () => PAGE.cartes[carte] || Array(8).fill(".....");
   // Dans les matchs commentés : « tourne » montre le combat depuis le côté rouge, « jeu » dessine les unités comme dans le jeu.
@@ -618,7 +618,7 @@
   }
 
   function dessinerUnite(a) {
-    let x = a.x, y = a.y, haut = 0, alpha = 1, grand = 1;
+    let x = a.x, y = a.y, haut = 0, alpha = a.pale ? 0.6 : 1, grand = 1;
     if (combat) {
       const p = Math.min(1, (t - a.t0) / a.d0);
       if (a.t0 >= 0 && p < 1) {
@@ -755,6 +755,32 @@
     ctx.restore();
   }
 
+  // Le meilleur coup de Kregg, par-dessus ton équipe : des flèches, les unités à poser en transparence, les améliorations et les Gears à mettre.
+  function dessinerConseil(debut) {
+    const miennes = equipes.filter((a) => !a.camp);
+    const vignette = (src, x, y, g) => {
+      const image = photo(src);
+      ctx.fillStyle = "#14181f"; ctx.fillRect(x, y, g, g); ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 2; ctx.strokeRect(x, y, g, g);
+      if (image) ctx.drawImage(image, x + 1, y + 1, g - 2, g - 2);
+    };
+    for (const a of conseil) {
+      const avant = miennes.find((b) => b.nom === a.nom);
+      if (!avant && !miennes.some((b) => b.x === a.x && b.y === a.y)) dessinerUnite({ ...debut(a), pale: true });
+      else if (!avant) vignette(imageDe(a.nom), a.x * C + 3, (a.y + 0.55) * C - 3, C * 0.45);      // celle qui est là doit d'abord partir
+      dessinerChangement(avant, a);
+      const neufs = avant ? a.tiers.filter((n) => !avant.tiers.includes(n)) : [];
+      if (neufs.length) ecrire("+" + neufs.map((n) => "T" + n).join(" "), (avant.x + 0.5) * C, (avant.y + 0.2) * C, C * 0.25, "#ffd04a");
+      if (avant && a.gear && a.gear !== avant.gear) {
+        const g = C * 0.36;
+        vignette(PAGE.gears[a.gear].image, (avant.x + 1) * C - g - 3, (avant.y + 1) * C - g - 3, g);
+      }
+    }
+    for (const b of miennes) if (!conseil.some((a) => a.nom === b.nom)) {       // à revendre
+      const [x, y] = [b.x * C, b.y * C], m = C * 0.2;
+      ctx.strokeStyle = "#ff4d5e"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + m, y + m); ctx.lineTo(x + C - m, y + C - m); ctx.moveTo(x + C - m, y + m); ctx.lineTo(x + m, y + C - m); ctx.stroke();
+    }
+  }
+
   function dessiner() {
     ctx.clearRect(0, 0, C * 5, C * 8);
     const e = combat ? (tourne ? demiTour(etatA(t)) : etatA(t)) : null, depart = plan();
@@ -773,6 +799,7 @@
       equipes.filter((a) => a.nom === "Haymaker").forEach(dessinerArrivee);
       [...equipes].sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
       if (choisie) { ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 3; ctx.strokeRect(choisie.x * C + 2, choisie.y * C + 2, C - 4, C - 4); }
+      if (conseil) dessinerConseil(debut);
       return;
     }
     // Obstacles détruits, touchés, ou poussés sur une autre case.
@@ -868,7 +895,8 @@
       const prises = new Set(e.equipes.map((a) => a.x + "," + a.y));
       for (const y of camp ? [0, 1, 2, 3] : [7, 6, 5, 4]) for (const x of [2, 1, 3, 0, 4]) if (!PLEINES.includes(lignes()[y][x]) && !prises.has(x + "," + y)) { e.equipes.push(u(nom, camp, x, y)); return; }
     },
-    apercevoir(equipe) { if (apercu === equipe) return; apercu = equipe; if (!combat) dessiner(); },
+    // apercu : le coup montré en entier, à la place de ton équipe. conseil : le meilleur coup, dessiné par-dessus.
+    apercevoir(vu, meilleur) { if (apercu === vu && conseil === meilleur) return; apercu = vu; conseil = meilleur; if (!combat) dessiner(); },
   });
 
   // ---------------------------------------------------------------- Dans la page « Jouer contre Kregg »

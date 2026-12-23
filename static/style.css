@@ -324,9 +324,21 @@ body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { displ
 #coups-kregg .coup small { color: var(--discret); }
 #coups-kregg li:hover .coup, #coups-kregg .coup[aria-pressed="true"] { background: #2d3543; border-color: var(--jaune); }
 #coups-kregg .bouton-ico { height: auto; }
+#analyse.ancien ol, #analyse.ancien #note-kregg { opacity: .45; }
 #barre-kregg { position: absolute; left: -22px; top: -4px; bottom: -4px; width: 12px; background: #8f1c38; border: 1px solid #0a0c10; }
 #barre-kregg i { position: absolute; left: 0; right: 0; bottom: 0; background: #2f7ee0; transition: height .4s; }
 #barre-kregg.vide { visibility: hidden; }
+/* Les améliorations débloquées : chaque unité, puis T1, T2 et T3 à allumer ou éteindre (tiers.js). */
+.boite-tiers { margin: 8px 0; }
+.boite-tiers .barre { margin: 8px 0; }
+.grille-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 5px; }
+.grille-tiers > div { display: grid; grid-template-columns: 44px repeat(3, 1fr); gap: 3px; align-items: center; padding: 3px; background: var(--panneau); border: 1px solid var(--bord); }
+.grille-tiers > div > img { width: 44px; height: 44px; object-fit: contain; }
+.grille-tiers > div > b { text-align: center; }
+.grille-tiers button { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 40px; margin: 0; padding: 2px; background: var(--ligne); border: 2px solid var(--bord); opacity: .3; }
+.grille-tiers button img { width: 32px; height: 32px; object-fit: contain; }
+.grille-tiers button:hover { opacity: .7; }
+.grille-tiers button[aria-pressed="true"] { opacity: 1; border-color: var(--jaune); }
 #journal ol { max-height: 300px; margin: 0; padding: 6px 8px; overflow-y: auto; list-style: none; border: 1px solid var(--bord); border-top: 0; }
 #journal li button { min-width: 44px; padding: 0 5px; background: #2d3543; }
 @media (max-width: 1080px) {
