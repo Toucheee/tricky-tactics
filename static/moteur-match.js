@@ -34,6 +34,8 @@ const ORDRES = {
   // Pour noter une de tes manches (voir jugement.js).
   a_noter: (d) => JSON.parse(partie.a_noter(JSON.stringify(d.question))),
   jugement: ({ reponse }) => JSON.parse(partie.jugement(JSON.stringify(reponse))),
+  a_noter_coup_par_coup: (d) => JSON.parse(partie.a_noter_coup_par_coup(JSON.stringify(d.question))),
+  notes_des_coups: ({ reponse }) => JSON.parse(partie.notes_des_coups(JSON.stringify(reponse))),
   agir: (d) => JSON.parse(partie.agir(JSON.stringify(d.action))),
   combattre: (d) => {
     const pensee = jouerIa(d.plan), combat = JSON.parse(partie.combattre()), etat = JSON.parse(partie.etat());

@@ -1391,6 +1391,7 @@ class TestMoteurRust(unittest.TestCase):
 
 class TestPartieContreIA(unittest.TestCase):
     """ia/partie.py et ia/reflexion.py, comme la page « Jouer contre Kregg » les utilise."""
+    DOSSIER_DONNEES = Path(__file__).parent / "static" / "ia" / "donnees"
 
     def setUp(self):
         sys.path.insert(0, str(Path(__file__).parent / "ia"))
@@ -1581,6 +1582,52 @@ class TestPartieContreIA(unittest.TestCase):
         for plan in (place, trouve):
             cases = [(u["x"], u["y"]) for u in plan["equipe"]]
             self.assertTrue(len(set(cases)) == len(cases) and all(y >= 4 for _, y in cases))
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_kregg_note_chaque_coup(self):
+        """Un coup par vraie décision, sans les hésitations, et chaque autre idée respecte les règles."""
+        partie, ia = self.partie, self.kregg()
+        etat, gestes = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": 5}))), []
+
+        def faire(*action):
+            nonlocal etat
+            gestes.append([etat["main"], etat["energie"], list(action)])
+            etat = json.loads(partie.agir(json.dumps(action)))
+        nom, gear = etat["unites"][0]["nom"], etat["gears"][0]
+        faire("deplacer", nom, *etat["libres"][-1])
+        faire("deplacer", nom, *etat["libres"][-1])
+        faire("poser_gear", gear, nom)
+        faire("reprendre_gear", nom)
+        faire("poser_gear", gear, nom)
+        faire("relancer")
+        for place, carte in enumerate(etat["main"]):
+            if carte not in [u["nom"] for u in etat["unites"]] and self.depart["couts"][carte] <= etat["energie"]:
+                faire("acheter", place, *etat["libres"][0])
+                break
+        manche = {"gestes": gestes, "fin": etat["main"], "equipes": partie.m.equipe(0) + partie.m.equipe(1), "premier": 0, "gagnant": 1}
+        toi, lui = self.depart["decks"]
+        question = {"match": {"toi": toi, "kregg": lui, "manches": [manche]}, "numero": 0, "noms_gears": {}, **{cle: self.depart[cle] for cle in ("stats", "couts", "carte")}}
+        nombres = json.loads(partie.a_noter_coup_par_coup(json.dumps(question)))
+        ia.nouveau_match(self.depart["carte"], self.depart["decks"], camp=0)
+        notes = json.loads(partie.notes_des_coups(json.dumps(list(ia.juger_coups(nombres, 8, 20, 2, 20, 3)))))
+        genres = [n["genre"] for n in notes]
+        self.assertEqual(genres, [0, 3, 4] + [1] * (len(genres) - 4) + [5])
+        for n in notes:
+            cases = [(u["x"], u["y"]) for u in n["mieux"]]
+            gears = [u["gear"] for u in n["mieux"] if u["gear"]]
+            prix = sum(self.depart["couts"][u["nom"]] * (1 + len(u["tiers"])) for u in n["mieux"])
+            self.assertTrue(len(set(cases)) == len(cases) and all(y >= 4 for _, y in cases))
+            self.assertTrue(len(set(gears)) == len(gears) and prix <= 7)
+            if n["genre"] != 4 and not n["relance"]:
+                self.assertTrue(n["mieux"] != n["avant"] or n["gain"] == 0)
+
+    def test_departs(self):
+        """Les paires de départ : jouables, et la moyenne des matchs reste à 50 %."""
+        d = json.loads((self.DOSSIER_DONNEES / "departs.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(d["unites"]), 24)
+        self.assertTrue(all(p["cout"] <= 7 for p in d["paires"]))
+        for cle in ("match", "manche1"):
+            self.assertAlmostEqual(sum(p[cle] * p["n"] for p in d["paires"]) / sum(p["n"] for p in d["paires"]), 0.5, delta=0.005)
 
     @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_ameliorations_pas_debloquees(self):

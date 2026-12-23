@@ -513,6 +513,41 @@ def parties_detaillees(t, nombre=300):
     return liste
 
 
+def departs(t):
+    """Les deux unités de départ : ce qu'elles donnent à la manche 1 et au match, et ce que ça change de commencer avec.
+
+    Les decks sont tirés au hasard, et leurs deux premières unités aussi : on peut donc comparer directement."""
+    p, m = t["parties"], t["manches"]
+    premiere = m[m["manche"] == 1]
+    manche1 = np.full(len(p), -1)
+    manche1[np.searchsorted(p["partie"], premiere["partie"])] = premiere["gagnant"]
+    decks = np.concatenate([p["camps"]["deck"][:, c] for c in (0, 1)]).astype(int)
+    # 1 = gagné, 0 = perdu, 0,5 = égalité. Attention : le gagnant d'un match est noté 1 ou 2 (0 = égalité), celui d'une manche 0 ou 1.
+    bilan = lambda g: np.concatenate([np.where(g < 0, 0.5, g == c) for c in (0, 1)])
+    gagne = {"manche1": bilan(manche1), "match": bilan(p["gagnant"].astype(int) - 1)}
+    a, b = np.sort(decks[:, :2], 1).T
+    n = compter(a, b, tailles=(U, U))
+    couts = [donnees.monde.COUTS[nom] for nom in UNITES]
+    seules = [{"n": int((n[u] + n[:, u]).sum())} for u in range(U)]
+    paires = [{"unites": [i, j], "cout": couts[i] + couts[j], "n": int(n[i, j])} for i, j in itertools.combinations(range(U), 2) if n[i, j] >= 300]
+    for cle, g in gagne.items():
+        depart = sum(np.bincount(decks[:, k], g, U) for k in (0, 1)) / np.maximum(1, sum(np.bincount(decks[:, k], minlength=U) for k in (0, 1)))
+        reserve = sum(np.bincount(decks[:, k], g, U) for k in range(2, 6)) / np.maximum(1, sum(np.bincount(decks[:, k], minlength=U) for k in range(2, 6)))
+        for u in range(U):
+            seules[u][cle] = r(depart[u])
+            seules[u][cle + "_ecart"] = r(depart[u] - reserve[u])
+        # Environ 1 500 départs par paire : les extrêmes doivent un peu à la chance. On ramène chacune vers ce que ses
+        # deux unités laissaient attendre.
+        brut = compter(a, b, tailles=(U, U), poids=g) / np.maximum(n, 1)
+        ici = np.array([x["unites"] for x in paires])
+        vu, attendu = brut[ici[:, 0], ici[:, 1]], depart[ici[:, 0]] + depart[ici[:, 1]] - g.mean()
+        bruit = 0.25 / n[ici[:, 0], ici[:, 1]]
+        vrai = max((vu - attendu).var() - bruit.mean(), 1e-7)
+        for x, v in zip(paires, attendu + (vu - attendu) * vrai / (vrai + bruit)):
+            x[cle] = r(v)
+    return {"unites": seules, "paires": paires}
+
+
 def laboratoire(t, nombre=30000):
     """Des matchs entiers, très compacts, pour que le navigateur calcule lui-même (voir static/labo.js)."""
     p = t["parties"][:nombre]
@@ -550,6 +585,7 @@ def fabriquer(t, infos, evolution):
     ecrire("gears.json", fiches_gears(t, cotes, resume, unites))
     ecrire("cartes.json", fiches_cartes(t, cotes, unites))
     ecrire("combos.json", {"duos": duos, "trios": trios[:60] + trios[-20:], "trios_total": len(trios)})
+    ecrire("departs.json", departs(t))
     ecrire("pensees.json", {**tete, "economie": economie(t)})
     ecrire("evolution.json", evolution)
     ecrire("pourquoi.json", pourquoi.pour_le_site(t, r))

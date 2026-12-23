@@ -2,7 +2,7 @@
 // L'adresse après # dit quelle page montrer : #unites, #unite/Hunter, #matchs/12...
 const D = JSON.parse(document.getElementById("donnees").textContent);
 const fichiers = {}, PAGES = {};
-const MENU = [["accueil", "Vue d'ensemble"], ["unites", "Unités"], ["gears", "Gears"], ["combos", "Combos et duels"], ["decks", "Decks"], ["cartes", "Cartes"], ["labo", "Laboratoire"],
+const MENU = [["accueil", "Vue d'ensemble"], ["unites", "Unités"], ["gears", "Gears"], ["departs", "Départs"], ["combos", "Combos et duels"], ["decks", "Decks"], ["cartes", "Cartes"], ["labo", "Laboratoire"],
   ["pensees", "Ses pensées"], ["matchs", "Matchs commentés"], ["evolution", "Évolution"], ["base", "La base"]];
 const ROLES = { Tank: 0, Combattant: 1, Soutien: 2, "Contrôle": 3, Tireur: 4 };
 const NOM_GEAR = (cle) => D.gears[cle]?.nom ?? cle;
@@ -133,6 +133,28 @@ PAGES.combos = async (mode = "duos") => {
   zone.append(...[modes[mode]()].flat());
   return [titre("Combos et duels", "Quelles unités jouer ensemble, contre qui, et avec quel Gear. Les unités sont rangées de la meilleure à la moins bonne."),
     el("div", { class: "filtres" }, choix([["duos", "Duos"], ["trios", "Trios"], ["duels", "Duels"], ["gears", "Unité et Gear"]], mode, montrer, "Quoi comparer")), zone];
+};
+
+// --- Départs : les deux unités posées dès le début --------------------------------------------------
+
+PAGES.departs = async () => {
+  const { unites, paires } = await charger("departs.json"), noms = G.noms, zone = el("div"), choisi = { but: "match", avec: "" };
+  const TITRES = { match: "Matchs gagnés", manche1: "Manche 1 gagnée" };
+  const colonne = (cle) => ({ titre: TITRES[cle], n: true, valeur: (d) => d[cle], case: (d) => pourcent(d[cle], 1) });
+  const table = (l, sens, max) => tableau([{ titre: "Départ", classe: "paire", case: (d) => d.unites.map((i) => lienUnite(noms[i])) }, { ...colonne("match"), titre: "Matchs", aide: "Matchs gagnés" }, { ...colonne("manche1"), titre: "Manche 1", aide: "Manche 1 gagnée" },
+    { titre: "Coût", n: true, valeur: (d) => d.cout, case: (d) => d.cout }], l, { tri: choisi.but === "match" ? 1 : 2, sens, max });
+  const montrer = () => {
+    const l = choisi.avec === "" ? paires : paires.filter((d) => d.unites.includes(+choisi.avec)), max = choisi.avec === "" ? 15 : 8;
+    zone.replaceChildren(el("div", { class: "deux-tables" }, bloc("Les meilleurs départs", null, table(l, -1, max)), bloc("Les pires départs", null, table(l, 1, max))),
+      bloc("Avec quelle unité commencer ?", "L'écart compare la même unité au départ et gardée pour plus tard, dans un deck tiré au hasard. Bleu : mieux vaut commencer avec.",
+        tableau([{ titre: "Unité", valeur: (d) => d.nom, case: (d) => lienUnite(d.nom) }, { titre: "Écart sur le match", n: true, valeur: (d) => d.match_ecart, case: (d) => points(d.match_ecart) },
+          { titre: "", case: (d) => barreEcart(d.match_ecart, 0.08) }, { titre: "Écart sur la manche 1", n: true, valeur: (d) => d.manche1_ecart, case: (d) => points(d.manche1_ecart) },
+          { ...colonne("match"), aide: "Quand elle est au départ" }, { ...colonne("manche1"), aide: "Quand elle est au départ" }], unites.map((u, i) => ({ ...u, nom: noms[i] })), { tri: 1 })));
+  };
+  montrer();
+  return [titre("Départs", `Les deux unités posées dès le début, 7 d'énergie au plus : ${paires.length} paires possibles. D'après ${nombre(G.matchs)} matchs de Kregg contre lui-même, avec des decks et des départs tirés au hasard. Chaque chiffre est à 2,5 points près.`),
+    el("div", { class: "filtres" }, choix([["match", "Pour gagner le match"], ["manche1", "Pour gagner la manche 1"]], choisi.but, (v) => { choisi.but = v; montrer(); }, "Classer par"),
+      liste([["", "Toutes les unités"], ...noms.map((n, i) => [i, n])], "", (v) => { choisi.avec = v; montrer(); }, "Avec cette unité")), zone];
 };
 
 // --- Cartes -------------------------------------------------------------------------------------

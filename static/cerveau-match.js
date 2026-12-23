@@ -58,6 +58,12 @@ const ORDRES = {
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },
+  // Note chaque coup de cette manche.
+  juger_coups({ situation, reglages: [adversaires, essais, mains, juges] }) {
+    const n = rust.juger_coups(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, juges, Math.floor(Math.random() * 2 ** 31), sortie, PLACE);
+    if (n > PLACE) throw new Error("réponse trop longue");
+    return [...new Int32Array(rust.memory.buffer, sortie, n)];
+  },
   reflechir({ situation, reglages: [adversaires, essais, mains] }) {
     const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);
     const n = rust.reflechir(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, graine, sortie, PLACE);

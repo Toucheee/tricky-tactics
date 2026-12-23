@@ -84,6 +84,23 @@ def lire_jugement(nombres, deck):
     return [{"chances": l.un() / 1000, "gain": l.un() / 10000, "hasard": l.un() / 10000, "joueur": l.joueur()} for _ in range(3)]
 
 
+def coups_en_nombres(coups):
+    """Les coups de « revue.coups_joues », écrits comme « juger_coups » les lit dans moteur/src/lib.rs."""
+    l = [len(coups)]
+    for c in coups:
+        noms = c["match"].joueurs[0].deck["unites"]
+        l += [c["genre"], noms.index(c["nom"]) if c["nom"] else 255, c["valeur"], int(c["derniere"])] + joueur_en_nombres(c["match"], 0)
+    return l
+
+
+def lire_notes(nombres, deck, combien):
+    """La réponse de « juger_coups ». gain : ce que la meilleure autre idée ajoute aux chances de gagner le match.
+    apport : ce que le coup vaut de plus qu'un autre pris au hasard. mieux : le joueur avec cette autre idée."""
+    l = _Lecture(nombres, deck)
+    return [{"gain": l.un() / 10000, "hasard": l.un() / 10000, "apport": l.un() / 10000, "relance": bool(l.un()),
+             "mieux": l.joueur()} for _ in range(combien)]
+
+
 def _unite(joueur, nom):
     for u in joueur["unites"]:
         if u["nom"] == nom:

@@ -111,6 +111,32 @@ def jugement(texte):
                                    for u in p["joueur"]["unites"]]} for p in plans])
 
 
+coups = []               # tes coups de la manche à noter
+
+
+def a_noter_coup_par_coup(texte):
+    """Comme « a_noter », mais avec chacun de tes coups, dans l'ordre."""
+    global m, coups
+    d = json.loads(texte)
+    manche = d["match"]["manches"][d["numero"]]
+    m = revue.avant_manche(d["match"], d["numero"], d["stats"], d["couts"], d["carte"], hasard)
+    photos = []
+    revue.rejouer_gestes(m, manche, photos)
+    coups = revue.coups_joues(photos, manche["gestes"], d["noms_gears"])
+    return json.dumps(reflexion.situation(photos[0], 0) + reflexion.joueur_en_nombres(m, 0) + reflexion.coups_en_nombres(coups))
+
+
+def notes_des_coups(texte):
+    """Pour chaque coup : ce que la meilleure autre idée aurait ajouté, et l'équipe d'avant et d'après cette idée."""
+    simple = lambda unites: [{"nom": u["nom"], "camp": 0, "x": u["x"], "y": u["y"], "tiers": u["tiers"], "gear": u["gear"]} for u in unites]
+    l = []
+    for c, n in zip(coups, reflexion.lire_notes(json.loads(texte), m.joueurs[0].deck, len(coups))):
+        depart = c["match"] if c["genre"] == 4 else m         # une relance se compare à ce que tu avais avant elle
+        l.append({"genre": c["genre"], "texte": c["texte"], "gain": n["gain"], "hasard": n["hasard"], "apport": n["apport"],
+                  "relance": n["relance"], "avant": simple(depart.joueurs[0].unites), "mieux": simple(n["mieux"]["unites"])})
+    return json.dumps(l)
+
+
 def combattre():
     """Joue le combat. Rend de quoi le montrer dans le simulateur."""
     equipes = m.equipe(0) + m.equipe(1)

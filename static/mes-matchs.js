@@ -38,7 +38,7 @@
     for (let n = 0; n < match.manches.length && match === choisi; n++) {
       const deja = match.manches[n].jugement;
       let j = null;
-      try { j = await noter(match, n); } catch (erreur) { console.error(erreur); }
+      try { j = await noter(match, n, (debut) => { if (match === choisi && n === numero) montrerNote(debut); }); } catch (erreur) { console.error(erreur); }
       if (j && j !== deja) mesMatchs.garder(match, mesMatchs.nouveaux().some((m) => m.date === match.date));      // ce calcul ne fait pas de ce match un « nouveau »
       if (match !== choisi) return;
       const rond = el("manches").children[n]?.querySelector("button");

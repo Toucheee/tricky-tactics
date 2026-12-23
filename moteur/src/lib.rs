@@ -375,10 +375,7 @@ pub unsafe extern "C" fn juger_manche(
     let mut h = jeu::Hasard(graine as u64);
     h.0 = h.suivant();
     let p = lire_situation(ia, &mut lire, &mut h);
-    let mut joue = p.joueurs[ia.camp];
-    (joue.energie, joue.relances) = (lire(), lire());
-    joue.main = [lire() as u8, lire() as u8, lire() as u8];
-    joue.equipe = lire_equipe(&mut lire);
+    let joue = lire_joueur(&mut lire, &p.joueurs[ia.camp]);
     let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: 0, ..Default::default() };
     let plans = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages).juger(&p, ia.camp, &joue, juges as usize, &mut h);
     let n = juges as f32;
@@ -389,6 +386,47 @@ pub unsafe extern "C" fn juger_manche(
         let hasard = (ecarts.iter().map(|e| (e - ecart).powi(2)).sum::<f32>() / n / n).sqrt();
         l.extend([((notes.iter().sum::<f32>() / n).clamp(-1.0, 1.0) * 500.0 + 500.0) as i32, (ecart * 1e4) as i32, (hasard * 1e4) as i32]);
         ecrire_joueur(&mut l, joueur);
+    }
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
+}
+
+fn lire_joueur(lire: &mut dyn FnMut() -> i32, modele: &jeu::Joueur) -> jeu::Joueur {
+    let mut j = *modele;
+    (j.energie, j.relances) = (lire(), lire());
+    j.main = [lire() as u8, lire() as u8, lire() as u8];
+    j.equipe = lire_equipe(lire);
+    j
+}
+
+/// Note chaque coup d'une manche déjà jouée (voir recherche::juger_coups). situation : comme « juger_manche », puis
+/// le nombre de coups et, pour chacun : genre, unité, valeur, dernière main (0 ou 1), et le joueur à ce moment.
+/// Écrit pour chaque coup : gain, incertitude et apport (sur 10000), relancer (0 ou 1), et le joueur qui fait mieux.
+///
+/// # Safety
+/// ia vient de « preparer », et les tableaux ont la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn juger_coups(
+    ia: *const Ia, situation: *const i32, longueur: i32, adversaires: i32, essais: i32, mains: i32, juges: i32, graine: i32,
+    sortie: *mut i32, place: i32,
+) -> i32 {
+    let ia = &*ia;
+    let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
+    let mut lire = || s.next().unwrap_or(0);
+    let mut h = jeu::Hasard(graine as u64);
+    h.0 = h.suivant();
+    let p = lire_situation(ia, &mut lire, &mut h);
+    let joue = lire_joueur(&mut lire, &p.joueurs[ia.camp]);
+    let coups: Vec<recherche::Coup> = (0..lire()).map(|_| recherche::Coup {
+        genre: lire(), nom: lire() as u8, valeur: lire() as u8, derniere: lire() != 0, avant: lire_joueur(&mut lire, &joue),
+    }).collect();
+    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize, ..Default::default() };
+    let notes = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages).juger_coups(&p, ia.camp, &joue, &coups, juges as usize, &mut h);
+    let mut l = Vec::new();
+    for n in &notes {
+        l.extend([(n.gain * 1e4) as i32, (n.hasard * 1e4) as i32, (n.apport * 1e4) as i32, n.relance as i32]);
+        ecrire_joueur(&mut l, &n.mieux);
     }
     let n = l.len().min(place as usize);
     std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);

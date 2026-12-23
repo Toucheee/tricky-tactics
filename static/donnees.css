@@ -352,3 +352,9 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
 .motifs li b { margin-left: auto; }
 .motifs .pour { border-left-color: #48a5ff; }
 .motifs .malgre { border-left-color: #ff6648; }
+
+/* Les départs : deux tableaux côte à côte, une paire par ligne. */
+.deux-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 14px; }
+.deux-tables .paire { white-space: nowrap; }
+.deux-tables .paire .unite-lien { display: inline-flex; min-width: 130px; margin-right: 8px; }
+@media (max-width: 620px) { .deux-tables .paire .unite-lien { display: flex; } }

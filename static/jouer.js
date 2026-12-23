@@ -313,7 +313,8 @@
     const titre = creer("h3", {}, "Ta manche, notée par Kregg"), boite = manches[n].pensee.duree < PAGE.reflexion.limite ? creer("div", {}, titre, creer("p", { className: "aide" }, "Kregg note ta manche...")) : creer("div");
     notes[n] = boite;
     if (!boite.childNodes.length) return;
-    noter(m, n).then((j) => { mesMatchs.garder(m); boite.replaceChildren(titre, jugement.montrer(creer, j)); })
+    const voir = (j) => boite.replaceChildren(titre, jugement.montrer(creer, j));
+    noter(m, n, voir).then((j) => { mesMatchs.garder(m); voir(j); })
       .catch((erreur) => { boite.replaceChildren(); console.error(erreur); });
   }
 

@@ -346,3 +346,10 @@
 .grille-tiers button img { width: 32px; height: 32px; object-fit: contain; }
 .grille-tiers button:hover { opacity: .7; }
 .grille-tiers button[aria-pressed="true"] { opacity: 1; border-color: var(--jaune); }
+
+/* Une pastille de Kregg sur chacun de tes coups. */
+.jugement h4 { margin: 12px 0 5px; font: 16px "Lilita One", Verdana, sans-serif; }
+.tes-coups { margin: 0; padding: 0; list-style: none; }
+.tes-coups li { display: grid; grid-template-columns: 24px auto 1fr; gap: 0 8px; align-items: center; padding: 3px 0; }
+.tes-coups small { color: var(--discret); }
+.tes-coups em { grid-column: 2 / -1; font-style: normal; color: var(--discret); }

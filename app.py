@@ -166,6 +166,7 @@ def simulateur():
 # Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
 REFLEXION = {"vite": [32, 160, 5], "longue": [64, 320, 6],     # adversaires imaginés, plans essayés, mains imaginées
              "juger": [32, 240, 200],     # pour noter tes manches : équipes imaginées, plans essayés, équipes neuves
+             "coups": [32, 40, 10, 300],     # pour noter chaque coup : équipes imaginées, plans essayés après une relance, mains imaginées, équipes neuves
              "limite": 6, "patience": 5}     # secondes : au-delà, pas de longue réflexion ; et l'attente au plus après « Combat ! »
 # Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Kregg.
 POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",

@@ -88,7 +88,8 @@ Ce qu'on peut faire :
 - **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, huit pastilles (de Brillant à Blunder) et un drapeau pour un commentaire.
 - **Se faire noter par lui** : après chaque manche, et dans « Mes matchs », il compare ce que tu as joué au meilleur plan qu'il trouve avec
   tes cartes, contre 200 équipes adverses imaginées. La pastille dit combien de chances de gagner le match tu as laissé passer : jusqu'à 2 % Excellent,
-  5 % Correct, 10 % OK, 20 % Imprécision, au-delà Blunder. Brillant : il n'a rien trouvé d'aussi bon. Il ne juge pas encore tes relances.
+  5 % Correct, 10 % OK, 20 % Imprécision, au-delà Blunder. Brillant : il n'a rien trouvé d'aussi bon. Il met aussi une pastille sur chacun de tes coups : ce qu'une autre idée aurait donné à la place,
+  le reste de ta manche ne changeant pas. Pour une relance, il imagine 10 mains : c'est sa note la moins sûre.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.

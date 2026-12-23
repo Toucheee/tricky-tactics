@@ -25,6 +25,36 @@ pub struct Reglages {
     pub prevoit: bool,
 }
 
+/// Les genres de coups d'un joueur (voir « coups_joues » dans ia/revue.py).
+pub const DEPLACE: i32 = 0;
+pub const POSE: i32 = 1;
+pub const AMELIORE: i32 = 2;
+pub const GEAR_POSE: i32 = 3;
+pub const RELANCE: i32 = 4;
+pub const FINI: i32 = 5;
+
+/// Un coup déjà joué, à noter.
+pub struct Coup {
+    pub genre: i32,
+    pub nom: u8,
+    /// L'amélioration (1 à 3) ou le Gear (1 ou 2).
+    pub valeur: u8,
+    /// Vrai après la dernière relance : ces cartes sont encore en main à la fin.
+    pub derniere: bool,
+    /// Le joueur à ce moment. Ses cartes : celles qu'il n'a pas utilisées avant la relance suivante.
+    pub avant: Joueur,
+}
+
+/// gain : ce que la meilleure autre idée ajoute à ses chances (négatif = son coup était le meilleur).
+/// apport : ce que son coup vaut de plus qu'un autre pris au hasard. relance : la meilleure idée était de relancer.
+pub struct NoteCoup {
+    pub gain: f32,
+    pub hasard: f32,
+    pub apport: f32,
+    pub relance: bool,
+    pub mieux: Joueur,
+}
+
 /// Une décision de la manche, dans l'ordre : le plan pour une main, puis relancer ou se dire prêt.
 pub struct Etape {
     pub avant: Partie,
@@ -465,6 +495,214 @@ impl<'a> Recherche<'a> {
             let mut plan = Plan { joueur, notes: Vec::with_capacity(juges) };
             self.noter(&base, camp, &mut plan, &neufs, juges);
             (joueur, plan.notes)
+        }).collect()
+    }
+
+    /// Tout ce qu'une seule carte permet : poser l'unité sur une de ces cases, ou l'améliorer.
+    fn utiliser(&self, base: &Partie, camp: usize, j: &Joueur, cartes: &[u8; 3], cases: &[u8], derniere: bool) -> Vec<Joueur> {
+        let mut l = Vec::new();
+        for (n, &nom) in cartes.iter().enumerate() {
+            if nom >= 6 || cartes[..n].contains(&nom) || self.r.couts[camp][nom as usize] > j.energie {
+                continue;
+            }
+            let mut k = *j;
+            k.energie -= self.r.couts[camp][nom as usize];
+            if let Some(place) = k.main.iter().position(|&c| derniere && c == nom) {
+                k.main[place] = VIDE;
+            }
+            if let Some(i) = j.equipe.unite(nom) {
+                for t in j.tiers_possibles(i) {
+                    let mut k = k;
+                    k.equipe.pieces[i].tiers |= 1 << t;
+                    l.push(k);
+                }
+            } else {
+                let mut m = base.clone();
+                m.joueurs[camp] = *j;
+                let libres = m.libres(camp);
+                for &case in cases.iter().filter(|&&c| libres >> c & 1 == 1) {
+                    let mut k = k;
+                    k.equipe.pieces[k.equipe.nombre] = Piece { nom, case, neuve: true, ..Piece::default() };
+                    k.equipe.nombre += 1;
+                    l.push(k);
+                }
+            }
+        }
+        l
+    }
+
+    /// Une unité arrivée dans la manche, sur chaque case libre, ou échangée avec une autre.
+    fn deplacements(&self, base: &Partie, camp: usize, j: &Joueur, i: usize) -> Vec<Joueur> {
+        let mut m = base.clone();
+        m.joueurs[camp] = *j;
+        let libres = m.libres(camp);
+        let mut l: Vec<Joueur> = (0..20u8).filter(|c| libres >> c & 1 == 1).map(|c| {
+            let mut k = *j;
+            k.equipe.pieces[i].case = c;
+            k
+        }).collect();
+        for n in (0..j.equipe.nombre).filter(|&n| n != i && j.equipe.pieces[n].neuve) {
+            let mut k = *j;
+            (k.equipe.pieces[i].case, k.equipe.pieces[n].case) = (j.equipe.pieces[n].case, j.equipe.pieces[i].case);
+            l.push(k);
+        }
+        l
+    }
+
+    /// Ce que ce joueur aurait pu faire au lieu de ce coup, sans rien changer d'autre à sa manche.
+    fn autrement(&self, base: &Partie, camp: usize, joue: &Joueur, coups: &[Coup], coup: &Coup) -> Vec<Joueur> {
+        let couts = &self.r.couts[camp];
+        let toutes: Vec<u8> = (0..20).collect();
+        let rendre = |k: &mut Joueur| {                 // la carte pas utilisée revient dans sa main
+            if let Some(place) = k.main.iter().position(|&c| coup.derniere && c == VIDE) {
+                k.main[place] = coup.nom;
+            }
+        };
+        let i = joue.equipe.unite(coup.nom);
+        match (coup.genre, i) {
+            (DEPLACE, Some(i)) => self.deplacements(base, camp, joue, i),
+            (POSE, Some(i)) => {
+                let mut l = self.deplacements(base, camp, joue, i);
+                let (mut sans, ancienne) = (*joue, joue.equipe.pieces[i]);
+                sans.equipe.pieces.copy_within(i + 1.., i);
+                sans.equipe.nombre -= 1;
+                sans.energie += couts[coup.nom as usize] * (1 + ancienne.tiers.count_ones() as i32);
+                rendre(&mut sans);
+                let autres = coup.avant.main.map(|c| if c == coup.nom { VIDE } else { c });
+                for mut k in self.utiliser(base, camp, &sans, &autres, &toutes, coup.derniere) {
+                    if k.equipe.nombre > sans.equipe.nombre {      // son Gear passe sur la remplaçante
+                        let p = &mut k.equipe.pieces[sans.equipe.nombre];
+                        (p.gear, p.gear_neuf) = (ancienne.gear, ancienne.gear_neuf);
+                    }
+                    l.push(k);
+                }
+                l.push(sans);
+                l
+            }
+            (AMELIORE, Some(i)) => {
+                let mut sans = *joue;
+                sans.equipe.pieces[i].tiers &= !(1 << coup.valeur);
+                sans.energie += couts[coup.nom as usize];
+                let mut cartes = coup.avant.main;
+                if let Some(vide) = cartes.iter().position(|&c| c >= 6) {
+                    cartes[vide] = coup.nom;
+                }
+                rendre(&mut sans);
+                let mut l = self.utiliser(base, camp, &sans, &cartes, &toutes, coup.derniere);
+                l.retain(|k| k.equipe != joue.equipe);
+                l.push(sans);
+                l
+            }
+            (GEAR_POSE, Some(i)) => {
+                let mut l = Vec::new();
+                let mut sans = *joue;
+                sans.equipe.pieces[i].gear = 0;
+                for n in (0..joue.equipe.nombre).filter(|&n| n != i) {
+                    let p = joue.equipe.pieces[n];
+                    if p.gear == 0 || p.gear_neuf {
+                        let mut k = sans;
+                        (k.equipe.pieces[n].gear, k.equipe.pieces[n].gear_neuf) = (coup.valeur, true);
+                        (k.equipe.pieces[i].gear, k.equipe.pieces[i].gear_neuf) = (p.gear, p.gear > 0);
+                        l.push(k);
+                    }
+                }
+                l.push(sans);
+                l
+            }
+            // Prêt : un achat, un Gear ou une unité de départ qu'il a oubliés.
+            (FINI, _) => {
+                let mut l = self.utiliser(base, camp, joue, &coup.avant.main, &toutes, true);
+                for g in (1..3u8).filter(|g| joue.gears() >> (g - 1) & 1 == 1) {
+                    for n in (0..joue.equipe.nombre).filter(|&n| joue.equipe.pieces[n].gear == 0) {
+                        let mut k = *joue;
+                        (k.equipe.pieces[n].gear, k.equipe.pieces[n].gear_neuf) = (g, true);
+                        l.push(k);
+                    }
+                }
+                for i in 0..joue.equipe.nombre {
+                    let p = joue.equipe.pieces[i];
+                    if p.neuve && p.offerte && !coups.iter().any(|c| c.genre == DEPLACE && c.nom == p.nom) {
+                        l.extend(self.deplacements(base, camp, joue, i));
+                    }
+                }
+                l
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Note chaque coup d'une manche déjà jouée : ce qu'il aurait gagné à faire autre chose à la place, le reste
+    /// ne changeant pas. Comme « juger » : les idées sont cherchées contre des équipes imaginées, puis notées
+    /// contre « juges » équipes neuves. Une relance est comparée au meilleur plan avec les cartes qu'il avait.
+    pub fn juger_coups(&mut self, p: &Partie, camp: usize, joue: &Joueur, coups: &[Coup], juges: usize, h: &mut Hasard) -> Vec<NoteCoup> {
+        let base = sans_secret(p, self.r, camp);
+        let adversaires = self.imaginer(&base, camp, h);
+        let imagines = std::mem::replace(&mut self.reglages.adversaires, juges);
+        let neufs = self.imaginer(&base, camp, h);
+        self.reglages.adversaires = imagines;
+        let (total, court) = (adversaires.len(), (adversaires.len() / 2).max(2).min(adversaires.len()));
+        let plan = |joueur| Plan { joueur, notes: Vec::with_capacity(juges) };
+        let (mut ici, mut vrai) = (plan(*joue), plan(*joue));
+        self.noter(&base, camp, &mut ici, &adversaires, total);
+        self.noter(&base, camp, &mut vrai, &neufs, juges);
+        // Ce qu'une relance depuis ce joueur ajoute à un autre plan : la moyenne de plusieurs mains imaginées. Une main
+        // vaut bien plus qu'une autre : c'est elle, l'incertitude.
+        let (quelques, moitie) = (&adversaires[..(total / 4).max(4).min(total)], (juges / 2).max(1));
+        let espoir = |s: &mut Self, j: &Joueur, sinon: &[f32], h: &mut Hasard| {
+            let mains = s.reglages.mains.max(2);
+            let l: Vec<f32> = (0..mains).map(|_| {
+                let mut m = base.clone();
+                m.joueurs[camp] = *j;
+                m.relancer(camp, h);
+                let mut trouve = plan(s.chercher(&m, camp, quelques, s.reglages.essais, h).joueur);
+                s.noter(&base, camp, &mut trouve, &neufs, moitie);
+                trouve.notes.iter().zip(sinon).map(|(a, b)| (a - b) / 2.0).sum::<f32>() / moitie as f32
+            }).collect();
+            let m = l.iter().sum::<f32>() / mains as f32;
+            (m, (l.iter().map(|e| (e - m).powi(2)).sum::<f32>() / (mains * (mains - 1)) as f32).sqrt())
+        };
+        let ecart = |a: &[f32], b: &[f32]| {
+            let n = a.len() as f32;
+            let l: Vec<f32> = a.iter().zip(b).map(|(a, b)| (a - b) / 2.0).collect();
+            let m = l.iter().sum::<f32>() / n;
+            (m, (l.iter().map(|e| (e - m).powi(2)).sum::<f32>() / n / n).sqrt())
+        };
+        coups.iter().map(|coup| {
+            if coup.genre == RELANCE {
+                let mut m = base.clone();
+                m.joueurs[camp] = coup.avant;
+                let mut garde = plan(self.chercher(&m, camp, quelques, self.reglages.essais, h).joueur);
+                self.noter(&base, camp, &mut garde, &neufs, moitie);
+                let (gain, hasard) = espoir(self, &coup.avant, &garde.notes, h);
+                return NoteCoup { gain: -gain, hasard, apport: 0.0, relance: false, mieux: garde.joueur };
+            }
+            let mut l: Vec<Plan> = self.autrement(&base, camp, joue, coups, coup).into_iter().map(plan).collect();
+            let mut note = NoteCoup { gain: 0.0, hasard: 0.0, apport: 0.0, relance: false, mieux: *joue };
+            if !l.is_empty() {
+                for k in &mut l {
+                    self.noter(&base, camp, k, &adversaires, court);
+                }
+                let debut = ici.notes[..court].iter().sum::<f32>() / court as f32;
+                note.apport = (debut - l.iter().map(Plan::moyenne).sum::<f32>() / l.len() as f32) / 2.0;
+                l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+                l.truncate(6);
+                for k in &mut l {
+                    self.noter(&base, camp, k, &adversaires, total);
+                }
+                l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+                let mut mieux = plan(l[0].joueur);
+                self.noter(&base, camp, &mut mieux, &neufs, juges);
+                (note.gain, note.hasard) = ecart(&mieux.notes, &vrai.notes);
+                note.mieux = mieux.joueur;
+            }
+            // Se dire prêt, c'est aussi ne pas relancer.
+            if coup.genre == FINI && joue.relances > 0 && joue.energie >= 2 {
+                let (gain, hasard) = espoir(self, joue, &vrai.notes, h);
+                if gain > note.gain || l.is_empty() {
+                    (note.gain, note.hasard, note.relance, note.mieux) = (gain, hasard, true, *joue);
+                }
+            }
+            note
         }).collect()
     }
 
