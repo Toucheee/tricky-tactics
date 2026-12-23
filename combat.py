@@ -26,12 +26,13 @@ ATTENTE = 50          # estimé : une unité bloquée réessaie à chaque pas du
 
 # Temps entre la décision d'attaquer et le coup (ms), mesuré dans le Tactics Hub en se calant sur
 # le chrono, puis arrondi au pas de 0,05 s du jeu. Pour un tir, c'est le départ du projectile.
-ELAN = {"Farmer": 450, "Batter": 720, "Bucketeer": 600, "Hunter": 1100, "Lobber": 800,
+ELAN = {"Farmer": 450, "Batter": 750, "Bucketeer": 600, "Hunter": 1100, "Lobber": 800,
         "Woodcarver": 800, "Haymaker": 750, "Archer": 800, "Dart Thrower": 800, "Slinger": 750,
         "Herbalist": 750, "Leafblower": 500, "Mossy Elk": 950, "Seedling": 600, "Vagabond": 800,
         "Juggernut": 750, "Beekeeper": 400, "Forest Spirit": 450, "Hexcaster": 600,
-        "Frog Witch": 550, "Root Wizard": 850, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 550}
-ELAN_ESTIME = 0.6     # estimé pour Skeleton et Strawman : 60 % du temps entre deux attaques
+        "Frog Witch": 550, "Root Wizard": 850, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 550,
+        "Skeleton": 400}      # mesuré 3 fois : 1,1 à 1,2 s entre les trous et le premier coup
+ELAN_ESTIME = 0.6     # estimé pour Strawman : 60 % du temps entre deux attaques
 # Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché, arrondi au pas du dessus,
 # plus un pas (1,1 s affichée = 1,15 s). Mesuré sur 18 séries de coups.
 PAS = 50
@@ -139,6 +140,27 @@ def distance(a, b):
     return max(0, abs(a[0] - b[0]) - 1) + max(0, abs(a[1] - b[1]) - 1)
 
 
+class Geste:
+    """L'attaque en cours : ce qui restait d'élan et de durée (ms, à vitesse normale) à l'instant « depuis »."""
+
+    def __init__(self, jeton, vitesse, depuis, elan, total, cible, case):
+        self.jeton, self.vitesse, self.depuis = jeton, vitesse, depuis
+        self.elan, self.total = elan, total
+        self.cible, self.case = cible, case
+
+
+def pas_pour(reste, vitesse):
+    """Le temps qu'il faut (ms, en pas de 0,05 s) pour remplir « reste » à cette vitesse."""
+    pas = reste / (PAS * vitesse) - 0.000001
+    entiers = int(pas)
+    return (entiers + (pas > entiers)) * PAS      # arrondi au pas du dessus
+
+
+def au_coup(reste, vitesse):
+    """Pareil pour l'élan, arrondi au pas le plus proche."""
+    return int(reste / (PAS * vitesse) + 0.5) * PAS
+
+
 class Unite:
     """Une unité sur le plateau, avec tout ce qui change pendant le combat."""
 
@@ -172,6 +194,7 @@ class Unite:
         self.effets = []          # liste de [nom, valeur, fin, source]
         self.cible = None
         self.depart = None      # case quittée et heure d'arrivée du dernier saut
+        self.retour = None      # case où elle évite de revenir (oubliée dès qu'elle se bat)
         self.arrivee = 0
         self.brule = gear == "sun_dagger"    # Sun Dagger : elle brûle et reçoit moins de soins
         self.feu = 0            # change quand un Herbalist T3 éteint la brûlure
@@ -179,11 +202,13 @@ class Unite:
         self.fin_poussee = 0     # jusqu'à quand elle vole, poussée par un Mossy Elk
         self.cible_2 = None      # la deuxième cible du Lobber T2
         self.a_frappe = False    # son dernier geste était une attaque
+        self.bonus_mana = 0      # change quand son « gain de mana en quelques secondes » est effacé
+        self.elan_court = False  # Mossy Elk : il vient de faire son SPECIAL!
         self.fin_marche = 0      # moment où elle aura fini de marcher
         self.vu = 0              # moment où les autres la voient sur sa nouvelle case
         self.vise = None        # cible du geste en cours et heure où le coup partira
         self.heure_coup = 0
-        self.geste = None       # l'attaque en cours : jeton, rythme, fin, cible, case
+        self.geste = None       # l'attaque en cours (voir Geste)
         self.jeton = 0            # change quand un geste est interrompu
         self.vivant = True
         self.blesse = False       # WOUNDED! ne se déclenche qu'une fois
@@ -235,6 +260,7 @@ class Combat:
         self.cases = {}       # (x, y) -> unité
         self.departs = {}     # (x, y) -> moment où quelqu'un a quitté cette case
         self.quittees = {}    # (x, y) -> moment où le saut de départ sera fini
+        self.pas = {}         # (x, y) -> durée du pas de celui qui l'a quittée en sautant (ms)
         self.zones = []
         self.trous = {}       # (x, y) -> camp du squelette qui va en sortir
         carte = carte or ["." * COLONNES] * LIGNES
@@ -339,7 +365,7 @@ class Combat:
             return False
         if nom in POSITIFS:
             # Hexcaster T3 : la malédiction bloque les nouveaux bonus.
-            if any([e[0] == "maudit" and e[1] == 3 and e[2] > self.t for e in u.effets]):
+            if self.maudit_t3(u):
                 return False
             if duree and self.gear(u) == "magical_hourglass":
                 duree *= 1.75
@@ -351,8 +377,10 @@ class Combat:
         fin = self.t + int(duree) if duree else JAMAIS
         u.effets.append([nom, valeur, fin, source])
         self.noter("effet", u.id, nom, fin, valeur)
-        # Les bonus que le Batter et le Slinger gagnent en attaquant ne comptent qu'au coup d'après (filmé).
-        if nom in ("vitesse", "vitesse_attaque", "lent") and source != "cumul":
+        # Filmé : le bonus que le Batter gagne en frappant accélère déjà la fin de ce geste, comme celui
+        # du Slinger T1. Sans son T1, le bonus du Slinger ne compte qu'au coup d'après.
+        aussitot = u.nom == "Batter" or (u.nom == "Slinger" and u.a(1))
+        if nom in ("vitesse", "vitesse_attaque", "lent") and (source != "cumul" or aussitot):
             self.changer_rythme(u)
             if duree:
                 self.prevoir(int(duree), self.changer_rythme, u)
@@ -476,9 +504,20 @@ class Combat:
     def mana_progressif(self, u, total, duree):
         """Gagner « total » mana, point par point, en « duree » ms. Filmé avec l'Hexcaster T2 et
         la Frog Witch T3 : le compte ne démarre qu'avec le combat, pas dès « GO! »."""
+        if self.maudit_t3(u):
+            return
+        if self.gear(u) == "magical_hourglass":
+            duree *= 1.75       # filmé avec la Frog Witch T3 : le bonus dure plus, le total ne change pas
         attente = max(0, DEBUT - self.t)
         for i in range(total):
-            self.prevoir(attente + duree * (i + 1) / total, self.gagner_mana, u, 1)
+            self.prevoir(attente + duree * (i + 1) / total, self.point_de_mana, u, u.bonus_mana)
+
+    def point_de_mana(self, u, numero):
+        if numero == u.bonus_mana:      # sinon la malédiction de l'Hexcaster T3 a effacé ce bonus
+            self.gagner_mana(u, 1)
+
+    def maudit_t3(self, u):
+        return any([e[0] == "maudit" and e[1] == 3 and e[2] > self.t for e in u.effets])
 
     # --- Moments : GO!, WOUNDED!, CRUSH!, REVENGE! -----------------------------------
 
@@ -600,14 +639,15 @@ class Combat:
         if agit:
             self.mot(u, "CRUSH!")
 
-    def perdre_de_vue(self, u):
+    def perdre_de_vue(self, u, portee=1):
         """u vient de mourir ou de devenir invisible (Shadow Veil filmé).
 
         Vu en vidéo : celle qui préparait un coup contre lui l'annule et choisit tout de suite
         quoi faire ensuite, sans attendre la fin de son attaque.
+        portee=2 : seulement pour les tireurs.
         """
         for e in self.unites:
-            if e.vivant and e.vise is u and self.t < e.heure_coup:
+            if e.vivant and e.vise is u and self.t < e.heure_coup and e.portee >= portee:
                 # Un autre ennemi est à portée : elle garde son élan et change juste de cible.
                 e.vise = None
                 e.a_frappe = False
@@ -708,11 +748,12 @@ class Combat:
 
     def deplacer_vers(self, u, case, genre, duree):
         del self.cases[u.pos]
-        u.depart = u.pos
+        u.depart = u.retour = u.pos
         self.departs[u.pos] = self.t
         u.arrivee = self.t + int(duree)
         u.vu = self.t + VU_APRES if genre == "saut" else 0
         self.quittees[u.pos] = self.t + int(duree)
+        self.pas[u.pos] = 0
         u.x, u.y = case
         self.cases[case] = u
         self.noter(genre, u.id, u.x, u.y, int(duree))
@@ -802,8 +843,8 @@ class Combat:
         un obstacle, elle rebondit sur une case voisine, comme le Haymaker (filmé à Lineup).
         Enracinée par un Root Wizard, même allié, elle ne saute pas et le Gear est perdu (filmé).
         """
-        if not u.vivant or self.a_effet(u, "enracine"):
-            return
+        if not u.vivant or self.a_effet(u, "enracine") or self.gear(u) != "frog_charm":
+            return                # dernier cas : Haymaker T3 désarmé, il roule au lieu de sauter (estimé)
         for n in (3, 2, 1):
             c = (u.x, u.y + n * u.devant)
             if not 0 <= c[1] < LIGNES:
@@ -815,6 +856,8 @@ class Combat:
             if c:
                 self.deplacer_vers(u, c, "saut", duree)
                 u.fin_poussee = self.t + duree
+                if duree > SAUT_GRENOUILLE:
+                    u.vu = u.fin_poussee  # filmé : tant qu'elle rebondit, les autres la croient à son départ
                 u.jeton += 1
                 self.prevoir(duree, self.agir, u, u.jeton)
                 return
@@ -940,9 +983,11 @@ class Combat:
         return u.portee == 1 or u.nom == "Lobber" or self.voit(depuis, case)
 
     def plus_loin(self, u, ennemis):
-        """Le Lobber vise l'ennemi le plus éloigné. À égalité, l'ordre habituel."""
+        """Le Lobber vise l'ennemi le plus éloigné : en nombre de cases, puis (filmé) en ligne droite.
+        Encore à égalité : l'ordre habituel."""
         rang = self.par_distance(u, ennemis)
-        return sorted(rang, key=lambda e: (-ecart(u.pos, e.pos), rang.index(e)))
+        return sorted(rang, key=lambda e: (-ecart(u.pos, e.pos),
+                                           -(u.x - e.x) ** 2 - (u.y - e.y) ** 2, rang.index(e)))
 
     def provocateur(self, u):
         """Le Scarecrow que l'unité doit attaquer, ou None. S'il y en a plusieurs : le dernier posé,
@@ -977,22 +1022,28 @@ class Combat:
 
     def gene(self, u, case):
         """Ce que coûte en plus une case occupée, ou que quelqu'un vient juste de quitter."""
-        if u.patience and case == u.depart and case not in self.cases:
+        # Elle évite de revenir sur ses pas si elle a été bloquée, ou si elle est provoquée (filmé).
+        if (u.patience or self.provocateur(u)) and case == u.retour and case not in self.cases:
             return RETOUR
         autre = self.cases.get(case)
         if autre and autre.fin_poussee > self.t:
             return 0              # filmé : elle ne compte pas tant qu'elle est en l'air
         if not autre:
             # Filmé avec le Root Wizard : un tireur ignore une case qu'on vient de quitter.
-            if u.portee > 1 or self.quittees.get(case, 0) <= self.t:
+            if u.portee > 1 or self.libre(u, case):
                 return 0
-            immobile = self.t - self.departs[case] < PAS      # il part au même instant, ou il vole
+            depuis = self.t - self.departs[case]
+            if 0 <= depuis < PAS:
+                return 0          # filmé (6 combats) : quittée à cet instant, elle attend qu'elle se libère
+            immobile = depuis < 0                             # la case d'une unité projetée
+            if immobile and ecart(u.pos, case) <= 1:
+                return GENE_BLOQUEE
         else:
             immobile = autre.fin_marche <= self.t
-        if immobile and not autre and ecart(u.pos, case) <= 1:
-            # Filmé à Lineup : la case juste à côté est quittée au même instant. Elle n'attend pas
-            # qu'elle se libère, elle contourne tout de suite.
-            return GENE_BLOQUEE
+            if (not immobile and autre.camp == u.camp and autre.cible and autre.cible.vivant):
+                # Filmé (6 combats) : un allié saute vers la place d'où il va frapper. Il n'en bougera
+                # plus : elle fait le tour.
+                return GENE_BLOQUEE
         return GENE_BLOQUEE if immobile and u.patience else GENE
 
     def distances(self, arrivees, u, degats):
@@ -1050,15 +1101,17 @@ class Combat:
         if attire:
             buts = [attire]
         degats = max(1, arrondi(self.puissance(u)))
-        for but in buts:
+        # Filmé avec un squelette : si toutes les places autour du premier ennemi sont prises,
+        # elle va vers le suivant. Si aucun n'est accessible, elle attend devant le premier.
+        for but, bouche in [(b, False) for b in buts] + [(b, True) for b in buts]:
             bx, by = self.vue(but)
             # Une unité marche jusqu'à la case la moins loin d'où elle peut toucher sa cible.
             arrivees = [(x, y) for x in range(COLONNES) for y in range(LIGNES)
                         if (x, y) != (bx, by) and self.terrain.get((x, y), ".") != "E"
                         and self.touche_case(u, (x, y), (bx, by))]
             couts = self.distances(arrivees, u, degats)
-            if u.pos not in couts:
-                continue                      # derrière l'eau : on essaie l'ennemi suivant
+            if u.pos not in couts or (couts[u.pos] >= GENE_BLOQUEE and u.patience and not bouche):
+                continue                      # derrière l'eau, ou bouché : on essaie l'ennemi suivant
             case = self.meilleure_voisine(u, u.pos, couts, degats, bx, by)
             if case and case not in self.pv_terrain:
                 # Filmé avec un squelette : si l'obstacle à casser juste après est déjà à portée,
@@ -1069,6 +1122,22 @@ class Combat:
             return case
         return None
 
+    def duree_du_pas(self, u):
+        bonus = self.bonus_vitesse(u)
+        if u.nom == "Vagabond" and u.a(1) and self.isole(u):
+            bonus -= 0.18         # mesuré (7 sauts) : 0,7 s par case, son T1 accélère surtout ses coups
+        return u.marche / max(0.1, 1 + bonus)
+
+    def libre(self, u, case):
+        """Peut-on entrer dans cette case que quelqu'un vient de quitter ?
+
+        Filmé (10 combats) : aussitôt, si on n'est pas plus rapide que celui qui part (le Juggernut
+        derrière un Vagabond). Plus rapide, on attend presque la fin de son pas (le Batter derrière lui).
+        """
+        if self.quittees.get(case, 0) <= self.t:
+            return True
+        return 0 < self.pas[case] <= self.duree_du_pas(u) and self.departs[case] < self.t
+
     def meilleure_voisine(self, u, depuis, couts, degats, bx, by):
         """Sur le chemin le moins cher vers (bx, by), la case qui vient après « depuis »."""
         x, y = depuis
@@ -1078,8 +1147,7 @@ class Combat:
             if c not in couts:
                 continue
             total = couts[c] + self.cout(c, degats) + self.gene(u, c)
-            # Personne ne peut entrer dans une case tant que le saut d'avant n'est pas fini.
-            if total == couts[depuis] and self.quittees.get(c, 0) <= self.t:
+            if total == couts[depuis] and self.libre(u, c):
                 bon_sens = sx == signe(bx - x) if sx else sy == signe(by - y)
                 # À coût égal, elle contourne plutôt que de casser, puis elle prend la case
                 # la plus proche du centre du plateau (vu dans 13 trajets filmés au Hub).
@@ -1100,6 +1168,7 @@ class Combat:
             duree = self.special(u)
             if duree:
                 u.a_frappe = u.nom != "Mossy Elk"       # filmé : lui repart sans pause
+                u.elan_court = not u.a_frappe
                 self.prevoir(duree, self.agir, u, jeton)
                 return
         cible = self.choisir_cible(u)
@@ -1109,9 +1178,10 @@ class Combat:
             return
         u.cible = None
         vols = [e.fin_poussee - self.t for e in self.unites if e.vivant and e.camp != u.camp
-                and e.fin_poussee > self.t and self.touche_case(u, u.pos, e.pos)]
+                and e.fin_poussee > self.t >= e.vu and self.touche_case(u, u.pos, e.pos)]
         if vols:
-            # Filmé avec Frog Charm : un ennemi va se poser à portée, elle l'attend sur place.
+            # Filmé avec Frog Charm : un ennemi va se poser à portée, elle l'attend sur place
+            # (sauf s'il est en train de rebondir).
             self.prevoir(min(vols), self.agir, u, jeton)
             return
         if self.a_effet(u, "enracine"):
@@ -1130,8 +1200,14 @@ class Combat:
             vol = autre.fin_poussee - self.t if autre else 0
             self.prevoir(max(ATTENTE, vol), self.agir, u, jeton)
         else:
-            duree = u.marche / max(0.1, 1 + self.bonus_vitesse(u))
+            duree = self.duree_du_pas(u)
+            depart = u.pos
             self.deplacer_vers(u, case, "saut", min(350, duree * 0.6))
+            self.pas[depart] = duree
+            self.quittees[depart] = self.t + int(duree * 0.8)     # mesuré : 0,6 s derrière un Vagabond
+            # Filmé (18 combats) : elle choisit déjà sa cible au moment où elle saute, avec les ennemis
+            # là où ils sont à cet instant, et la garde. Personne à portée : elle choisira à l'arrivée.
+            u.cible = self.choisir_cible(u)
             u.fin_marche = self.t + duree
             self.prevoir(duree, self.agir, u, jeton)
             return
@@ -1152,38 +1228,47 @@ class Combat:
         return u.cible_2
 
     def commencer_attaque(self, u, cible, case=None):
-        duree = self.temps_attaque(u)
-        elan = ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque
-        duree = (int((duree - 0.01) / PAS) + 2) * PAS
+        # Filmé avec le Batter (14 coups de suite, de plus en plus vite) : à chaque pas de 0,05 s,
+        # le geste avance de 0,05 s x la vitesse du moment. Le coup part quand l'élan est rempli,
+        # et le geste finit un pas après que toute sa durée est remplie.
+        vitesse = u.attaque / self.temps_attaque(u)
+        elan = ELAN.get(u.nom, u.attaque * ELAN_ESTIME)
+        total = u.attaque
+        if u.elan_court:
+            # Mesuré 4 fois : après son SPECIAL!, le premier coup du Mossy Elk part 0,35 s plus vite.
+            elan, total = elan - 350, total - 350
+            u.elan_court = False
         x, y = case or cible.pos
-        self.noter("attaque", u.id, x, y, int(elan), int(duree))
+        avant_coup, duree = au_coup(elan, vitesse), pas_pour(total, vitesse) + PAS
+        self.noter("attaque", u.id, x, y, avant_coup, duree)
         u.a_frappe = True
         u.vise = cible
         if cible:
             u.patience = 0        # devant un obstacle, elle se souvient qu'elle était bloquée
+            u.retour = None       # filmé : après un combat, elle peut revenir sur ses pas
         if u.nom == "Lobber" and u.a(2) and cible:
             self.deuxieme_cible(u, cible)
-        u.heure_coup = int(self.t + elan + 0.5) // PAS * PAS      # comme dans « prevoir »
-        u.geste = (u.jeton, self.temps_attaque(u), self.t + duree, cible, case)
-        self.prevoir(elan, self.frapper, u, cible, case, u.jeton)
+        u.heure_coup = self.t + avant_coup
+        u.geste = Geste(u.jeton, vitesse, self.t, elan, total, cible, case)
+        self.prevoir(avant_coup, self.frapper, u, cible, case, u.jeton)
         self.prevoir(duree, self.agir, u, u.jeton)
 
     def changer_rythme(self, u):
         """Filmé deux fois : un bonus ou un malus de vitesse change aussi l'attaque déjà commencée."""
-        if not u.vivant or not u.geste or u.geste[0] != u.jeton or u.geste[2] <= self.t:
+        g = u.geste
+        if not u.vivant or not g or g.jeton != u.jeton:
             return
-        _, avant, fin, cible, case = u.geste
-        rapport = self.temps_attaque(u) / avant
-        if rapport == 1:
+        vitesse = u.attaque / self.temps_attaque(u)
+        fait = (self.t - g.depuis) * g.vitesse
+        if vitesse == g.vitesse or fait >= g.total:
             return
         u.jeton += 1
-        fin = self.t + (fin - self.t) * rapport
+        u.geste = Geste(u.jeton, vitesse, self.t, g.elan - fait, g.total - fait, g.cible, g.case)
         if u.heure_coup > self.t:
-            reste = (u.heure_coup - self.t) * rapport
-            u.heure_coup = int(self.t + reste + 0.5) // PAS * PAS
-            self.prevoir(reste, self.frapper, u, cible, case, u.jeton)
-        u.geste = (u.jeton, avant * rapport, fin, cible, case)
-        self.prevoir(fin - self.t, self.agir, u, u.jeton)
+            avant_coup = max(PAS, au_coup(g.elan - fait, vitesse))
+            u.heure_coup = self.t + avant_coup
+            self.prevoir(avant_coup, self.frapper, u, g.cible, g.case, u.jeton)
+        self.prevoir(pas_pour(g.total - fait, vitesse) + PAS, self.agir, u, u.jeton)
 
     def puissance(self, u):
         """Les dégâts d'une attaque normale, avant les bonus liés à la cible."""
@@ -1336,21 +1421,17 @@ class Combat:
         elif u.nom == "Leafblower":
             if not any([a_portee(u.pos, e.pos, u.portee) for e in ennemis]):
                 return None
-            # Filmé : la 2e feuille touche un ennemi à 7 cases, au-delà de sa portée.
-            visees = ennemis[:4 if u.a(2) else 2]
-            for e in visees:
-                self.prevoir(700, self.lancer, u, e, "feuille", self.feuille, u.jeton)    # mesuré
+            self.prevoir(300, self.souffler, u, u.jeton)
         elif u.nom == "Mossy Elk":
             cible = self.choisir_cible(u)
             if not cible:
                 return None
             self.prevoir(u.attaque * ELAN_ESTIME, self.coup_de_bois, u, cible, u.jeton)
         elif u.nom == "Forest Spirit":
-            autres = self.par_distance(u, [a for a in self.allies(u) if a is not u])
-            for a in [u] + autres[:2 if u.a(1) else 1]:
-                self.ajouter_effet(a, "vitesse", 0.5 if u.a(2) else 0.35, 4000)
-                if u.a(3) and a is not u:
-                    self.gagner_mana(a, 1)
+            # Filmé deux fois : l'accélération arrive 0,6 s après le début du geste, qui dure 1 s.
+            rythme = duree / u.attaque
+            duree = 1000 * rythme
+            self.prevoir(0.6 * duree, self.accelerer, u, u.jeton)
         elif u.nom == "Juggernut":
             if not ennemis or ecart(u.pos, ennemis[0].pos) > (3 if u.a(1) else 2):
                 return None                  # estimé : il garde son SPECIAL! si personne n'est à côté
@@ -1363,9 +1444,10 @@ class Combat:
             self.prevoir(650, self.disparaitre, u, u.jeton)      # l'élan, mesuré 3 fois
             duree = 1000                     # mesuré : il attaque 0,35 s après son arrivée
         elif u.nom == "Frog Witch":
-            if not self.squelettes(u):
+            rythme = duree / u.attaque       # filmé avec Sun Dagger : tout va plus vite, même les trous
+            if not self.squelettes(u, 600 * rythme):
                 return None
-            duree = 1000                     # mesuré entre deux tirs
+            duree = 1000 * rythme            # mesuré entre deux tirs
         elif u.nom == "Hexcaster":
             visees = [e for e in ennemis if not self.a_effet(e, "maudit")]
             if not visees:
@@ -1378,8 +1460,8 @@ class Combat:
         self.mot(u, "SPECIAL!")
         # Vu sur les barres de mana (4 unités) : le mana ne retombe à 0 qu'à la fin de l'élan. Ce
         # qui est gagné pendant l'élan est donc perdu.
-        elan = {"Leafblower": 700, "Assassin": 650, "Juggernut": 1000, "Frog Witch": 600,
-                "Forest Spirit": 0}.get(u.nom, ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque)
+        elan = {"Leafblower": 700, "Mossy Elk": u.attaque * ELAN_ESTIME, "Assassin": 650, "Juggernut": 1000, "Frog Witch": 0.6 * duree,
+                "Forest Spirit": 0.6 * duree}.get(u.nom, ELAN.get(u.nom, u.attaque * ELAN_ESTIME) * duree / u.attaque)
         self.prevoir(min(elan, duree - PAS), self.vider_mana, u, u.jeton)
         return duree
 
@@ -1398,6 +1480,25 @@ class Combat:
         duree = int(ecart(u.pos, e.pos) * 1000 / VOL[u.nom])
         self.noter("tir", u.id, u.x, u.y, e.x, e.y, duree, genre)
         self.prevoir(duree, effet, u, e)
+
+    def accelerer(self, u, jeton):
+        """SPECIAL! du Forest Spirit. Filmé : il passe par-dessus les squelettes et accélère la vraie
+        unité la plus proche."""
+        if not u.vivant or jeton != u.jeton:
+            return
+        autres = self.par_distance(u, [a for a in self.allies(u) if a is not u and a.nom not in INVOCATIONS])
+        for a in [u] + autres[:2 if u.a(1) else 1]:
+            self.ajouter_effet(a, "vitesse", 0.5 if u.a(2) else 0.35, 4000)
+            if u.a(3) and a is not u:
+                self.gagner_mana(a, 1)
+
+    def souffler(self, u, jeton):
+        """Le Leafblower choisit les ennemis les plus proches, même hors de portée. Filmé 3 fois : ni au
+        début du geste (il vise des squelettes sortis 0,15 s après), ni au départ des feuilles (il ignore
+        un Haymaker redevenu visible 0,5 s après). Entre les deux, 0,3 s est estimé."""
+        if u.vivant and jeton == u.jeton:
+            for e in self.par_distance(u, self.ennemis(u))[:4 if u.a(2) else 2]:
+                self.prevoir(400, self.lancer, u, e, "feuille", self.feuille, jeton)    # départ à 0,7 s : mesuré
 
     def potion(self, u, blesse):
         cibles = [blesse]
@@ -1443,11 +1544,17 @@ class Combat:
             self.deplacer_vers(e, arrivee, "recule", 600)
             # Filmé : sa case reste prise pendant le vol. Le Mossy Elk contourne, et elle y revient.
             self.quittees[depart] = self.t + POUSSEE
+            self.pas[depart] = 0
             self.departs[depart] = self.quittees[depart]
-            e.fin_poussee = self.t + POUSSEE + PAS
+            e.fin_poussee = self.t + POUSSEE
+            # Filmé : un Slinger qui la visait annule son tir et cherche ailleurs, sans attendre qu'elle
+            # se pose. Un Batter, lui, finit son geste.
+            e.vu = e.fin_poussee
+            self.perdre_de_vue(e, 2)
             e.jeton += 1                     # le geste en cours est annulé
             e.a_frappe = False
-            self.prevoir(POUSSEE, self.agir, e, e.jeton)
+            # Filmé : si les deux veulent la même case, c'est le Mossy Elk qui avance. Elle repart un pas après.
+            self.prevoir(POUSSEE + PAS, self.agir, e, e.jeton)
 
     def secousse(self, u, jeton):
         if not u.vivant or jeton != u.jeton:
@@ -1502,7 +1609,7 @@ class Combat:
                 return e, max(libres, key=lambda c: (u.devant * (c[1] - e.y), -self.droite(u) * c[0]))
         return None
 
-    def squelettes(self, u):
+    def squelettes(self, u, attente):
         """Vu en vidéo : des trous s'ouvrent, et les squelettes en sortent 0,6 s plus tard."""
         en_jeu = len([a for a in self.allies(u) if a.nom == "Skeleton"])
         en_jeu += len([c for c in self.trous.values() if c == u.camp])
@@ -1523,8 +1630,8 @@ class Combat:
                     self.trous[case] = u.camp
         if not choisies:
             return False
-        self.noter("zone", "trou", choisies, 600)
-        self.prevoir(600, self.sortir, u, choisies)
+        self.noter("zone", "trou", choisies, int(attente))
+        self.prevoir(attente, self.sortir, u, choisies, u.jeton)
         return True
 
     def case_libre(self, case):
@@ -1532,45 +1639,31 @@ class Combat:
                 and case not in self.trous and self.terrain.get(case, ".") not in BLOQUE_PASSAGE)
 
     def case_de_secours(self, u, prise):
-        """Où sort un squelette dont la case est prise. Règle déduite de 10 cas filmés (9 justes)."""
+        """Où sort un squelette dont la case est prise ou hors du plateau : sur la case libre la plus
+        proche d'elle (1 case autour, puis 2...) et, à égalité, du côté de la cible, puis en avant,
+        puis à droite. Vérifié sur 18 placements filmés exprès et sur les anciens films."""
         ennemis = self.par_distance(u, self.ennemis(u))
         but = u.cible if u.cible and u.cible.vivant else ennemis[0] if ennemis else u
 
-        def vers_cible(c):
-            return ((c[0] - but.x) ** 2 + (c[1] - but.y) ** 2, ecart(c, u.pos),
-                    -self.droite(u) * c[0], c[1])
-        x, y = prise
-        if 0 <= x < 5 and 0 <= y < 8:
-            # Case occupée : juste derrière elle, sinon à côté d'elle. Une haie : à côté (filmé sur Classic).
-            derriere = (2 * x - u.x, 2 * y - u.y)
-            if self.terrain.get(prise, ".") not in BLOQUE_PASSAGE and self.case_libre(derriere):
-                return derriere
-            autour = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
-            if not any([self.case_libre(c) for c in autour]):
-                x, y = derriere                # tout est pris : autour de la case de derrière (filmé)
-                autour = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
-        else:
-            # Hors du plateau : autour de la case devant elle, du côté de la cible.
-            autour = carre(u.x, u.y + u.devant)
-        libres = [c for c in autour if self.case_libre(c)]
-        if not libres:
-            # Plus de place par là : à côté d'un des autres trous, du côté de la cible (filmé 2 fois).
-            for trou in ((u.x - 1, u.y), (u.x + 1, u.y), (u.x, u.y - 1), (u.x, u.y + 1)):
-                if trou in self.trous:
-                    libres += [c for c in carre(*trou) if self.case_libre(c)]
-        if libres:
-            return min(libres, key=vers_cible)
-        libres = [(a, b) for b in range(8) for a in range(5) if self.case_libre((a, b))]
-        return min(libres, key=lambda c: (ecart(c, u.pos),) + vers_cible(c)) if libres else None
+        def ordre(c):
+            anneau = max(abs(c[0] - prise[0]), abs(c[1] - prise[1]))
+            return (anneau, (c[0] - but.x) ** 2 + (c[1] - but.y) ** 2, -u.devant * c[1],
+                    -self.droite(u) * c[0])
+        libres = [(x, y) for y in range(8) for x in range(5) if self.case_libre((x, y))]
+        return min(libres, key=ordre) if libres else None
 
-    def sortir(self, u, choisies):
+    def sortir(self, u, choisies, jeton):
         for case in choisies:
             del self.trous[case]
+        if not u.vivant or jeton != u.jeton:
+            return          # filmé : tuée ou étourdie pendant que les trous s'ouvrent, ils se referment
         for case in choisies:
             if not self.case_libre(case):       # quelqu'un est venu dessus entre-temps
                 case = self.case_de_secours(u, case)
             if case:
                 self.invoquer("Skeleton", u.camp, case, 14 if u.a(2) else 10, 200)
+                # Filmé 3 fois : dès son premier pas, il contourne ceux qui ne bougent pas.
+                self.unites[-1].patience = 1
 
     def invoquer(self, nom, camp, case, pv, attente):
         u = Unite(len(self.unites), nom, camp, case[0], case[1], INVOCATIONS[nom])
@@ -1583,6 +1676,7 @@ class Combat:
     def maudire(self, u, e):
         if u.a(3):
             self.retirer(e, POSITIFS)
+            e.bonus_mana += 1      # filmé : le Mossy Elk T2 maudit ne gagne plus que le mana des coups
         duree = 6000 if u.a(1) else 10000
         if self.ajouter_effet(e, "maudit", 3 if u.a(3) else 1, duree):
             self.prevoir(duree, self.fin_malediction, e, u, self.t + duree)
@@ -1639,7 +1733,9 @@ class Combat:
     def commencer(self, haymakers):
         """Vu en vidéo : après sa roulade, le Haymaker repart un pas avant les autres."""
         for u in self.dans_l_ordre():
-            if (u.nom == "Haymaker") == haymakers and u.fin_poussee <= self.t:
+            # Une unité étourdie avant le départ est déjà attendue à la fin de l'étourdissement.
+            if ((u.nom == "Haymaker") == haymakers and u.fin_poussee <= self.t
+                    and not self.a_effet(u, "etourdi")):
                 self.agir(u, u.jeton)
 
     def fin_du_temps(self):

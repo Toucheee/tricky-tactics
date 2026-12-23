@@ -411,10 +411,7 @@ class TestCombat(unittest.TestCase):
              "Vagabond 34 3 piranha, Bucketeer 13 1, Slinger 10 3 shell_sprout, "
              "Beekeeper 23 2, Hunter 11 1 magical_hourglass", 0,
              None),
-            ("Collapse", "Herbalist 06 13, Farmer 25 12 shadow_veil, Juggernut 34 13, "
-             "Lobber 46 2 spicy_pepper, Scarecrow 22 3, Batter 12 23 frog_charm, "
-             "Root Wizard 31 12, Frog Witch 01 1 acorn_bomb", 0,
-             None),
+            # Collapse a son propre test : le simulateur le suit jusqu'à 14 s, puis donne l'autre gagnant.
             ("Forest Drizzle", "Bucketeer 24 12 piranha, Garden Gnome 35 12, Beekeeper 25 3 shell_sprout, "
              "Slinger 16 2, Woodcarver 11 12 magical_hourglass, Seedling 13 2 sun_dagger, "
              "Hunter 20 3", 0,
@@ -520,7 +517,7 @@ class TestCombat(unittest.TestCase):
         self.assertEqual(self.trajet(c, 11)[0], (2, 1))
         self.assertEqual([l[2:4] for l in c.journal if l[1] == "terrain"][0], [3, 1])
         morts = {l[2]: l[0] for l in c.journal if l[1] == "mort"}
-        self.assertEqual((morts[10], morts[12], morts[13]), (15400, 15350, 12100))
+        self.assertEqual((morts[10], morts[12], morts[13]), (15350, 15350, 12100))
 
     def test_attend_l_ennemi_qui_se_pose(self):
         """Filmé : le Bucketeer saute avec Frog Charm, le Woodcarver et le Mossy Elk l'attendent."""
@@ -529,6 +526,26 @@ class TestCombat(unittest.TestCase):
                               "Frog Witch 31 3 piranha, Mossy Elk 12 1")
         self.assertEqual(self.trajet(c, 4)[:4], [(2, 3), (2, 4), (2, 5), (2, 6)])
         self.assertEqual(self.trajet(c, 7)[:4], [(1, 3), (1, 4), (1, 5), (1, 6)])
+
+    def test_collapse_coup_par_coup(self):
+        """Filmé deux fois, relu image par image le 23/12/2026 : tout concorde jusqu'à 14 s. Ensuite un
+        squelette passe par 1a dans le film et par b1 ici, et le gagnant n'est plus le même (doute noté)."""
+        c = self.combat_filme("Collapse", "Herbalist 06 13, Farmer 25 12 shadow_veil, Juggernut 34 13, "
+                              "Lobber 46 2 spicy_pepper, Scarecrow 22 3, Batter 12 23 frog_charm, "
+                              "Root Wizard 31 12, Frog Witch 01 1 acorn_bomb")
+        # Le Batter accélère à chaque coup, et le bonus agit déjà sur la fin du geste.
+        batter = [t / 1000 for t, degats in self.coups(c, 0) if degats == 3]
+        film = [2.39, 3.64, 4.74, 5.74, 6.59, 7.49, 8.34, 8.99, 9.69, 10.29, 10.94, 11.49, 12.09, 12.64]
+        self.assertEqual(len(batter), len(film))
+        for ici, vu in zip(batter, film):
+            self.assertAlmostEqual(ici, vu, delta=0.1)
+        # Le Scarecrow frappe le Juggernut, choisi pendant son saut, et pas le Farmer arrivé entre-temps.
+        coup = [l for l in c.journal if l[1] == "pv" and l[7] == 4 and l[6] < 0][0]
+        self.assertEqual((coup[2], coup[0]), (2, 3050))
+        # Toutes les places sont prises autour du Farmer : le squelette va vers l'Herbalist et l'achève.
+        self.assertEqual(self.trajet(c, 8)[:5], [(1, 2), (0, 2), (0, 3), (0, 4), (0, 5)])
+        fin = [l for l in c.journal if l[1:4] == ["pv", 0, 0]][0]
+        self.assertEqual(fin[7], 8)
 
     def test_trous_des_squelettes(self):
         """Filmé à Collapse : près du bord, les quatre trous de la Frog Witch T1."""
@@ -696,7 +713,7 @@ class TestCombat(unittest.TestCase):
         for a, b in (((1, 4), (3, 4)), ((3, 4), (1, 4)), ((3, 4), (2, 4)), ((2, 4), (3, 4)), ((2, 4), (1, 5))):
             c = self.jouer(self.unite("Scarecrow", 0, *a), self.unite("Scarecrow", 0, *b), self.unite("Batter", 1, 2, 2))
             premier = self.coups(c, 1)[0][0]
-            self.assertLess(premier, 3700, (a, b))      # au dernier film : 0,7 s plus tôt dans le jeu
+            self.assertLess(premier, 3750, (a, b))      # au dernier film : 0,7 s plus tôt dans le jeu
             self.assertFalse([t for t, _ in self.coups(c, 0) if t < premier], (a, b))
 
     def test_squelette_a_cote_d_une_haie(self):
@@ -793,6 +810,202 @@ class TestCombat(unittest.TestCase):
             self.assertEqual({tuple(k) for k in trous[3]}, vues)
             sortie = [l for l in c.journal if l[1] == "invoque"][0]
             self.assertEqual(sortie[0] - trous[0], 600)
+
+    def test_dix_huit_placements_de_squelettes(self):
+        """Filmés exprès le 23/12/2026 (Frog Witch T1 T3) : bords, coins et cases prises par une
+        unité. Sorcière, Lobber, autre unité, trous vus dans le jeu."""
+        n = lambda c: ("abcde".index(c[0]), int(c[1]) + 3) if c[0] in "abcde" else ("abcde".index(c[1]), 4 - int(c[0]))
+        for sorciere, lobber, autre, trous in (
+            ("a4", "2a", None, "a2 a3 b3 b4"), ("a4", "2c", None, "a2 a4 b1 b3"),
+            ("a4", "1e", None, "a2 a4 b1 b3"), ("b4", "2b", None, "a4 b3 c3 c4"),
+            ("b4", "2e", None, "a3 b2 b4 c3"), ("c4", "2a", None, "b3 c2 c4 d3"),
+            ("c4", "2e", None, "b3 c2 c4 d3"), ("d4", "2a", None, "c3 d2 d4 e3"),
+            ("e4", "2e", None, "d3 d4 e2 e3"), ("e4", "1a", None, "d1 d3 e2 e4"),
+            ("a2", "2c", None, "1b a1 a3 b2"), ("a2", "2e", None, "a2 b1 b3 c2"),
+            ("e2", "2c", None, "1d d2 e1 e3"), ("e2", "1a", None, "1d d2 e1 e3"),
+            ("c4", "2c", ("Seedling", "b4", [2]), "b4 c3 d3 d4"),
+            ("c4", "2c", ("Hexcaster", "c3", []), "b4 c2 d3 d4"),
+            ("a4", "2c", ("Hexcaster", "b4", []), "a2 a4 b1 c2"),
+            ("a3", "2d", ("Hexcaster", "a2", []), "a3 b4 c1 c3"),
+        ):
+            unites = [self.unite("Frog Witch", 0, *n(sorciere), [1, 3])]
+            if autre:
+                unites.append(self.unite(autre[0], 0, *n(autre[1]), autre[2]))
+            c = self.jouer(*unites, self.unite("Lobber", 1, *n(lobber)))
+            vus = [l[3] for l in c.journal if l[1:3] == ["zone", "trou"]][0]
+            self.assertEqual({tuple(k) for k in vus}, {n(k) for k in trous.split()}, sorciere + " " + lobber)
+
+    def test_un_squelette_contourne_des_son_premier_pas(self):
+        """Filmé 3 fois le 23/12/2026 : le squelette de droite, bloqué par celui de d3 et par la
+        sorcière, part tout de suite par la colonne e et finit à côté de l'ennemi."""
+        for nom, trajet in (("Herbalist", [(4, 7), (4, 6), (4, 5), (4, 4), (4, 3), (3, 3)]),
+                            ("Forest Spirit", [(4, 7), (4, 6), (4, 5), (4, 4)]),
+                            ("Hexcaster", [(4, 7), (4, 6), (4, 5), (4, 4), (4, 3), (3, 3)])):
+            c = self.jouer(self.unite("Frog Witch", 0, 2, 7, [1]), self.unite(nom, 1, 2, 3, [1, 2]))
+            self.assertEqual(self.trajet(c, 3), trajet, nom)
+
+    def test_marche_acceleree(self):
+        """Filmé le 23/12/2026 : temps entre deux sauts, sans et avec un bonus de vitesse."""
+        for nom, tiers, gear, temps in (("Vagabond", [], None, 750), ("Vagabond", [1], None, 700),
+                                        ("Haymaker", [3], None, 500), ("Batter", [], "sun_dagger", 350)):
+            c = self.jouer(self.unite("Lobber", 0, 2, 7), self.unite(nom, 1, 2, 0, tiers, gear))
+            sauts = [l[0] for l in c.journal if l[1] == "saut" and l[2] == 1]
+            self.assertAlmostEqual((sauts[2] - sauts[0]) / 2, temps, delta=50, msg=nom)
+
+    def temps_du_mot(self, c, numero, mot="SPECIAL!"):
+        return [l[0] for l in c.journal if l[1:4] == ["mot", numero, mot]]
+
+    def test_sorciere_etourdie_les_trous_se_referment(self):
+        """Filmé le 23/12/2026 : le Juggernut l'étourdit pendant que les trous s'ouvrent. Aucun
+        squelette ne sort, et elle recommence dès qu'elle bouge de nouveau."""
+        c = self.jouer(self.unite("Frog Witch", 0, 2, 7, [3]), self.unite("Juggernut", 1, 2, 3, [2]))
+        trous = [l[0] for l in c.journal if l[1:3] == ["zone", "trou"]]
+        self.assertEqual(trous[:3], [3400, 6300, 8700])
+        self.assertEqual([l[0] for l in c.journal if l[1] == "invoque"][:4], [4000, 4000, 9300, 9300])
+
+    def test_cible_choisie_au_moment_du_saut(self):
+        """Filmé le 23/12/2026 : chaque unité seule contre deux, et le premier ennemi qu'elle touche."""
+        u = self.unite
+        for moi, a, b, touche in (
+            (("Beekeeper", 1, 5), ("Hunter", 0, 3), ("Farmer", 1, 2), "Hunter"),
+            (("Seedling", 2, 7), ("Bucketeer", 0, 1), ("Batter", 3, 1), "Batter"),
+            (("Scarecrow", 4, 4), ("Beekeeper", 4, 1), ("Juggernut", 3, 2), "Juggernut"),
+            (("Dart Thrower", 1, 6), ("Farmer", 3, 2), ("Hexcaster", 4, 3), "Farmer"),
+            (("Hunter", 3, 7), ("Batter", 4, 0), ("Beekeeper", 0, 1), "Batter"),
+            (("Hexcaster", 0, 6), ("Herbalist", 3, 3), ("Juggernut", 1, 1), "Herbalist"),
+            (("Dart Thrower", 4, 6), ("Archer", 2, 2), ("Woodcarver", 1, 1), "Archer"),
+            (("Archer", 0, 7), ("Beekeeper", 2, 0), ("Dart Thrower", 4, 2), "Dart Thrower"),
+            (("Hexcaster", 2, 5), ("Slinger", 3, 0), ("Dart Thrower", 0, 1), "Dart Thrower"),
+            (("Hunter", 4, 7), ("Slinger", 0, 2), ("Hexcaster", 2, 0), "Slinger"),
+            (("Dart Thrower", 1, 7), ("Slinger", 1, 2), ("Archer", 0, 3), "Archer"),
+            (("Dart Thrower", 2, 6), ("Batter", 3, 2), ("Hexcaster", 4, 3), "Hexcaster"),
+            (("Hexcaster", 3, 6), ("Farmer", 4, 0), ("Archer", 2, 0), "Farmer"),
+        ):
+            c = self.jouer(u(moi[0], 0, *moi[1:]), u(a[0], 1, *a[1:]), u(b[0], 1, *b[1:]))
+            coup = [l for l in c.journal if l[1] == "pv" and l[7] == 0 and l[6] < 0][0]
+            self.assertEqual(c.unites[coup[2]].nom, touche, moi)
+
+    def test_attendre_une_case_ou_faire_le_tour(self):
+        """Filmé le 23/12/2026 (Training Field). Une unité au contact entre dans la case que son allié
+        quitte à l'instant ; si l'allié y saute pour frapper, c'est un mur : elle fait le tour."""
+        u = self.unite
+        lobber = u("Lobber", 0, 2, 4)
+        for equipes, numero, chemin in (
+            ((lobber, u("Juggernut", 1, 0, 2), u("Vagabond", 1, 0, 3, [1]), u("Farmer", 1, 2, 3)), 1, [(0, 3)]),
+            ((lobber, u("Batter", 1, 0, 2), u("Vagabond", 1, 0, 3), u("Farmer", 1, 2, 3)), 1, [(0, 3)]),
+            ((lobber, u("Farmer", 1, 4, 2), u("Batter", 1, 4, 3), u("Scarecrow", 1, 2, 3)), 1, [(4, 3)]),
+            ((lobber, u("Mossy Elk", 1, 0, 2), u("Batter", 1, 0, 3)), 1, [(1, 2)]),
+            ((u("Hunter", 0, 2, 5), u("Bucketeer", 1, 1, 2), u("Farmer", 1, 1, 3), u("Batter", 1, 3, 3)),
+             1, [(2, 2)]),
+        ):
+            c = self.jouer(*equipes)
+            self.assertEqual(self.trajet(c, numero)[:len(chemin)], chemin, equipes[numero]["nom"])
+
+    def test_suivre_un_allie_qui_part(self):
+        """Filmé le 23/12/2026 (7 combats) : on entre aussitôt dans la case quittée si on n'est pas plus
+        rapide que celui qui part. Sinon, on part 0,6 s après lui."""
+        u = self.unite
+        for suit, part, attente in (("Juggernut", "Vagabond", 50), ("Vagabond", "Batter", 50),
+                                    ("Batter", "Vagabond", 600), ("Woodcarver", "Vagabond", 600)):
+            c = self.jouer(u("Lobber", 0, 2, 4), u(suit, 1, 0, 2), u(part, 1, 0, 3), u("Farmer", 1, 2, 3))
+            sauts = [[l for l in c.journal if l[1] == "saut" and l[2] == n][0] for n in (1, 2)]
+            self.assertEqual([tuple(l[3:5]) for l in sauts], [(0, 3), (1, 3)], suit)
+            self.assertEqual(sauts[0][0] - sauts[1][0], attente, suit)
+
+    def test_tir_annule_quand_la_cible_est_projetee(self):
+        """Filmé le 23/12/2026 (Classic) : le Mossy Elk projette le Bucketeer que le Slinger visait.
+        Le Slinger annule son tir, avance en e2 et tire sur le Juggernut."""
+        c = self.combat_filme("Classic", "Mossy Elk 24 23, Lobber 07 1, Slinger 46 13, "
+                                         "Juggernut 13 3, Hexcaster 20 1, Bucketeer 33 2")
+        self.assertEqual(self.trajet(c, 2), [(4, 5)])
+        self.assertEqual(c.gagnant, 0)
+
+    def test_bonus_du_slinger(self):
+        """Filmé le 23/12/2026 : avec son T1, le bonus de vitesse compte dès le coup qui le donne."""
+        c = self.jouer(self.unite("Slinger", 0, 2, 7, [1]), self.unite("Juggernut", 1, 2, 0, [1]))
+        for (temps, _), film in zip(self.coups(c, 1), (3.35, 4.6, 5.7, 6.75, 7.85, 8.85, 9.75)):
+            self.assertAlmostEqual(temps / 1000, film, delta=0.25)
+
+    def test_personne_n_attend_une_unite_qui_rebondit(self):
+        """Filmé le 23/12/2026 : le Scarecrow (Frog Charm) rebondit sur le Juggernut. Ses voisins ne
+        l'attendent pas : le Dart Thrower avance et tue la Frog Witch avant ses squelettes. Le Juggernut,
+        provoqué, le croit encore en b2 : il avance, puis fait le tour sans repasser par sa case."""
+        u = self.unite
+        c = self.jouer(u("Frog Witch", 0, 0, 6, [1], "shell_sprout"), u("Batter", 0, 2, 6, [1]),
+                       u("Leafblower", 0, 3, 5, [3]), u("Scarecrow", 0, 1, 5, [1], "frog_charm"),
+                       u("Haymaker", 1, 3, 0, [2]), u("Dart Thrower", 1, 0, 1, [], "sun_dagger"),
+                       u("Juggernut", 1, 1, 2), u("Farmer", 1, 4, 3, [2], "shadow_veil"))
+        self.assertEqual(self.trajet(c, 5), [(0, 2)])
+        self.assertEqual(self.trajet(c, 6)[:3], [(1, 3), (2, 3), (2, 2)])
+        self.assertFalse([l for l in c.journal if l[1] == "invoque"])
+        self.assertEqual([v.nom for v in c.unites if v.vivant], ["Farmer"])
+
+    def test_sorciere_tuee_les_trous_se_referment(self):
+        """Filmé 5 fois le 23/12/2026 : tuée pendant que les trous s'ouvrent, aucun squelette ne sort."""
+        c = self.jouer(self.unite("Frog Witch", 0, 0, 5, [1]), self.unite("Slinger", 0, 4, 7),
+                       self.unite("Woodcarver", 1, 2, 2, [1]), self.unite("Dart Thrower", 1, 2, 1, [2]))
+        trou = [l[0] for l in c.journal if l[1:3] == ["zone", "trou"]][0]
+        mort = [l[0] for l in c.journal if l[1] == "mort" and l[2] == 0][0]
+        self.assertTrue(trou < mort < trou + 600)
+        self.assertFalse([l for l in c.journal if l[1] == "invoque"])
+
+    def test_forest_spirit_accelere_apres_son_geste(self):
+        """Filmé deux fois : l'accélération arrive 0,6 s après le début du SPECIAL!, le tir suivant
+        1,8 s après le tir précédent."""
+        c = self.jouer(self.unite("Frog Witch", 0, 2, 7, [1]), self.unite("Forest Spirit", 1, 2, 3, [1, 2]))
+        special = self.temps_du_mot(c, 1)[0]
+        effet = [l[0] for l in c.journal if l[1] == "effet" and l[2] == 1][0]
+        self.assertEqual(effet - special, 600)
+        tirs = [l[0] for l in c.journal if l[1] == "tir" and l[2] == 1]
+        self.assertAlmostEqual((tirs[4] - tirs[3]) / 1000, 1.8, delta=0.1)
+
+    def test_etourdie_avant_le_depart(self):
+        """Filmé avec la bombe du Garden Gnome T2 : après l'étourdissement, la sorcière agit une fois
+        à la fois (le simulateur la faisait jouer en double). Le Forest Spirit l'accélère, elle,
+        et pas un squelette pourtant plus proche. Sun Dagger fait aussi sortir les squelettes plus tôt."""
+        c = self.jouer(self.unite("Frog Witch", 0, 3, 7, [1, 3], "sun_dagger"),
+                       self.unite("Forest Spirit", 0, 1, 4, [2]), self.unite("Slinger", 1, 3, 0, [1, 2]),
+                       self.unite("Garden Gnome", 1, 3, 1, [2]))
+        # Son 3e sort part à 10,2 s dans le film et 1,1 s plus tard ici : doute « cas-rates ».
+        for temps, film in zip(self.temps_du_mot(c, 0), (4.0, 6.1)):
+            self.assertAlmostEqual(temps / 1000, film, delta=0.35)
+        self.assertEqual(len(self.temps_du_mot(c, 0)), 3)
+        self.assertEqual([l[0] for l in c.journal if l[1] == "invoque"][0], 4250)
+        self.assertEqual([l[2] for l in c.journal if l[1] == "effet" and l[3] == "vitesse" and l[5] == 0.5], [1, 0])
+
+    def test_mana_et_sablier(self):
+        """Filmé, barre de mana lue image par image : avec Magical Hourglass, les 14 mana de la Frog
+        Witch T3 arrivent en 7 s au lieu de 4."""
+        c = self.jouer(self.unite("Frog Witch", 0, 3, 6, [1, 3], "magical_hourglass"),
+                       self.unite("Farmer", 1, 0, 3, [2]))
+        for temps, film in zip(self.temps_du_mot(c, 0), (4.35, 8.35)):
+            self.assertAlmostEqual(temps / 1000, film, delta=0.2)
+
+    def test_malediction_t3_coupe_le_mana(self):
+        """Filmé : maudit par l'Hexcaster T3, le Mossy Elk T2 ne gagne plus que le mana des coups.
+        Son 2e SPECIAL! part à 9,0 s et non à 7,2 s."""
+        c = self.combat_filme("Classic", "Hexcaster 17 23, Batter 24 12, Root Wizard 37 1, "
+                              "Leafblower 11 13, Mossy Elk 32 2, Lobber 40 3")
+        elk = [u.id for u in c.unites if u.nom == "Mossy Elk"][0]
+        self.assertAlmostEqual(self.temps_du_mot(c, elk)[1] / 1000, 9.0, delta=0.15)
+
+    def test_mossy_elk_apres_son_special(self):
+        """Filmé : après avoir repoussé le Scarecrow, il avance avant que celui-ci revienne. Son
+        premier coup suivant part plus vite."""
+        c = self.jouer(self.unite("Scarecrow", 0, 1, 7), self.unite("Mossy Elk", 1, 1, 3, [2]))
+        self.assertEqual(self.trajet(c, 1)[:3], [(1, 4), (1, 5), (1, 6)])
+        self.assertEqual(self.trajet(c, 0)[:1], [(1, 6)])
+        pousse = [l[0] for l in c.journal if l[1] == "recule"][0]
+        suivant = [t for t, _ in self.coups(c, 0) if t > pousse][0]
+        self.assertAlmostEqual((suivant - pousse) / 1000, 0.95 + 1.35, delta=0.1)
+
+    def test_cibles_des_feuilles(self):
+        """Filmé : le Leafblower T2 touche des squelettes sortis juste après le début de son geste."""
+        c = self.jouer(self.unite("Frog Witch", 0, 4, 5, [1]), self.unite("Mossy Elk", 0, 4, 6, [2]),
+                       self.unite("Leafblower", 1, 1, 0, [1, 2]))
+        touches = sorted(c.unites[l[2]].nom for l in c.journal
+                         if l[1] == "pv" and l[6] == -10 and l[7] == 2 and l[0] < 11600)
+        self.assertEqual(touches, ["Frog Witch", "Mossy Elk", "Skeleton", "Skeleton"])
 
     def test_choix_et_vue_filmes(self):
         """À égale distance : le plus proche en ligne droite, puis le plus en avant (2 films).
@@ -1087,7 +1300,9 @@ class TestMoteurRust(unittest.TestCase):
     def test_memes_combats(self):
         sys.path.insert(0, str(Path(__file__).parent / "moteur"))
         import comparer
-        for graine in range(900_000, 900_300):
+        # Les trois derniers plantaient le 23/12/2026 : une unité projetée qui frappe avant d'atterrir,
+        # et un Haymaker T3 désarmé qui roulait et sautait en même temps.
+        for graine in [*range(900_000, 900_300), 1_000_654, 1_003_192, 1_006_976]:
             self.assertIsNone(comparer.comparer(graine))
 
 

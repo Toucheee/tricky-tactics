@@ -357,8 +357,9 @@ def lancer(arguments, dire):
     return p.returncode
 
 
-def nuit(minutes):
-    """Surveille l'entraînement : s'il tombe en panne, il repart de la dernière version enregistrée."""
+def nuit(minutes, deja=0.0):
+    """Surveille l'entraînement : s'il tombe en panne, il repart de la dernière version enregistrée.
+    deja : pour continuer en douceur. « nuit 120 60 » fait seulement la deuxième heure d'un entraînement de deux heures."""
     noyau = ctypes.WinDLL("kernel32", use_last_error=True)
     verrou = noyau.CreateMutexW(None, False, "tricky-tactics-entrainement")
     if not verrou or ctypes.get_last_error() == 183:              # 183 : ce nom existe déjà
@@ -370,13 +371,13 @@ def nuit(minutes):
     if noyau.GetConsoleMode(ctypes.c_void_p(entree), ctypes.byref(mode)):
         noyau.SetConsoleMode(ctypes.c_void_p(entree), (mode.value | 0x80) & ~0x40)
     DOSSIER.mkdir(parents=True, exist_ok=True)
-    debut, pannes = time.time(), 0
+    debut, pannes = time.time() - deja * 60, 0
     with open(DOSSIER / "journal.txt", "a", encoding="utf-8") as journal:
         def dire(texte):
             print(texte, flush=True)
             journal.write(time.strftime("%d/%m %H:%M:%S ") + texte + "\n")
             journal.flush()
-        dire(f"=== nuit de {minutes:.0f} minutes")
+        dire(f"=== nuit de {minutes - deja:.0f} minutes")
         while (deja := (time.time() - debut) / 60) < minutes - 0.5:
             if shutil.disk_usage(DOSSIER).free < 2e9:
                 dire("moins de 2 Go libres sur le disque : j'arrête")
@@ -396,6 +397,6 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["juge"]:
         entrainer_juge(float(sys.argv[2]))
     elif sys.argv[1:2] == ["nuit"]:
-        nuit(float(sys.argv[2]))
+        nuit(*[float(x) for x in sys.argv[2:4]])
     else:
         entrainer(*[float(x) for x in sys.argv[1:3]] or [60])

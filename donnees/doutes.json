@@ -460,10 +460,27 @@
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "J'ai tiré au hasard 9 nouveaux combats de 8 unités et noté le résultat du simulateur avant de filmer : 7 gagnants justes sur 9. Les deux faux m'ont servi à corriger le simulateur. En tout, 25 combats de 5 à 8 unités sont filmés et donnent maintenant le bon gagnant, mais je m'en suis servi pour le réglage. Dans plusieurs d'entre eux, une ou plusieurs unités ne meurent pas encore au bon moment.",
+    "constat": "J'ai tiré au hasard 9 nouveaux combats de 8 unités et noté le résultat du simulateur avant de filmer : 7 gagnants justes sur 9. Les deux faux m'ont servi à corriger le simulateur. En tout, 25 combats de 5 à 8 unités sont filmés et donnent maintenant le bon gagnant, mais je m'en suis servi pour le réglage. Dans plusieurs d'entre eux, une ou plusieurs unités ne meurent pas encore au bon moment. Le 23/12/2026, avec le simulateur corrigé, 9 nouveaux combats au hasard à 4 contre 4 : 9 gagnants justes sur 9, et les mêmes survivants 8 fois sur 9.",
     "supposition": "Une unité de contact va vers l'ennemi qu'elle peut atteindre en le moins de pas, obstacles compris. Si une unité immobile la bloque, elle fait le tour, même s'il faut casser une haie, et elle évite de revenir sur ses pas. Elle frappe l'obstacle de son chemin dès qu'il est à portée, même en diagonale. Au contact de plusieurs ennemis, elle frappe d'abord le plus en avant.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],
+    "prioritaire": false,
+    "reponse": "",
+    "resolu": false
+  },
+  {
+    "id": "cas-rates",
+    "categorie": "Simulateur",
+    "titre": "Quatre petits cas filmés que le simulateur rate encore",
+    "constat": "Filmés le 23/12/2026. 1) Woodcarver en 2a derrière un Batter en 1a, avec un Bucketeer en 1c et un Farmer en 3a : il fait un pas de côté en 2b, puis revient ; le simulateur le fait avancer. 2) Garden Gnome en 4e contre un Juggernut et un Forest Spirit avec Frog Charm : il part 0,45 s plus tard que dans le simulateur. 3) Hexcaster en a3 à égale distance d'un Woodcarver en 4d et d'un Mossy Elk en 3e : il vise le Mossy Elk, le simulateur vise le Woodcarver. 4) Frog Witch T1 T3 avec Sun Dagger, dans un combat à 4 : son 3e sort part 1,1 s trop tard dans le simulateur.",
+    "supposition": "Je n'ai pas trouvé de règle qui explique ces cas sans fausser d'autres films. Je n'ai donc rien changé pour eux.",
+    "verifier": "D'autres films des mêmes situations, avec une seule unité différente à chaque fois.",
+    "unites": [
+      "Woodcarver",
+      "Garden Gnome",
+      "Hexcaster",
+      "Frog Witch"
+    ],
     "prioritaire": false,
     "reponse": "",
     "resolu": false
@@ -517,15 +534,15 @@
     "id": "place-squelettes",
     "categorie": "Simulateur",
     "titre": "Où sortent les squelettes",
-    "constat": "Filmé dans le Hub : 2 squelettes sortent à gauche et à droite de la Frog Witch. Avec T1, il y en a aussi un devant et un derrière. Des trous s'ouvrent d'abord au sol, les squelettes en sortent environ 0,6 s après et partent 0,2 s plus tard. Si une de ces cases est prise, le squelette sort juste derrière elle. Si elle est hors du plateau, il sort près de la case de devant, du côté de la cible.",
-    "supposition": "J'ai déduit cette règle de 10 cas filmés : elle donne la bonne case 9 fois. Le cas raté est un coin du plateau, où deux cases manquent.",
-    "verifier": "D'autres essais dans les coins du plateau.",
+    "constat": "Filmé dans le Hub : 2 squelettes sortent à gauche et à droite de la Frog Witch. Avec T1, il y en a aussi un devant et un derrière. Des trous s'ouvrent d'abord au sol, les squelettes en sortent environ 0,6 s après et partent 0,2 s plus tard. Si une de ces cases est prise ou hors du plateau, le squelette sort sur la case libre la plus proche d'elle, du côté de la cible.",
+    "supposition": "À égalité, il prend la case la plus en avant, puis celle de droite.",
+    "verifier": "",
     "unites": [
       "Frog Witch"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Vérifié le 23/12/2026 avec 18 placements filmés exprès (bords, coins, cases prises par une unité) : la règle donne les bonnes cases 18 fois sur 18, et aussi dans les anciens films.",
+    "resolu": true
   },
   {
     "id": "cinq-contre-cinq",

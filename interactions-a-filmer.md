@@ -34,6 +34,28 @@ Cases : `a1` = ton côté, juste devant la coupure. `1a` = en face, juste devant
 
 Petit écart restant : contre deux Scarecrows, le Batter part parfois 0,7 s trop tard dans le simulateur (cases serrées).
 
+## Filmées le 23/12/2026 (surtout la Frog Witch)
+
+| Interaction | Ce que montre le jeu | Simulateur |
+|---|---|---|
+| Frog Witch : 18 placements (bords, coins, cases prises) | Le squelette sort sur la case libre la plus proche de la case prévue, du côté de la cible | corrigé |
+| Frog Witch étourdie ou tuée pendant que les trous s'ouvrent | Les trous se referment, aucun squelette ne sort | corrigé |
+| Frog Witch accélérée | L'ouverture des trous et le geste vont plus vite aussi | corrigé |
+| Magical Hourglass sur un gain de mana progressif | Le gain dure plus longtemps | corrigé |
+| Forest Spirit | L'accélération arrive 0,6 s après le début de son geste, pas tout de suite | corrigé |
+| Batter qui accélère à chaque coup | Le bonus agit déjà sur la fin du geste en cours (14 coups relevés) | corrigé |
+| Une unité arrive près de deux ennemis (18 combats) | Elle a déjà choisi sa cible en commençant son dernier saut : la plus proche à cet instant | corrigé |
+| WOUNDED! et Shadow Veil à 50 % pile (3 combats) | Rien ne se passe : il faut passer sous la moitié | juste |
+| Toutes les places prises autour de l'ennemi le plus proche | Après une attente, l'unité va vers l'ennemi suivant | corrigé |
+| Unité avec Frog Charm qui rebondit sur une autre | Ses voisins ne l'attendent pas : ils la croient encore à son départ | corrigé |
+| Après un combat | L'unité peut revenir sur la case d'où elle venait | corrigé |
+| Suivre un allié qui quitte sa case (10 combats) | On entre aussitôt dans sa case si on n'est pas plus rapide que lui (Juggernut derrière Vagabond). Plus rapide, on part 0,6 s après (Batter derrière Vagabond) | corrigé |
+| Un allié saute vers la place d'où il va frapper | C'est un mur : celui de derrière fait le tour | corrigé |
+| Slinger qui vise une unité projetée par un Mossy Elk | Il annule son tir et cherche une autre cible. Une unité au contact, elle, finit son geste | corrigé |
+| Slinger T1 | Le bonus de vitesse compte dès le coup qui le donne. Sans T1, seulement au coup d'après | corrigé |
+| Lobber `e4` contre Juggernut `2c` ou `4d`, sur 345 Days Later | Le Juggernut gagne avec 18 puis 16 PV, tirs aux mêmes moments | juste |
+| Archer `e4` contre Juggernut `4d`, sur 345 Days Later | L'Archer tire sur le buisson `e3` tant qu'il est debout, puis meurt : le Juggernut gagne avec 31 PV | juste |
+
 ## Encore à filmer
 
 Chaque lien ouvre le combat dans le simulateur, prêt à lancer. Sans autre indication, la carte est **Training Field**.

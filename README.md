@@ -164,11 +164,13 @@ Comparé image par image aux vidéos :
 - Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché plus un pas (mesuré sur 7 duels).
 - 8 petits combats de mêlée filmés : mêmes sauts vers les mêmes cases, 8 fois sur 8.
 - 8 combats variés de 5 à 7 unités sur Classic : même gagnant 8 fois sur 8 (pour deux d'entre eux, le film s'arrête juste avant la fin). La plupart des morts tombent à 1 s près ; les écarts plus grands sont notés dans `tests.py` (`test_combats_varies_filmes`).
-- 8 combats de 7 ou 8 unités avec Gears, sur 8 autres cartes : même gagnant 8 fois sur 8, après réglage sur ces mêmes films. Collapse est très serré : 0,1 s de retard au départ peut changer le gagnant.
+- 8 combats de 7 ou 8 unités avec Gears, sur 8 autres cartes : même gagnant 7 fois sur 8, après réglage sur ces mêmes films. Le huitième, Collapse, suit le film coup par coup jusqu'à 14 s, puis donne l'autre gagnant : 0,1 s d'écart suffit à le changer.
 - 6 combats de 8 unités tirés au hasard sur 6 autres cartes, résultat noté avant de filmer : 5 gagnants justes sur 6. Le sixième a servi à corriger le simulateur.
 - 3 autres combats tirés au hasard, filmés sur un vrai téléphone : 2 gagnants justes sur 3 avant correction. Total à l'aveugle : 7 sur 9.
 - Roulade du Haymaker filmée sur 9 cartes (eau, haies, rochers, barils, ronces) : même arrivée et même premier pas, 20 fois sur 20.
 - 41 interactions rares listées, une quarantaine de combats filmés le 22/12/2026 : 10 règles corrigées (« GO! », chapeau contre roulade, provocations, poussées, Assassins, Piranha...). Le détail est dans `interactions-a-filmer.md`.
+- 23/12/2026, près de 90 combats filmés, dont beaucoup avec la Frog Witch : place et sortie des squelettes, choix de la cible, cadence du Batter et du Slinger T1, rebond du Frog Charm, cases quittées par un allié... Sur 10 combats de 6 à 8 unités prédits avant de filmer, 8 gagnants justes ; les 2 autres ont servi à corriger le simulateur.
+- 23/12/2026, avec le simulateur corrigé : 9 nouveaux combats à 4 contre 4 tirés au hasard, avec Gears, sur 9 cartes. Résultat calculé avant de regarder le film : 9 gagnants justes sur 9, et exactement les mêmes survivants 8 fois sur 9.
 - Essais faits dans le Tactics Hub : obstacles cassés ou contournés (6 essais), cible à égale distance, explosion du Seedling T2, délai de frappe des 24 unités, place des squelettes de la Frog Witch, soin de l'Herbalist. La plupart sont aussi des tests automatiques.
 
 Au même instant, l'unité la plus proche du centre passe d'abord (filmé). À égalité parfaite, on ne sait pas quelle équipe commence.
