@@ -186,7 +186,7 @@
       if (!nom) return creer("span", { className: "vide" }, creer("small", {}, "vide"));
       const posee = maUnite(nom), trop = PAGE.couts[nom] > e.energie, plein = posee && !e.possibles[nom].length;
       const b = creer("button", { type: "button", disabled: trop || plein, onclick: () => { geste = geste && geste.place === place ? null : { genre: "carte", place }; montrer(); } },
-        image(PAGE.images[nom], PAGE.images[nom] ? "" : nom), prix(PAGE.couts[nom]), creer("small", {}, nom), creer("small", { className: "aide" }, plein ? "au maximum" : trop ? "trop cher" : posee ? "améliorer" : "poser"));
+        image(PAGE.images[nom], PAGE.images[nom] ? "" : nom), prix(PAGE.couts[nom]), creer("small", {}, nom), creer("small", { className: "aide" }, plein ? (posee.tiers.length < 2 ? "rien de débloqué" : "au maximum") : trop ? "trop cher" : posee ? "améliorer" : "poser"));
       b.setAttribute("aria-pressed", String(Boolean(geste && geste.place === place)));
       return b;
     }));
@@ -356,7 +356,7 @@
     try {
       await pret;
       const lettres = PAGE.cartes[choix.carte], numeros = (d) => [...d.unites.map((n) => PAGE.noms.indexOf(n)), ...d.gears.map((g) => PAGE.cles_gears.indexOf(g) + 1)];
-      const ordre = await demanderKregg("nouveau", { carte: lettres.join(""), toi: numeros(choix.toi), kregg: numeros(choix.kregg) });
+      const ordre = await demanderKregg("nouveau", { carte: lettres.join(""), toi: numeros(choix.toi), kregg: numeros(choix.kregg), bloques: tiers.bloques(choix.kregg) });
       choix.kregg.unites = ordre.map((i) => choix.kregg.unites[i]);
       match = { date: new Date().toISOString(), version: PAGE.version, moteur: PAGE.version_moteur, ...choix, manches: [] };
       const r = await demander("nouvelle", { partie: { stats: PAGE.stats, couts: PAGE.couts, carte: lettres, decks: [choix.toi, choix.kregg],

@@ -84,7 +84,8 @@ async function pagePourquoi(nomUnite, sujetVoulu, aVoulu, bVoulu) {
 
   function dessiner() {
     const u = { i: q.unite, p: p.unites[q.unite], fiche: unites[q.unite], unites }, s = u.p[q.sujet], dire = SUJETS[q.sujet][1];
-    const valeur = (i) => (s.n[i] >= 200 ? s.ecarts[i]?.[0] ?? null : null), connus = s.n.map((_, i) => [valeur(i), i]).filter(([v]) => v !== null).sort((x, y) => y[0] - x[0]);
+    const bloquee = (i) => q.sujet === "tiers" && !tiers.de("toi", G.noms[q.unite]).includes(i + 1);      // pas débloquée : elle n'est pas proposée
+    const valeur = (i) => (s.n[i] >= 200 && !bloquee(i) ? s.ecarts[i]?.[0] ?? null : null), connus = s.n.map((_, i) => [valeur(i), i]).filter(([v]) => v !== null).sort((x, y) => y[0] - x[0]);
     if (q.a === null || q.a >= s.n.length) q.a = connus[0]?.[1] ?? 0;
     if (q.b !== null && (q.b >= s.n.length || q.b === q.a)) q.b = null;
     history.replaceState(null, "", `#labo/pourquoi/${encodeURIComponent(G.noms[q.unite])}/${q.sujet}/${q.a}${q.b === null ? "" : "/" + q.b}`);
@@ -92,7 +93,7 @@ async function pagePourquoi(nomUnite, sujetVoulu, aVoulu, bVoulu) {
     const choisir = (i) => { if (q.cote === "a") { if (q.b === i) q.b = null; q.a = i; } else q.b = q.a === i ? null : i; dessiner(); };
     const aide = (i) => `${valeur(i) === null ? "Pas assez d'essais" : `${points(valeur(i))} points de combats gagnés`}\n${nombre(s.n[i])} combats`;
     const grille = q.sujet === "cases" ? demiPlateau({ couleur: (n) => teinte(valeur(n), max), texte: (n) => (valeur(n) === null ? "" : points(valeur(n), 0)), aide, clic: choisir, choisies: [q.a, q.b] })
-      : el("div", { class: "tuiles-choix" + (q.sujet === "cartes" ? " larges" : "") }, s.n.map((_, i) => ((q.sujet === "allies" && i === q.unite) || (q.sujet === "ennemis" && i === q.unite) ? null : el("button", { type: "button", style: valeur(i) === null ? null : peindre(teinte(valeur(i), max)), class: [q.a === i && "choix-a", q.b === i && "choix-b", valeur(i) === null && "inconnu"].filter(Boolean).join(" ") || null, "aria-label": dire(i), "data-aide": `${dire(i)[0].toUpperCase() + dire(i).slice(1)}\n${aide(i)}`, onclick: () => choisir(i) }, image(i), el("small", {}, valeur(i) === null ? "?" : points(valeur(i), 0))))));
+      : el("div", { class: "tuiles-choix" + (q.sujet === "cartes" ? " larges" : "") }, s.n.map((_, i) => ((q.sujet === "allies" && i === q.unite) || (q.sujet === "ennemis" && i === q.unite) || bloquee(i) ? null : el("button", { type: "button", style: valeur(i) === null ? null : peindre(teinte(valeur(i), max)), class: [q.a === i && "choix-a", q.b === i && "choix-b", valeur(i) === null && "inconnu"].filter(Boolean).join(" ") || null, "aria-label": dire(i), "data-aide": `${dire(i)[0].toUpperCase() + dire(i).slice(1)}\n${aide(i)}`, onclick: () => choisir(i) }, image(i), el("small", {}, valeur(i) === null ? "?" : points(valeur(i), 0))))));
     const e = expliquer(u, q.sujet, q.a, q.b), noms = { gagne: "Combats gagnés", match: "Matchs gagnés", suite: "Manches suivantes", inflige: "Dégâts faits", recu: "Dégâts reçus", eliminations: "Éliminations", vivante: "Survie", soigne: "Soins", duree: "Durée" };
     const relatif = new Set(["inflige", "recu", "eliminations", "soigne", "duree"]);
     const fente = (cote, i) => el("button", { type: "button", class: "fente" + (q.cote === cote ? " active" : ""), "data-aide": cote === "a" ? "Ce choix\nClique ici, puis dans la grille" : "Comparé à\nClique ici, puis dans la grille", onclick: () => { q.cote = cote; dessiner(); } }, i === null ? vide("tous") : image(i, ""), el("small", {}, cote === "a" ? "Ce choix" : "comparé à"));

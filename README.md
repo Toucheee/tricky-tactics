@@ -83,7 +83,7 @@ Il joue en deux temps, comme Stockfish :
 
 Ce qu'on peut faire :
 
-- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés.
+- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés. On peut y dire quelles améliorations sont débloquées, pour soi et pour lui (`static/tiers.js`, partagé avec le laboratoire).
   Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
 - **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, huit pastilles (de Brillant à Blunder) et un drapeau pour un commentaire.
 - **Se faire noter par lui** : après chaque manche, et dans « Mes matchs », il compare ce que tu as joué au meilleur plan qu'il trouve avec
@@ -107,7 +107,7 @@ Ce qu'on peut faire :
 | `ia/modele.py` | Estime les chances d'un deck : unités, duos, duels, équilibre des rôles, Gears, carte |
 | `ia/pourquoi.py`, `static/donnees-pourquoi.js` | Explique un choix : ce qui change dans les combats avec et sans lui |
 | `moteur/src/relecture.rs` | Avant un combat, relit la place de ses unités neuves contre des équipes imaginées |
-| `donnees/officiel.json` | Des chiffres de vrais joueurs d'une **ancienne version**, à titre indicatif. Kregg ne s'en sert pas |
+| `donnees/officiel.json` | Les chiffres de vrais joueurs publiés par l'équipe du jeu (18 au 22 décembre 2026, et ceux d'avant), à titre indicatif. Kregg ne s'en sert pas |
 | `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Données » qui les montrent |
 | `donnees/tags.json`, `ia/etiquettes.py` | Le rôle et les tags de chaque unité |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |

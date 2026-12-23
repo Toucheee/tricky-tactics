@@ -1,9 +1,23 @@
 {
   "titre": "Round win delta vs. round usage",
-  "ancienne_version": true,
-  "dates": "8 au 15 décembre 2026",
-  "source": "Deux graphiques publiés par l'équipe du jeu, lus au pixel près le 23/12/2026 (± 0,1 point). Ils datent d'avant la dernière mise à jour : ils ne reflètent pas la meta actuelle, et Kregg ne s'en sert pas. « Huntress » y est notée Hunter ici.",
+  "dates": "18 au 22 décembre 2026",
+  "source": "Deux graphiques publiés par l'équipe du jeu, lus au pixel près le 23/12/2026 (± 0,1 point). C'est la meta actuelle. À titre indicatif : Kregg ne s'en sert pas. « Huntress » y est notée Hunter ici.",
   "unites": {
+    "Bucketeer": [8.11, -0.41], "Leafblower": [7.96, 2.68], "Dart Thrower": [7.72, 1.7], "Woodcarver": [7.66, 2.2],
+    "Archer": [7.25, 2.95], "Farmer": [6.77, 1.23], "Garden Gnome": [6.61, 4.14], "Haymaker": [6.52, 3.88],
+    "Slinger": [6.16, -1.93], "Juggernut": [6.08, 0.91], "Batter": [5.07, 0.34], "Herbalist": [4.01, -2.91],
+    "Mossy Elk": [3.44, -1.84], "Vagabond": [2.51, -0.37], "Assassin": [2.46, 1.25], "Scarecrow": [2.36, 1.12],
+    "Seedling": [1.82, 4.33], "Frog Witch": [1.61, 6.66], "Beekeeper": [1.4, 3.95], "Lobber": [1.36, -4.76],
+    "Forest Spirit": [1.33, -4.32], "Hunter": [1.05, 5.37], "Root Wizard": [0.62, 7.75], "Hexcaster": [0.05, -5.87]
+  },
+  "gears": {
+    "honey_band_aid": [23.7, 1.04], "shadow_veil": [16.47, 2.23], "spicy_pepper": [16.44, 2.47], "strawman": [16.04, 3.43],
+    "shell_sprout": [7.46, 0.8], "frog_charm": [6.56, 7.27], "piranha": [5.69, 0.84], "sun_dagger": [3.65, 5.86],
+    "turtle_charm": [1.89, 7.84], "magical_hourglass": [1.47, -0.5], "acorn_bomb": [0.55, 3.59]
+  },
+  "avant": {
+    "dates": "8 au 15 décembre 2026",
+    "unites": {
     "Slinger": [11.8, 1.6], "Bucketeer": [10.5, -1.5], "Batter": [8.2, -0.6], "Garden Gnome": [8.1, 4.2],
     "Woodcarver": [8.0, 2.3], "Archer": [7.8, 1.5], "Haymaker": [7.7, 4.1], "Dart Thrower": [6.8, -0.1],
     "Mossy Elk": [5.8, 2.2], "Leafblower": [5.6, 2.0], "Farmer": [3.8, -1.5], "Juggernut": [2.7, -0.7],
@@ -11,9 +25,10 @@
     "Hunter": [1.0, 12.0], "Root Wizard": [0.9, 7.1], "Seedling": [0.8, 4.0], "Lobber": [0.4, -6.2],
     "Forest Spirit": [0.4, -2.5], "Beekeeper": [0.3, 3.4], "Hexcaster": [0.1, -4.0], "Frog Witch": [0.0, -16.7]
   },
-  "gears": {
+    "gears": {
     "honey_band_aid": [28.8, 1.7], "spicy_pepper": [21.9, 2.3], "shadow_veil": [15.2, 4.1], "shell_sprout": [13.9, 6.1],
     "strawman": [12.8, 2.6], "frog_charm": [4.9, 6.9], "piranha": [1.9, -1.8], "acorn_bomb": [0.4, 8.4],
     "magical_hourglass": [0.2, -5.4], "sun_dagger": [0.0, -11.5], "turtle_charm": [0.0, -18.4]
+  }
   }
 }

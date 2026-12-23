@@ -24,7 +24,7 @@ const jugement = {
       await (pret ??= charger());
       const lettres = PAGE.cartes[match.carte], numeros = (d) => [...d.unites.map((x) => PAGE.noms.indexOf(x)), ...d.gears.map((g) => PAGE.cles_gears.indexOf(g) + 1)];
       const situation = await regles("a_noter", { question: { match, numero: n, stats: PAGE.stats, couts: PAGE.couts, carte: lettres, noms_gears: cles(PAGE.gears, (g) => g.nom) } });
-      await kregg("prendre", { carte: lettres.join(""), toi: numeros(match.toi), kregg: numeros(match.kregg) });
+      await kregg("prendre", { carte: lettres.join(""), toi: numeros(match.toi), kregg: numeros(match.kregg), bloques: tiers.bloques(match.toi) });
       const plans = await regles("jugement", { reponse: await kregg("juger", { situation, reglages: PAGE.reflexion.juger }) });
       // Un écart plus petit que l'incertitude du calcul ne compte pas.
       const gain = ({ gain, hasard }) => (gain > 2 * hasard ? gain : 0), [joue, place, trouve] = plans, perte = Math.max(gain(place), gain(trouve));

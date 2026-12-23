@@ -1352,12 +1352,16 @@ class TestDonneesKregg(unittest.TestCase):
         self.assertGreater(r["sauves"], 2 * r["gaches"])
 
     def test_les_chiffres_des_vrais_joueurs(self):
-        """Ils datent d'une ancienne version : la page doit toujours le dire."""
+        """La page dit de quand ils datent, et que Kregg ne s'en sert pas."""
         o, general = stockage.lire_json("officiel.json", {}), self.lire("general")
-        self.assertTrue(o["ancienne_version"])
-        self.assertLessEqual(set(o["unites"]), set(general["noms"]))
-        self.assertLessEqual(set(o["gears"]), set(general["gears"]))
-        self.assertIn("ancienne version", (Path(__file__).parent / "static" / "graphiques.js").read_text(encoding="utf-8"))
+        for chiffres in (o, o["avant"]):
+            self.assertEqual(set(chiffres["unites"]), set(general["noms"]))
+            self.assertEqual(set(chiffres["gears"]), set(general["gears"]))
+            for cle in ("unites", "gears"):
+                self.assertAlmostEqual(sum(u for u, _ in chiffres[cle].values()), 100, delta=1.5)
+        texte = (Path(__file__).parent / "static" / "graphiques.js").read_text(encoding="utf-8")
+        self.assertIn("D.officiel.dates", texte)
+        self.assertIn("Kregg ne s'en sert pas", texte)
 
     def test_chaque_titre_de_colonne_s_explique(self):
         dossier = Path(__file__).parent
@@ -1577,6 +1581,30 @@ class TestPartieContreIA(unittest.TestCase):
         for plan in (place, trouve):
             cases = [(u["x"], u["y"]) for u in plan["equipe"]]
             self.assertTrue(len(set(cases)) == len(cases) and all(y >= 4 for _, y in cases))
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_ameliorations_pas_debloquees(self):
+        """Ni toi ni Kregg n'utilisez une amélioration pas débloquée, et Kregg profite de celles qu'il a."""
+        partie, ia = self.partie, self.kregg()
+        toi, lui = self.depart["decks"]
+        toi = {**toi, "tiers": {nom: [2] for nom in toi["unites"]}}
+        vus = set()
+        for graine, permis in enumerate(([], [3], [1, 3], [1, 3], [2], [2])):
+            deck = {**lui, "tiers": {nom: permis for nom in lui["unites"]}}
+            etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "decks": [toi, deck], "graine": graine})))
+            ia.nouveau_match(self.depart["carte"], [toi, deck])
+            while not etat["fini"]:
+                self.assertTrue(all(set(t) <= {2} for t in etat["possibles"].values()))
+                nombres = json.loads(partie.situation())
+                partie.jouer_ia(json.dumps(list(ia.reflechir(nombres, 4, 40, 1, graine))))
+                bots.bot_simple(partie.m, 0)
+                for camp, bons in ((0, {2}), (1, set(permis))):
+                    for u in partie.m.joueurs[camp].unites:
+                        self.assertLessEqual(set(u["tiers"]), bons)
+                        vus.update((camp, t) for t in u["tiers"])
+                partie.combattre()
+                etat = json.loads(partie.etat())
+        self.assertGreater(len([v for v in vus if v[0] == 1]), 1)
 
     def test_la_page_et_le_modele_des_decks_parlent_des_memes_unites(self):
         general = json.loads((Path(__file__).parent / "static" / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))

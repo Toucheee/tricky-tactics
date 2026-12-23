@@ -237,7 +237,7 @@ pub extern "C" fn reserver(octets: usize) -> *mut u8 {
 pub unsafe extern "C" fn preparer(regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32) -> *mut Ia {
     let regles = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
     match reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) {
-        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0 })),
+        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0, bloques: [0; 6] })),
         None => std::ptr::null_mut(),
     }
 }
@@ -247,6 +247,8 @@ pub struct Ia {
     cerveau: reseau::Cerveau,
     /// Le côté où il joue.
     camp: usize,
+    /// Les améliorations qu'il n'a pas (voir jeu::Joueur).
+    bloques: [u8; 6],
 }
 
 /// Un nouveau match : 40 lettres de la carte (vue par le camp 0), le camp de Kregg, puis pour chaque camp
@@ -261,12 +263,24 @@ pub unsafe extern "C" fn nouveau_match(ia: *mut Ia, nombres: *const i32) {
     let r = &mut ia.regles;
     r.carte = n[..CASES].iter().map(|&l| l as u8).collect();
     ia.camp = n[CASES] as usize;
+    ia.bloques = [0; 6];
     for camp in 0..2 {
         let deck = &n[CASES + 1 + camp * 8..];
         r.noms[camp] = std::array::from_fn(|i| deck[i] as u8);
         r.couts[camp] = std::array::from_fn(|i| r.tarifs[deck[i] as usize]);
         r.gears[camp] = [deck[6] as u8, deck[7] as u8];
     }
+}
+
+/// Les améliorations que Kregg n'a pas débloquées : pour chacune de ses 6 unités, un bit par amélioration (2, 4, 8).
+/// À appeler après « nouveau_match », qui débloque tout. Il ne sait rien de celles d'en face.
+///
+/// # Safety
+/// ia vient de « preparer », et bloques contient 6 entiers.
+#[no_mangle]
+pub unsafe extern "C" fn bloquer(ia: *mut Ia, bloques: *const i32) {
+    let n = std::slice::from_raw_parts(bloques, 6);
+    (*ia).bloques = std::array::from_fn(|i| n[i] as u8);
 }
 
 /// Avec quelles deux unités Kregg préfère commencer, sur cette carte, contre des decks tirés au hasard.
@@ -329,6 +343,7 @@ fn lire_situation(ia: &Ia, lire: &mut dyn FnMut() -> i32, h: &mut jeu::Hasard) -
     (j.coeurs, j.energie, j.relances) = (lire(), lire(), lire());
     j.main = [lire() as u8, lire() as u8, lire() as u8];
     j.equipe = lire_equipe(lire);
+    j.bloques = ia.bloques;
     p.joueurs[autre].coeurs = lire();
     p.vus[autre] = lire_equipe(lire);
     p.joueurs[autre].equipe = p.vus[autre];

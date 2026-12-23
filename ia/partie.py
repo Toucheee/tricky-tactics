@@ -20,12 +20,13 @@ def hasard(n):
 
 
 def nouvelle(texte):
-    """d : stats, couts, carte, graine, noms_gears, et les deux decks (6 unités, 2 Gears ; les 2 premières sont posées)."""
+    """d : stats, couts, carte, graine, noms_gears, et les deux decks (6 unités, 2 Gears ; les 2 premières sont posées).
+    Un deck peut avoir « tiers » : {unité: améliorations débloquées}. Sinon, elles le sont toutes."""
     global m, noms_gears
     d = json.loads(texte)
     random.seed(d["graine"])
     noms_gears = d["noms_gears"]
-    decks = [{"unites": k["unites"], "gears": k["gears"], "tiers": {nom: [1, 2, 3] for nom in k["unites"]}} for k in d["decks"]]
+    decks = [revue.deck(k) for k in d["decks"]]
     m = Match(d["stats"], d["couts"], d["carte"], decks, hasard)
     return etat()
 

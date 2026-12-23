@@ -131,6 +131,7 @@ pub fn sans_secret(p: &Partie, r: &Regles, camp: usize) -> Partie {
         relances: 3,                    // on ne sait pas combien il lui en reste
         main: [VIDE; 3],
         equipe: p.vus[autre],
+        bloques: [0; 6],                // ni ce qu'il a débloqué
     };
     m.deplacements[autre] = 0;
     m.quittees[autre] = [0; 6];

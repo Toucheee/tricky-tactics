@@ -112,6 +112,8 @@ pub struct Joueur {
     pub relances: i32,
     pub main: [u8; 3],
     pub equipe: Equipe,
+    /// Les améliorations pas débloquées de ses 6 unités (bits 1, 2, 3). 0 = tout est débloqué.
+    pub bloques: [u8; 6],
 }
 
 impl Joueur {
@@ -120,8 +122,9 @@ impl Joueur {
         self.equipe.liste().iter().filter(|p| p.gear > 0).fold(3, |m, p| m & !(1 << (p.gear - 1)))
     }
     pub fn tiers_possibles(&self, i: usize) -> impl Iterator<Item = u8> {
-        let tiers = self.equipe.pieces[i].tiers;
-        (1..4u8).filter(move |t| tiers.count_ones() < MAX_TIERS && tiers >> t & 1 == 0)
+        let p = &self.equipe.pieces[i];
+        let (tiers, bloques) = (p.tiers, self.bloques[p.nom as usize]);
+        (1..4u8).filter(move |t| tiers.count_ones() < MAX_TIERS && (tiers | bloques) >> t & 1 == 0)
     }
 }
 
@@ -152,7 +155,7 @@ impl Partie {
                 e.pieces[e.nombre] = Piece { nom, case, neuve: true, offerte: true, ..Piece::default() };
                 e.nombre += 1;
             }
-            Joueur { coeurs: 3, energie: 7 - r.couts[camp][0] - r.couts[camp][1], relances: 3, main: [VIDE; 3], equipe: e }
+            Joueur { coeurs: 3, energie: 7 - r.couts[camp][0] - r.couts[camp][1], relances: 3, main: [VIDE; 3], equipe: e, bloques: [0; 6] }
         };
         let mut p = Partie {
             joueurs: [joueur(0), joueur(1)], vus: [Equipe::default(); 2], manche: 1, resultats: [0; 8],

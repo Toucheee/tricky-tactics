@@ -2,7 +2,7 @@
 // L'autre moitié, « Pourquoi ? », est dans donnees-pourquoi.js.
 // Le fichier est rangé colonne par colonne (voir laboratoire() dans ia/statistiques.py).
 let labo = null;
-const demande = { carte: "", manche: "", conditions: [], detail: "allies" };
+const demande = { carte: "", manche: "", conditions: [], detail: "allies", debloquees: true };
 
 async function lireLabo() {
   const recu = new Uint8Array(await (await fetch(D.dossier + "labo.bin.gz?v=" + D.version)).arrayBuffer());
@@ -31,6 +31,8 @@ const ligneDe = (n) => Math.floor(n / 5) + 1;
 const LIEUX = () => [["", () => miniPlateau(() => true), "N'importe où"], ...[1, 2, 3, 4].map((l) => ["l" + l, () => miniPlateau((n) => ligneDe(n) === l), `Ligne ${l}${l === 1 ? ", devant" : l === 4 ? ", au fond" : ""}`]),
   ...[..."abcde"].map((l, i) => ["c" + i, () => miniPlateau((n) => n % 5 === i), "Colonne " + l]), ...Array.from({ length: 20 }, (_, n) => ["n" + n, () => el("b", {}, nomCase(n % 5, 4 + Math.floor(n / 5))), nomCase(n % 5, 4 + Math.floor(n / 5))])];
 
+const toutDebloque = () => tiers.complet("toi", G.noms) && tiers.complet("kregg", G.noms);
+
 // Compte tout ce qui répond aux conditions. Chaque combat est vu deux fois : une fois par camp.
 function chercher(f) {
   const { p, m, q, match, numero, debuts } = labo, [unites, , ameliorations] = q, places = q[1];
@@ -41,14 +43,18 @@ function chercher(f) {
   let duree = 0, dernier = -1;
   const ajouter = (t, i, g) => { t.n[i]++; t.g[i] += g; };
   const premiere = conditions.find((c) => c.camp === "elle" && c.presence === "avec");
+  // Les améliorations débloquées : on écarte les combats où un camp en a une qu'il ne peut pas avoir. Un bit par amélioration.
+  const permis = f.debloquees && !toutDebloque() ? ["toi", "kregg"].map((qui) => G.noms.map((nom) => tiers.de(qui, nom).reduce((s, t) => s | 1 << (t - 1), 0))) : null;
+  const jouable = (debut, fin, l) => { for (let i = debut; i < fin; i++) if (ameliorations[i] & 7 & ~l[unites[i]]) return false; return true; };
   for (let k = 0; k < labo.manches; k++) {
     const x = match[k];
     if ((f.carte !== "" && p[0][x] !== +f.carte) || (f.manche !== "" && numero[k] !== +f.manche)) continue;
     const gagnant = (m[0][k] >> 1) - 1;
     for (let camp = 0; camp < 2; camp++) {
       const g = gagnant === camp ? 1 : 0;
-      temoin.n++; temoin.gagne += g;
       const a = debuts[2 * k + camp], b = debuts[2 * k + camp + 1], ea = debuts[2 * k + 1 - camp], eb = debuts[2 * k + 2 - camp];
+      if (permis && !(jouable(a, b, permis[0]) && jouable(ea, eb, permis[1]))) continue;
+      temoin.n++; temoin.gagne += g;
       let bon = true, sienne = -1;
       for (const c of conditions) {
         let trouvee = -1;
@@ -81,7 +87,7 @@ async function chercheur() {
   const zone = el("div"), conditions = el("div", { class: "conditions" });
   const montrer = () => {
     const r = chercher(demande), t = r.total, taux = t.gagne / Math.max(1, t.n), base = r.temoin.gagne / Math.max(1, r.temoin.n);
-    if (t.n < 30) { zone.replaceChildren(el("p", { class: "note" }, `Seulement ${t.n} combats répondent à ces conditions : trop peu pour en tirer quelque chose. Enlève une condition.`)); return; }
+    if (t.n < 30) { zone.replaceChildren(el("p", { class: "note" }, `Seulement ${t.n} combats répondent à ces conditions : trop peu pour en tirer quelque chose. Enlève une condition${demande.debloquees && !toutDebloque() ? ", ou choisis « Toutes les améliorations »" : ""}.`)); return; }
     const suffisant = (n) => n >= 40;
     const lignes = (cle) => { const c = r.d[cle], sortie = []; for (let i = 0; i < c.n.length; i++) if (suffisant(c.n[i])) sortie.push({ i, n: c.n[i], v: c.g[i] / c.n[i] }); return sortie; };
     const NOMS = { allies: (i) => lienUnite(G.noms[i]), adverses: (i) => lienUnite(G.noms[i]), cartes: (i) => el("a", { href: "#cartes/" + encodeURIComponent(G.cartes[i]) }, G.cartes[i]), manches: (i) => "Manche " + i, taille: (i) => (i === 6 ? "6 unités" : `${i} unité${i > 1 ? "s" : ""}`),
@@ -97,14 +103,18 @@ async function chercheur() {
     zone.replaceChildren(el("div", { class: "tuiles" }, tuile(pourcent(taux, 1), "de combats gagnés", `± ${virgule(erreurType(taux, t.n) * 100)}`), tuile(points(taux - base), "points d'écart", "avec les mêmes manches, sans tes unités"), tuile(pourcent(t.match / Math.max(1, t.matchs), 1), "de matchs gagnés", `sur ${nombre(t.matchs)} matchs`), tuile(nombre(t.n), "combats trouvés", `sur ${nombre(r.temoin.n)}`), tuile(virgule(r.duree) + " s", "par combat")),
       el("h2", {}, "Dans le détail"), el("div", { class: "filtres" }, choix(cles.map((k) => [k, DETAILS[k]]), cle, (v) => { demande.detail = v; montrer(); }, "Détail")), ...[detail].flat());
   };
+  const filtre = el("div", { class: "filtres" }), siennes = (c) => tiers.de(c.camp === "elle" ? "toi" : "kregg", G.noms[c.unite]);
   const dessiner = () => {
+    // Une amélioration pas débloquée ne se demande plus.
+    for (const c of demande.conditions) if (c.tier !== "" && !siennes(c).includes(+c.tier)) c.tier = "";
+    filtre.replaceChildren(...(toutDebloque() ? [] : [choix([["oui", "Seulement les débloquées"], ["non", "Toutes les améliorations"]], demande.debloquees ? "oui" : "non", (v) => { demande.debloquees = v === "oui"; montrer(); }, "Améliorations des combats")]));
     conditions.replaceChildren(...demande.conditions.map((c, i) => {
       const nom = c.unite === "" ? null : G.noms[c.unite], bascule = (actif, contenu, texte, changer, classe = "") => el("button", { type: "button", class: "bascule " + classe, "aria-pressed": actif, "aria-label": texte, "data-aide": texte, onclick: () => { changer(); dessiner(); } }, contenu);
       return el("div", { class: "condition" + (c.camp === "face" ? " adverse" : "") },
         bascule(c.camp === "elle", c.camp === "elle" ? "Avec toi" : "En face", c.camp === "elle" ? "Dans son équipe\nClique pour la mettre en face" : "En face\nClique pour la mettre dans son équipe", () => { c.camp = c.camp === "elle" ? "face" : "elle"; }, "camp"),
         bascule(c.presence === "avec", c.presence === "avec" ? "✓" : "✗", c.presence === "avec" ? "Présente\nClique pour demander qu'elle soit absente" : "Absente\nClique pour demander qu'elle soit présente", () => { c.presence = c.presence === "avec" ? "sans" : "avec"; }),
         choisirImage(choixUnites(), c.unite, (v) => { c.unite = String(v); c.tier = ""; dessiner(); }, "Unité"),
-        nom ? [1, 2, 3].map((t) => bascule(+c.tier === t, imageTier(nom, t, ""), `Seulement avec T${t}\n${D.textes[nom][t - 1]}`, () => { c.tier = +c.tier === t ? "" : t; }, "tier")) : null,
+        nom ? siennes(c).map((t) => bascule(+c.tier === t, imageTier(nom, t, ""), `Seulement avec T${t}\n${D.textes[nom][t - 1]}`, () => { c.tier = +c.tier === t ? "" : t; }, "tier")) : null,
         choisirImage(choixGears(), c.gear, (v) => { c.gear = v; montrer(); }, "Gear"), choisirImage(LIEUX(), c.place, (v) => { c.place = v; montrer(); }, "Place", true),
         el("button", { type: "button", class: "bascule enlever", "aria-label": "Enlever cette condition", "data-aide": "Enlever", onclick: () => { demande.conditions.splice(i, 1); dessiner(); } }, "×"));
     }));
@@ -116,6 +126,7 @@ async function chercheur() {
   return [el("p", { class: "aide" }, `Pose ta question à ${nombre(labo.matchs)} matchs. Les places sont notées du côté de l'unité : a1 = devant à gauche. Passe la souris sur une image pour savoir ce que c'est.`),
     el("div", { class: "filtres" }, liste([["", "Toutes les cartes"], ...G.cartes.map((c, i) => [i, c])], demande.carte, (v) => { demande.carte = v; montrer(); }, "Carte"), liste([["", "Toutes les manches"], ...[1, 2, 3, 4, 5].map((i) => [i, "Manche " + i])], demande.manche, (v) => { demande.manche = v; montrer(); }, "Manche"),
       el("button", { type: "button", onclick: () => ajouter("elle") }, "+ Une unité avec toi"), el("button", { type: "button", onclick: () => ajouter("face") }, "+ Une unité en face")), conditions,
+    ...["toi", "kregg"].map((qui) => tiers.boite({ qui, noms: G.noms, PAGE: D, change: dessiner })), filtre,
     el("p", { class: "aide" }, "Attention : une unité améliorée ou équipée a souvent coûté plus cher, ce qui aide déjà à gagner. Choisis une manche précise pour comparer plus justement."), zone];
 };
 

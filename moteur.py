@@ -91,6 +91,10 @@ class Ia:
         for deck in decks:
             nombres += [_NUMEROS[nom] for nom in deck["unites"]] + [_NUMEROS_GEARS[g] for g in deck["gears"]]
         _lib.nouveau_match(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres))
+        # Les améliorations qu'il n'a pas débloquées. Sans « tiers » dans son deck, il les a toutes.
+        lui = decks[camp]
+        bloques = [sum([1 << t for t in (1, 2, 3) if t not in lui.get("tiers", {}).get(nom, (1, 2, 3))]) for nom in lui["unites"]]
+        _lib.bloquer(ctypes.c_void_p(self.ici), (ctypes.c_int32 * 6)(*bloques))
 
     def choisir_depart(self, graine):
         """Les places, dans son deck, des deux unités avec lesquelles il préfère commencer (None : aucune paire possible)."""

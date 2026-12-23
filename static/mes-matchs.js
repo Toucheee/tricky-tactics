@@ -74,7 +74,7 @@
     });
     for (const u of siennes) {
       const deja = ancienne(u)?.tiers || [];
-      for (const t of u.tiers.filter((t) => !deja.includes(t))) for (const autre of [1, 2, 3]) {
+      for (const t of u.tiers.filter((t) => !deja.includes(t))) for (const autre of tiers.debloques(match[camp ? "kregg" : "toi"], u.nom)) {
         if (!u.tiers.includes(autre)) avec(`${u.nom} : T${autre} au lieu de T${t}`, { ...u, tiers: [...u.tiers.filter((x) => x !== t), autre].sort() });
       }
     }
@@ -178,7 +178,7 @@
         const lettres = PAGE.cartes[match.carte], numeros = (d) => [...d.unites.map((x) => PAGE.noms.indexOf(x)), ...d.gears.map((g) => PAGE.cles_gears.indexOf(g) + 1)];
         await Promise.all([kreggPret, chargerRegles()]);
         const situation = await demander("avant", { question: { match, numero: n, main, stats: PAGE.stats, couts: PAGE.couts, carte: lettres, noms_gears: Object.fromEntries(PAGE.cles_gears.map((g) => [g, PAGE.gears[g].nom])) } });
-        await demanderKregg("prendre", { carte: lettres.join(""), toi: numeros(match.toi), kregg: numeros(match.kregg) });
+        await demanderKregg("prendre", { carte: lettres.join(""), toi: numeros(match.toi), kregg: numeros(match.kregg), bloques: tiers.bloques(match.toi) });
         const c = await demander("conseil", { reponse: (await demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.vite })).reponse });
         const equipes = [...c.equipe, ...manche.equipes.filter((u) => u.camp === 1)], [[g, reste]] = await essayer(match.carte, [{ equipes, premier: manche.premier }]);
         boite.replaceChildren(creer("h2", {}, "À ta place, Kregg aurait joué"), creer("ol", {}, ...c.phrases.map((t) => creer("li", {}, t))),

@@ -86,7 +86,7 @@ function avantMatch(PAGE, creer, image, lancer) {
     retenir();
     const nomCarte = carte || auSort(Object.keys(PAGE.cartes), 1)[0];
     boite.hidden = true;
-    await lancer({ carte: nomCarte, toi: { unites: [...deck.unites], gears: [...deck.gears] }, kregg: await deckDeKregg(nomCarte), cartes: deckKregg ? "deck choisi" : { unites: [...siennes.unites], gears: [...siennes.gears] } });
+    await lancer({ carte: nomCarte, toi: { unites: [...deck.unites], gears: [...deck.gears], tiers: tiers.duDeck("toi", deck.unites) }, kregg: await deckDeKregg(nomCarte).then((d) => ({ ...d, tiers: tiers.duDeck("kregg", d.unites) })), cartes: deckKregg ? "deck choisi" : { unites: [...siennes.unites], gears: [...siennes.gears] } });
   }
 
   function mesDecks(pret) {
@@ -125,8 +125,12 @@ function avantMatch(PAGE, creer, image, lancer) {
         ...(suffit(moi) ? [bouton(["Comme « Mes cartes »"], { onclick: () => mettre(moi) })] : [])),
       creer("div", { className: "main-ia reserve-match" }, ...NOMS.map((nom) => tuile(nom, { choisi: siennes.unites.includes(nom), onclick: () => changer(siennes.unites, nom) }))),
       creer("div", { className: "barre" }, ...GEARS.map((g) => tuileGear(g, { choisi: siennes.gears.includes(g), onclick: () => changer(siennes.gears, g) }))));
-    return [creer("h2", {}, "Kregg"), creer("label", {}, "Il joue ", choisir), ...(probleme ? [creer("p", { className: "aide erreur" }, probleme)] : []), ...(deckKregg ? [] : [boiteCartes])];
+    return [creer("h2", {}, "Kregg"), creer("label", {}, "Il joue ", choisir), ...(probleme ? [creer("p", { className: "aide erreur" }, probleme)] : []), ...(deckKregg ? [] : [boiteCartes]), reglerTiers("kregg", deckKregg ? decks.find((d) => d.nom === deckKregg).unites : siennes.unites)];
   }
+
+  // Les améliorations débloquées, repliées : on n'y touche que quand une nouvelle arrive.
+  const reglerTiers = (qui, unites) => tiers.boite({ qui, noms: NOMS.filter((nom) => unites.includes(nom)), PAGE, ouverte: tiersOuverts[qui], ouvrir: (v) => { tiersOuverts[qui] = v; } });
+  const tiersOuverts = { toi: false, kregg: false };
 
   function montrer() {
     retenir();
@@ -150,6 +154,7 @@ function avantMatch(PAGE, creer, image, lancer) {
       ...mesDecks(pret),
       creer("h2", {}, "Tes unités"),
       creer("div", { className: "main-ia reserve-match" }, ...NOMS.map((nom) => tuile(nom, { choisi: deck.unites.includes(nom), disabled: plein && !deck.unites.includes(nom), onclick: () => basculer(nom) }))),
+      reglerTiers("toi", NOMS),
       creer("h2", {}, "Tes Gears"),
       creer("div", { className: "barre" }, ...GEARS.map((g) => tuileGear(g, { choisi: deck.gears.includes(g), onclick: () => changerGear(g) })))),
       creer("section", {}, ...cartesDeKregg(probleme),

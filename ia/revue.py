@@ -6,6 +6,12 @@ Sert à l'examen de Kregg (examen.py) et à la page qui montre tes matchs. Tourn
 from match import Match, tourner
 
 
+def deck(note):
+    """Un deck enregistré, avec les améliorations débloquées de chaque unité (toutes, si rien ne le dit)."""
+    tiers = note.get("tiers") or {}
+    return {"unites": note["unites"], "gears": note["gears"], "tiers": {nom: tiers.get(nom, [1, 2, 3]) for nom in note["unites"]}}
+
+
 def equipe(manche, camp):
     """Les unités d'un camp au combat de cette manche, vues de son côté."""
     l = []
@@ -43,9 +49,7 @@ def rejouer_gestes(m, manche):
 
 def avant_manche(note, numero, stats, couts, carte, hasard):
     """Le match juste avant la manche « numero » (0 = la première). Les cartes en main sont tirées au hasard."""
-    decks = [{"unites": note[c]["unites"], "gears": note[c]["gears"], "tiers": {nom: [1, 2, 3] for nom in note[c]["unites"]}}
-             for c in ("toi", "kregg")]
-    m = Match(stats, couts, carte, decks, hasard)
+    m = Match(stats, couts, carte, [deck(note[c]) for c in ("toi", "kregg")], hasard)
     for manche in note["manches"][:numero]:
         for camp, j in enumerate(m.joueurs):
             j.unites = equipe(manche, camp)

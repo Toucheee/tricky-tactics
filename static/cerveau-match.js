@@ -22,22 +22,23 @@ const ORDRES = {
     if (!ia) throw new Error("cerveau d'une autre version");
     sortie = ranger(Int32Array, new Int32Array(PLACE));
   },
-  // carte : 40 lettres. toi, kregg : 6 numéros d'unités puis 2 numéros de Gears.
+  // carte : 40 lettres. toi, kregg : 6 numéros d'unités puis 2 numéros de Gears. bloques : les améliorations que Kregg n'a pas, unité par unité.
   // Rend les places, dans son deck, des deux unités avec lesquelles il préfère commencer.
-  nouveau({ carte, toi, kregg }) {
-    const mettre = (deck) => rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 1, ...toi, ...deck]));
-    mettre(kregg);
+  nouveau({ carte, toi, kregg, bloques }) {
+    const mettre = (deck, b) => { rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 1, ...toi, ...deck])); rust.bloquer(ia, ranger(Int32Array, b)); };
+    mettre(kregg, bloques);
     const depart = rust.choisir_depart(ia, Math.floor(Math.random() * 2 ** 31));
     if (depart < 0) throw new Error("aucune paire de départ possible");
     const a = Math.floor(depart / 6), b = depart % 6, ordre = [0, 1, 2, 3, 4, 5];
     [ordre[0], ordre[a]] = [ordre[a], ordre[0]];
     [ordre[1], ordre[b]] = [ordre[b], ordre[1]];
-    mettre([...ordre.map((i) => kregg[i]), kregg[6], kregg[7]]);
+    mettre([...ordre.map((i) => kregg[i]), kregg[6], kregg[7]], ordre.map((i) => bloques[i]));
     return ordre;
   },
-  // Pour « Mes matchs » : Kregg prend ta place (camp 0), avec ton deck tel que tu l'as joué.
-  prendre({ carte, toi, kregg }) {
+  // Pour « Mes matchs » : Kregg prend ta place (camp 0), avec ton deck tel que tu l'as joué, et tes améliorations.
+  prendre({ carte, toi, kregg, bloques }) {
     rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 0, ...toi, ...kregg]));
+    rust.bloquer(ia, ranger(Int32Array, bloques));
   },
   // Beaucoup de combats d'un coup. Chaque équipe : 6 nombres par unité. Rend [gagnant (-1 = égalité), part de PV restante] pour chacun.
   essayer({ carte, fiches, combats }) {
