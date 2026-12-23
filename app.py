@@ -157,7 +157,11 @@ def simulateur():
     gears = {champ["cle"]: {"nom": champ["nom"], "image": image("gears-plats", champ["nom"]),
                             "texte": colorer_effet(donnees["gears"][champ["cle"]])}
              for champ in SECTIONS["gears"]["champs"]}
-    page = {"unites": unites, "stats": stats, "gears": gears,
+    kregg = None
+    if lire_ia():      # pour l'analyse en direct
+        tout = page_match()
+        kregg = {cle: tout[cle] for cle in ("noms", "cles_gears", "cerveau", "moteur", "regles")}
+    page = {"unites": unites, "stats": stats, "gears": gears, "kregg": kregg,
             "cartes": stockage.lire_json("cartes.json", {}), "terrains": TERRAINS,
             "moteur": url_for("moteur", nom="combat"), "static": url_for("static", filename="")}
     return render_template("simulateur.html", page=page)
@@ -335,7 +339,7 @@ def page_match():
             "python": {nom: url_for("moteur", nom=nom) for nom in POUR_NAVIGATEUR},
             "moteur": url_for("static", filename="ia/moteur.wasm"), "reflexion": REFLEXION,
             # Un deck et une carte pour commencer, puis les coûts de toutes les unités : chaque match donne ensuite les siens.
-            "regles": moteur_rapide.regles(donnees["tricksters"], couts, cartes[index["carte"]],
+            "regles": moteur_rapide.regles(donnees["tricksters"], couts, cartes.get(index["carte"]) or ["....."] * 8,
                                            {"unites": index["deck"], "gears": index["gears"]}) + [couts[nom] for nom in noms],
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
             "simulateur": url_for("simulateur"), **images_ia(donnees, noms)}

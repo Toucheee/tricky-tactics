@@ -33,6 +33,8 @@
   let historique = [];     // pour le bouton Annuler
   let combat = null;       // le combat calculé, ou null quand on place les unités
   let t = 0, joue = false, avant = 0;
+  // Le match en cours : decks, cœurs, énergie, main (voir etat-match.js). prete : la carte de la main sur laquelle on vient de cliquer.
+  let match = position.vide(), prete = null, apercu = null, panneau = null;
 
   const lignes = () => PAGE.cartes[carte] || Array(8).fill(".....");
   // Dans les matchs commentés : « tourne » montre le combat depuis le côté rouge, « jeu » dessine les unités comme dans le jeu.
@@ -44,7 +46,7 @@
   const libre = (x, y) => !PLEINES.includes(lignes()[y][x]) && !uniteEn(x, y);
   const cout = (e) => PAGE.unites[e.nom].cout * (1 + e.tiers.length);
   const total = (camp) => equipes.filter((e) => e.camp === camp).reduce((s, e) => s + cout(e), 0);
-  const copie = () => ({ carte, equipes: equipes.map((e) => ({ ...e, tiers: [...e.tiers] })) });
+  const copie = () => ({ carte, equipes: equipes.map((e) => ({ ...e, tiers: [...e.tiers] })), match: structuredClone(match) });
   const nombre = (n, chiffres = 1) => n.toFixed(chiffres).replace(".", ",");
   const melange = (liste) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
@@ -58,20 +60,22 @@
       if (prises.has(x + "," + y) || PLEINES.includes(PAGE.cartes[c.carte][y][x])) continue;
       prises.add(x + "," + y);
       const tiers = [1, 2, 3].filter((n) => (e.tiers || []).includes(n)).slice(0, 2);
-      bonnes.push({ nom: e.nom, camp: campDe(y), x, y, tiers, gear: PAGE.gears[e.gear] ? e.gear : null });
+      bonnes.push({ nom: e.nom, camp: campDe(y), x, y, tiers, gear: PAGE.gears[e.gear] ? e.gear : null, neuve: Boolean(e.neuve), gearNeuf: Boolean(e.gearNeuf) });
     }
-    return { carte: c.carte, equipes: bonnes };
+    return { carte: c.carte, equipes: bonnes, match: position.verifier(c.match, PAGE.kregg) };
   }
 
-  // Le combat dans l'adresse de la page : #Classic~Archer.0.7.13.piranha~...
-  const versLien = () => "#" + [carte, ...equipes.map((e) => [e.nom, e.x, e.y, e.tiers.join(""), e.gear || ""].join("."))]
+  // Le combat dans l'adresse de la page : #Classic~Archer.0.7.13.piranha~... Avec un deck, l'état du match suit (voir etat-match.js),
+  // et une unité arrivée dans la manche finit par .n (.g si c'est seulement son Gear).
+  const enMatch = () => Boolean(match.decks[0] || match.decks[1]);
+  const versLien = () => "#" + [carte, ...equipes.map((e) => [e.nom, e.x, e.y, e.tiers.join(""), e.gear || "", ...(enMatch() && (e.neuve || e.gearNeuf) ? [(e.neuve ? "n" : "") + (e.gearNeuf ? "g" : "")] : [])].join(".")), ...(enMatch() ? [position.ecrire(match, PAGE.kregg)] : [])]
     .map(encodeURIComponent).join("~");
   function depuisLien(texte) {
     try {
-      const [nomCarte, ...reste] = texte.slice(1).split("~").map(decodeURIComponent);
-      return verifier({ carte: nomCarte, equipes: reste.map((r) => {
-        const [nom, x, y, tiers, gear] = r.split(".");
-        return { nom, x, y, tiers: [...(tiers || "")].map(Number), gear };
+      const [nomCarte, ...reste] = texte.slice(1).split("~").map(decodeURIComponent), etat = reste.find((r) => r[0] === "=");
+      return verifier({ carte: nomCarte, match: etat && position.lire(etat, PAGE.kregg), equipes: reste.filter((r) => r !== etat).map((r) => {
+        const [nom, x, y, tiers, gear, arrivee] = r.split(".");
+        return { nom, x, y, tiers: [...(tiers || "")].map(Number), gear, neuve: arrivee?.includes("n"), gearNeuf: arrivee?.includes("g") };
       }) });
     } catch { return null; }
   }
@@ -95,7 +99,7 @@
   function charger(c) {
     const bon = verifier(c);
     if (!bon) return;
-    changer(() => { carte = bon.carte; equipes = bon.equipes; choisie = null; });
+    changer(() => { ({ carte, equipes, match } = bon); choisie = prete = null; });
   }
 
   // ---------------------------------------------------------------- Moteur
@@ -163,6 +167,7 @@
     fiche();
     montrerPortee();
     boutons();
+    panneau?.actualiser();
     history.replaceState(null, "", versLien());
     if (!integre) ecrireMemoire("dernier", copie());
     dessiner();
@@ -214,6 +219,7 @@
       }).join("") +
       (choisie ? `<div id="choix-gear">${Object.entries(PAGE.gears).map(([cle, g]) =>
         `<button type="button" data-gear="${cle}" aria-pressed="${choisie.gear === cle}" aria-label="${g.nom}" title="${g.nom}">${image(g.image)}</button>`).join("")}</div>
+        ${match.decks[0] && !choisie.camp && position.manche(match) > 1 ? `<button type="button" id="arrivee" class="bascule" aria-pressed="${Boolean(choisie.neuve)}" title="Seule une unité arrivée dans la manche peut encore changer de case">Arrivée cette manche</button>` : ""}
         <p class="aide">${choisie.gear ? `<b>${PAGE.gears[choisie.gear].nom}</b> : ${PAGE.gears[choisie.gear].texte}` : "Un Gear au maximum."}</p>`
         : '<p class="aide">Clique sur une case pour la poser.</p>');
   }
@@ -221,9 +227,10 @@
   el("choisie").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !choisie) return;
-    const unite = choisie, repere = b.dataset.tier ? `[data-tier="${b.dataset.tier}"]` : `[data-gear="${b.dataset.gear}"]`;
+    const unite = choisie, repere = b.id === "arrivee" ? "#arrivee" : b.dataset.tier ? `[data-tier="${b.dataset.tier}"]` : `[data-gear="${b.dataset.gear}"]`;
     changer(() => {
       if (b.id === "retirer") return retirer(unite);
+      if (b.id === "arrivee") unite.neuve = !unite.neuve;
       if (b.dataset.tier) basculerTier(unite, Number(b.dataset.tier));
       if (b.dataset.gear) unite.gear = unite.gear === b.dataset.gear ? null : b.dataset.gear;
     });
@@ -232,6 +239,7 @@
   });
 
   function basculerTier(unite, n) {
+    if (!unite.tiers.includes(n) && prete !== null && match.main[prete] === unite.nom && !unite.camp) { match.main[prete] = null; prete = null; }   // la carte est utilisée
     unite.tiers = unite.tiers.includes(n) ? unite.tiers.filter((m) => m !== n) : [...unite.tiers, n].sort();
   }
 
@@ -260,6 +268,8 @@
     if (!libre(x, y)) return;
     changer(() => {
       choisie = u(nom, campDe(y), x, y);
+      if (prete !== null && match.main[prete] === nom && !choisie.camp) { choisie.neuve = true; match.main[prete] = null; armee = null; }   // achetée depuis la main
+      prete = null;
       equipes.push(choisie);
     });
   }
@@ -286,7 +296,7 @@
     const b = e.target.closest("button");
     if (!b) return;
     armee = armee === b.dataset.nom ? null : b.dataset.nom;
-    choisie = null;
+    choisie = prete = null;
     actualiser();
   });
 
@@ -354,7 +364,8 @@
     equipes = equipes.filter((a) => !PLEINES.includes(lignes()[a.y][a.x]));
     if (!equipes.includes(choisie)) choisie = null;
   }));
-  el("vider").addEventListener("click", () => changer(() => { equipes = []; choisie = null; }));
+  // Avec un deck, on revient au début du match.
+  el("vider").addEventListener("click", () => (panneau && enMatch() ? modifier(panneau.debutDeMatch) : changer(() => { equipes = []; choisie = null; })));
   el("echanger").addEventListener("click", () => {
     // Demi-tour du plateau. Sur une carte non symétrique, une unité peut tomber sur un obstacle.
     const perdues = equipes.filter((e) => PLEINES.includes(lignes()[7 - e.y][4 - e.x])).length;
@@ -362,14 +373,15 @@
       equipes.forEach((e) => { e.x = 4 - e.x; e.y = 7 - e.y; e.camp = campDe(e.y); });
       equipes = equipes.filter((e) => !PLEINES.includes(lignes()[e.y][e.x]));
       if (!equipes.includes(choisie)) choisie = null;
+      Object.assign(match, { decks: match.decks.reverse(), coeurs: match.coeurs.reverse(), energie: 0, relances: 0, main: [null, null, null], ferme: false });
     });
     if (perdues) message(`${perdues} unité(s) retirée(s) : un obstacle occupe leur nouvelle case.`);
   });
   el("annuler").addEventListener("click", () => {
     const ancien = historique.pop();
     if (!ancien) return;
-    ({ carte, equipes } = ancien);
-    choisie = null;
+    ({ carte, equipes, match } = ancien);
+    choisie = prete = null;
     actualiser();
   });
 
@@ -477,6 +489,7 @@
       message("");
       t = 0; joue = true; avant = performance.now();
       armee = null; choisie = null;
+      enCombat(true);
       montrerPortee(); fiche(); remplirJournal();
       el("temps").max = combat.duree;
       requestAnimationFrame(image);
@@ -486,6 +499,7 @@
 
   function arreter() {
     combat = null; joue = false; t = 0;
+    enCombat(false);
     el("temps").value = 0;
     el("chrono").textContent = "";
     el("bilan-combat").hidden = true;
@@ -724,6 +738,23 @@
     ctx.restore();
   }
 
+  // Entoure une unité qui arrive ou qui change, avec une flèche depuis son ancienne case.
+  function dessinerChangement(avant, a) {
+    const bouge = avant && (avant.x !== a.x || avant.y !== a.y);
+    if (avant && !bouge && avant.gear === a.gear && avant.tiers.join() === a.tiers.join()) return;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = "#ffd04a"; ctx.lineWidth = 3;
+    ctx.strokeRect(a.x * C + 2, a.y * C + 2, C - 4, C - 4);
+    if (bouge) {
+      const x0 = (avant.x + 0.5) * C, y0 = (avant.y + 0.5) * C, x1 = (a.x + 0.5) * C, y1 = (a.y + 0.5) * C, n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n, f = C * 0.13;
+      const bx = x1 - ux * C * 0.4, by = y1 - uy * C * 0.4;
+      ctx.setLineDash([7, 5]); ctx.strokeRect(avant.x * C + 4, avant.y * C + 4, C - 8, C - 8);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(bx - ux * f, by - uy * f); ctx.stroke();
+      ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(bx + ux * f, by + uy * f); ctx.lineTo(bx - ux * f - uy * f, by - uy * f + ux * f); ctx.lineTo(bx - ux * f + uy * f, by - uy * f - ux * f); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function dessiner() {
     ctx.clearRect(0, 0, C * 5, C * 8);
     const e = combat ? (tourne ? demiTour(etatA(t)) : etatA(t)) : null, depart = plan();
@@ -733,6 +764,12 @@
         const s = PAGE.stats[a.nom], vie = s.vie + s.amelioration_vie * a.tiers.length;
         return { ...a, pv: vie, pv_max: vie, bouclier: 0, mana: s.mana_depart, mana_max: a.nom === "Herbalist" && a.tiers.includes(1) ? 4 : s.mana_max, effets: {} };
       };
+      if (apercu) {              // un coup de Kregg : ce qui change est entouré
+        const vues = [...equipes.filter((a) => a.camp), ...apercu];
+        vues.sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
+        for (const a of apercu) dessinerChangement(equipes.find((b) => !b.camp && b.nom === a.nom), a);
+        return;
+      }
       equipes.filter((a) => a.nom === "Haymaker").forEach(dessinerArrivee);
       [...equipes].sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
       if (choisie) { ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 3; ctx.strokeRect(choisie.x * C + 2, choisie.y * C + 2, C - 4, C - 4); }
@@ -809,6 +846,31 @@
     boutons(); dessiner();
   });
 
+  // ---------------------------------------------------------------- L'état du match et l'analyse (etat-match.js)
+  function enCombat(oui) {
+    document.body.classList.toggle("en-combat", oui);
+    if (oui) panneau?.analyser();        // il s'arrête pendant le combat
+  }
+  // Comme « changer », mais l'action reçoit un état { carte, equipes, match } qu'elle peut modifier.
+  function modifier(action) {
+    changer(() => { const e = { carte, equipes, match }; action(e); ({ equipes, match } = e); armee = choisie = prete = null; });
+  }
+  if (PAGE.kregg && !integre) panneau = panneauDuMatch(PAGE, {
+    etat: () => ({ carte, equipes, match, prete }), lettres: lignes, cout, changer: modifier, enCombat: () => Boolean(combat),
+    // Prend une unité du deck. place : sa place dans la main, ou null.
+    armer(nom, place) {
+      const la = place !== null && equipes.find((e) => !e.camp && e.nom === nom), deja = place !== null && prete === place;
+      prete = deja ? null : place; choisie = deja ? null : la || null; armee = la || deja || (place === null && armee === nom) ? null : nom;
+      actualiser();
+    },
+    // La première case libre en partant du fond, comme au début d'un match.
+    poserAuFond(e, camp, nom) {
+      const prises = new Set(e.equipes.map((a) => a.x + "," + a.y));
+      for (const y of camp ? [0, 1, 2, 3] : [7, 6, 5, 4]) for (const x of [2, 1, 3, 0, 4]) if (!PLEINES.includes(lignes()[y][x]) && !prises.has(x + "," + y)) { e.equipes.push(u(nom, camp, x, y)); return; }
+    },
+    apercevoir(equipe) { if (apercu === equipe) return; apercu = equipe; if (!combat) dessiner(); },
+  });
+
   // ---------------------------------------------------------------- Dans la page « Jouer contre Kregg »
   // Cette page montre ses combats ici, dans un cadre : elle envoie les équipes, on lance tout de suite.
   if (integre) {
@@ -830,7 +892,7 @@
 
   // ---------------------------------------------------------------- Départ
   const premier = depuisLien(location.hash) || verifier(lireMemoire("dernier", null)) || verifier(EXEMPLES["Exemple : 5 contre 5"]);
-  if (premier) ({ carte, equipes } = premier);
+  if (premier) ({ carte, equipes, match } = premier);
   listeGardes();
   actualiser();
   new ResizeObserver(taille).observe(el("plateau"));

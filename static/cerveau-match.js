@@ -1,7 +1,7 @@
 // Kregg réfléchit ici, à côté de la page, pendant que tu fais tes achats. Il est en Rust : moteur.wasm (dossier moteur/).
 // Il ne reçoit que ce qu'il a le droit de savoir : voir « situation » dans ia/reflexion.py.
 const PLACE = 20000;                              // nombres réservés pour sa réponse
-let rust = null, ia = 0, sortie = 0, bilan = 0;
+let rust = null, ia = 0, sortie = 0, bilan = 0, analyse = 0;
 
 function ranger(Genre, valeurs) {
   const ici = rust.reserver(valeurs.length * Genre.BYTES_PER_ELEMENT);
@@ -61,6 +61,23 @@ const ORDRES = {
   // Note chaque coup de cette manche.
   juger_coups({ situation, reglages: [adversaires, essais, mains, juges] }) {
     const n = rust.juger_coups(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, juges, Math.floor(Math.random() * 2 ** 31), sortie, PLACE);
+    if (n > PLACE) throw new Error("réponse trop longue");
+    return [...new Int32Array(rust.memory.buffer, sortie, n)];
+  },
+  // L'analyse en continu du simulateur (voir analyse.js et moteur/src/analyse.rs). Une seule à la fois : la nouvelle remplace l'ancienne.
+  analyser({ carte, toi, kregg, bloques, situation, mode, graine, rang, copies }) {
+    if (analyse) rust.arreter(analyse);
+    rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 0, ...toi, ...kregg]));
+    rust.bloquer(ia, ranger(Int32Array, bloques));
+    analyse = rust.commencer(ia, ranger(Int32Array, situation), situation.length, mode, rang, copies, graine, Math.floor(Math.random() * 2 ** 31));
+  },
+  // Cherche pendant « duree » millisecondes. idees : les meilleures de toutes les copies, à noter devant le jury (rien si ce sont les mêmes).
+  avancer({ duree, equipes: [recherche, jury], idees }) {
+    const debut = performance.now();
+    if (idees) { const l = [idees.length, ...idees.flat()]; rust.juger_idees(ia, analyse, ranger(Int32Array, l), l.length); }
+    let n;
+    do n = rust.avancer(ia, analyse, 300, recherche, jury, sortie, PLACE);
+    while (performance.now() - debut < duree && !new Int32Array(rust.memory.buffer, sortie, 3)[2]);
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },

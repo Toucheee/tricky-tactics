@@ -55,6 +55,8 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 | `app.py` | Les pages du site |
 | `templates/` et `static/` | Les pages, le style et les images |
 | `static/simulateur.js` | Le plateau et l'animation des combats |
+| `static/etat-match.js` | Dans le simulateur : les decks, les cœurs, l'énergie, la main, et l'affichage de l'analyse de Kregg |
+| `static/analyse.js` | L'analyse en direct : partage le travail entre plusieurs copies de Kregg et rassemble leurs idées chaque seconde |
 | `static/portees.js` | Les cases de la portée et des effets de chaque unité et Gear, sur les plateaux |
 | `static/moteur.js` | Fait tourner `combat.py` dans le navigateur, avec MicroPython |
 | `static/bulles.js` | Les bulles des mots-clés |
@@ -103,6 +105,7 @@ Ce qu'on peut faire :
 | `ia/juger.py` | L'entraînement du juge |
 | `ia/tous.py`, `moteur/src/tous.rs` | Le Kregg « toutes unités » : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
 | `moteur/src/recherche.rs` | La réflexion |
+| `moteur/src/analyse.rs` | L'analyse en direct du simulateur : il cherche sans s'arrêter et garde ses meilleures idées |
 | `moteur/src/carnet.rs` | Note tout pendant qu'il joue : équipes, combats, décisions, hésitations, raisons |
 | `ia/donnees.py`, `ia/donnees.bat` | Remplit et vérifie la grande base `ia/resultats/kregg.db`, et mesure l'évolution des versions |
 | `ia/modele.py` | Estime les chances d'un deck : unités, duos, duels, équilibre des rôles, Gears, carte |

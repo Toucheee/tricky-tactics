@@ -2,6 +2,7 @@
 {% import "macros.html" as m %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
+{% include "wiki_menu.html" %}
 <p id="autour">
   <a href="{{ url_for('trickster', nom=precedente) }}">&larr; {{ precedente }}</a>
   <a href="{{ url_for('trickster', nom=suivante) }}">{{ suivante }} &rarr;</a>

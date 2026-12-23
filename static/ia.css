@@ -1,8 +1,4 @@
 /* Les pages de Kregg : jouer contre lui, ses matchs, ses habitudes, ses progrès. */
-#menu-ia { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -24px; padding: 8px 24px 0; background: var(--panneau); border-bottom: 3px solid #a3143a; }
-#menu-ia a { padding: 7px 16px 8px; font: 16px "Lilita One", Verdana, sans-serif; color: var(--discret); text-decoration: none; }
-#menu-ia a:hover { color: #fff; background: #34405a; }
-#menu-ia .ici { color: #fff; background: #a3143a; }
 .partie { padding-top: 16px; }
 .titre-partie { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; margin-bottom: 14px; }
 .titre-partie h1 { margin: 0; font-size: 28px; }
@@ -178,8 +174,6 @@
   #liste-matchs .session { width: auto; margin: 0 6px; }
 }
 @media (max-width: 760px) {
-  #menu-ia { margin: 0 -10px; padding: 6px 10px 0; gap: 2px; }
-  #menu-ia a { padding: 6px 8px 7px; font-size: 14px; }
   #revoir, #partie { --case: min(calc((100vw - 28px) / 5), 64px); display: flex; flex-direction: column; align-items: center; }
   #choix-match, #pensee, #commandes { width: 100%; }
   #pensee, #commandes { margin-top: 12px; }

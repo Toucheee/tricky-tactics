@@ -66,8 +66,8 @@ pub struct Etape {
 }
 
 #[derive(Clone)]
-struct Plan {
-    joueur: Joueur,
+pub struct Plan {
+    pub joueur: Joueur,
     notes: Vec<f32>,
 }
 impl Plan {
@@ -77,10 +77,10 @@ impl Plan {
 }
 
 /// Un adversaire imaginé : ce qu'il a posé, qui agit en premier, et son deck s'il a fallu le deviner.
-struct Adverse {
-    joueur: Joueur,
-    premier: u8,
-    regles: Option<Regles>,
+pub struct Adverse {
+    pub joueur: Joueur,
+    pub premier: u8,
+    pub regles: Option<Regles>,
 }
 
 /// Les règles d'un nouveau match : une carte et des decks neufs s'ils sont tirés au hasard, sinon toujours
@@ -271,10 +271,27 @@ impl<'a> Recherche<'a> {
         Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new(), solides: Vec::new() }
     }
 
-    /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que Kregg.
-    /// Si son deck est caché, chaque équipe imaginée complète au hasard ce qu'il a déjà montré.
-    fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
+    /// Une équipe que l'adversaire pourrait poser. Une sur quatre (selon n) joue autrement que Kregg.
+    /// Si son deck est caché, elle complète au hasard ce qu'il a déjà montré.
+    pub fn imaginer_une(&self, base: &Partie, camp: usize, n: usize, h: &mut Hasard) -> Adverse {
         let (autre, styles) = (1 - camp, self.cerveau.adversaires());
+        let regles = self.r.deck_cache.then(|| imaginer_deck(self.r, &base.vus[autre], autre, h));
+        let r = regles.as_ref().unwrap_or(self.r);
+        let mut m = base.clone();
+        m.remplir(autre, h);
+        if n % 4 == 3 {
+            let achats = tous_les_achats(&m.joueurs[autre], &r.couts[autre]);
+            let choix = &achats[h.entier(achats.len())];
+            Recherche::new(r, self.cerveau, self.reglages).acheter(&mut m, autre, choix, None, h);
+            bouger(&mut m, autre, h);
+        }
+        instinct(&mut m, r, autre, styles[n % styles.len()], h, false, true);
+        Adverse { joueur: m.joueurs[autre], premier: (n / 2 % 2) as u8, regles }
+    }
+
+    /// Les équipes que l'adversaire pourrait poser.
+    fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
+        let autre = 1 - camp;
         // Ce que l'adversaire peut attendre de lui : ses unités déjà vues, avec d'autres cartes.
         let moi: Vec<Joueur> = (0..if self.reglages.malins > 1 { 8 } else { 0 }).map(|_| {
             let mut m = base.clone();
@@ -283,20 +300,7 @@ impl<'a> Recherche<'a> {
             instinct(&mut m, self.r, camp, self.cerveau, h, false, true);
             m.joueurs[camp]
         }).collect();
-        let une = |n: usize, h: &mut Hasard| {
-            let regles = self.r.deck_cache.then(|| imaginer_deck(self.r, &base.vus[autre], autre, h));
-            let r = regles.as_ref().unwrap_or(self.r);
-            let mut m = base.clone();
-            m.remplir(autre, h);
-            if n % 4 == 3 {
-                let achats = tous_les_achats(&m.joueurs[autre], &r.couts[autre]);
-                let choix = &achats[h.entier(achats.len())];
-                Recherche::new(r, self.cerveau, self.reglages).acheter(&mut m, autre, choix, None, h);
-                bouger(&mut m, autre, h);
-            }
-            instinct(&mut m, r, autre, styles[n % styles.len()], h, false, true);
-            Adverse { joueur: m.joueurs[autre], premier: (n / 2 % 2) as u8, regles }
-        };
+        let une = |n: usize, h: &mut Hasard| self.imaginer_une(base, camp, n, h);
         (0..self.reglages.adversaires).map(|n| {
             let mut mieux = une(n, h);
             if moi.is_empty() {
@@ -362,7 +366,7 @@ impl<'a> Recherche<'a> {
     }
 
     /// La meilleure façon trouvée de jouer les cartes en main.
-    fn chercher(&mut self, base: &Partie, camp: usize, adversaires: &[Adverse], essais: usize, h: &mut Hasard) -> Plan {
+    pub fn chercher(&mut self, base: &Partie, camp: usize, adversaires: &[Adverse], essais: usize, h: &mut Hasard) -> Plan {
         let total = adversaires.len();
         let court = (total / 4).max(2).min(total);
         let achats = tous_les_achats(&base.joueurs[camp], &self.r.couts[camp]);
@@ -804,7 +808,7 @@ pub fn memes_achats(a: &Joueur, b: &Joueur) -> bool {
 }
 
 /// Vrai si aucune case ni aucun Gear n'est utilisé deux fois.
-fn coherent(j: &Joueur) -> bool {
+pub fn coherent(j: &Joueur) -> bool {
     let (mut cases, mut gears) = (0u32, 0u8);
     for p in j.equipe.liste() {
         let g = if p.gear > 0 { 1 << p.gear } else { 0 };

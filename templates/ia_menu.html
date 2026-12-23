@@ -1,5 +1,5 @@
 {# Le menu de la partie « Kregg » du site. #}
-<nav id="menu-ia" aria-label="Kregg">
+<nav id="menu-ia" class="sous-menu" aria-label="Kregg">
   <a href="{{ url_for('jouer_contre_ia') }}" {% if request.path == '/jouer' %}class="ici"{% endif %}>Jouer contre Kregg</a>
   <a href="{{ url_for('mes_matchs') }}" {% if request.path == '/mes-matchs' %}class="ici"{% endif %}>Mes matchs</a>
   <a href="{{ url_for('ia') }}#matchs" data-partie="matchs">Ses matchs</a>

@@ -2,6 +2,7 @@
 {% import "macros.html" as m %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
+{% include "wiki_menu.html" %}
 <h1>{{ titre }}</h1>
 {% if titre == "Gears" %}
 <div id="gears">

@@ -7,6 +7,8 @@ import gzip
 import json
 import random
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -1371,6 +1373,17 @@ class TestDonneesKregg(unittest.TestCase):
             for titre in titres:
                 self.assertIn("explique", titre, nom)
 
+    def test_wiki(self):
+        """Unités, Gears, cartes et règles sont ensemble dans le Wiki, et le simulateur a l'analyse de Kregg."""
+        client = app.test_client()
+        for adresse, onglet in (("/unites", "Unités"), ("/trickster/Archer", "Unités"), ("/regles/gears", "Gears"), ("/cartes", "Cartes"), ("/regles-du-jeu", "Règles")):
+            page = client.get(adresse).get_data(as_text=True)
+            self.assertRegex(page, r'class="ici">Wiki</a>', adresse)
+            self.assertRegex(page, rf'class="ici">{onglet}</a>', adresse)
+        page = client.get("/").get_data(as_text=True)
+        self.assertIn('id="coups-kregg"', page)
+        self.assertNotIn('aria-label="Wiki"', page)
+
     def test_il_s_appelle_kregg(self):
         dossier = Path(__file__).parent
         for fichier in [*dossier.glob("templates/*.html"), *dossier.glob("static/*.js"), self.DOSSIER / "general.json"]:
@@ -1481,6 +1494,77 @@ class TestPartieContreIA(unittest.TestCase):
                 combat.STATS.update(self.depart["stats"])
                 vu = json.loads(combat.simuler(json.dumps({"equipes": fait["equipes"], "carte": self.depart["carte"], "premier": fait["premier"]})))
                 self.assertEqual(vu["gagnant"], fait["gagnant"])
+
+    def en_cours(self, graine):
+        """Un match arrivé à la manche 3 : Kregg joue pour les deux joueurs, puis le premier reçoit ses cartes."""
+        partie, reflexion, ia = self.partie, self.partie.reflexion, self.kregg()
+        self.depart.update(self.tirer(random.Random(graine)))
+        ia.nouveau_match(self.depart["carte"], self.depart["decks"])
+        etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
+        while not etat["fini"] and etat["manche"] < 3:
+            for place, nom in enumerate(etat["main"]):
+                if nom and self.depart["couts"][nom] <= etat["energie"] and not any(u["nom"] == nom for u in etat["unites"]):
+                    partie.agir(json.dumps(["acheter", place, *etat["libres"][0]]))
+                    break
+            partie.jouer_ia(json.dumps(ia.reflechir(json.loads(partie.situation()), 4, 40, 1, graine)))
+            partie.combattre()
+            etat = json.loads(partie.etat())
+        return ia, partie.m, reflexion.situation(partie.m, 0)
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_analyse_en_continu(self):
+        """Les idées de l'analyse respectent les règles du match, et ses chances sont des chances."""
+        for graine in (3, 8):
+            ia, m, situation = self.en_cours(graine)
+            ia.nouveau_match(self.depart["carte"], self.depart["decks"], camp=0)
+            j, deck = m.joueurs[0], self.depart["decks"][0]
+            avant = {u["nom"]: u for u in j.unites}
+            for mode in range(4):
+                for l in ia.analyser(situation, mode, (200, 1500), 16, 32, graine):
+                    self.assertTrue(all(0 <= c <= 10000 for c in l[4:6]))
+                    i, idees = 7, l[6]
+                    self.assertGreater(idees, 0)
+                    for _ in range(idees):
+                        self.assertTrue(0 <= l[i] <= 10000)
+                        energie, relances, *main = l[i + 1:i + 6]
+                        fin = i + 7 + 7 * l[i + 6]
+                        unites = [l[k:k + 7] for k in range(i + 7, fin, 7)]
+                        i = fin
+                        self.assertEqual(relances, j.relances)
+                        self.assertGreaterEqual(energie, 0)
+                        cout = sum(self.depart["couts"][deck["unites"][nom]] * (1 + bin(tiers).count("1")) for nom, _, tiers, *_ in unites)
+                        deja = sum(self.depart["couts"][u["nom"]] * (1 + len(u["tiers"])) for u in j.unites)
+                        self.assertEqual(j.energie - energie, cout - deja)
+                        cartes = [nom for nom in j.main if nom]
+                        for nom, case, tiers, *_ in unites:
+                            u, nom = avant.get(deck["unites"][nom]), deck["unites"][nom]
+                            x, y = case % 5, 4 + case // 5
+                            self.assertNotIn(self.depart["carte"][y][x], "HREJX")
+                            for _ in range(bin(tiers).count("1") + 1 - (1 + len(u["tiers"]) if u else 0)):
+                                cartes.remove(nom)               # chaque achat utilise une carte de la main
+                            if u and u["manche"] != m.manche:
+                                self.assertEqual((x, y), (u["x"], u["y"]))
+                        self.assertEqual(len({u[1] for u in unites}), len(unites))
+
+    @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
+    def test_position_du_simulateur(self):
+        """La page du simulateur (static/etat-match.js) décrit la même situation que ia/reflexion.py, et son lien la garde."""
+        code = """const fs = require("fs"), vm = require("vm"), d = JSON.parse(fs.readFileSync(0, "utf8")), page = { nomCase: null, structuredClone };
+            vm.createContext(page); vm.runInContext(fs.readFileSync(d.fichier, "utf8") + ";this.position = position", page);
+            const p = page.position, m = p.lire(p.ecrire(p.verifier(d.match, d.K), d.K), d.K);
+            console.log(JSON.stringify(p.preparer({ carte: d.carte, equipes: d.equipes, match: m }, d.K, (e) => d.couts[e.nom] * (1 + e.tiers.length), () => [0, 0, 0, 0, 0, 0])));"""
+        for graine in (3, 8, 11):
+            _, m, situation = self.en_cours(graine)
+            moi, lui = m.joueurs
+            equipes = [{**u, "camp": 0, "neuve": u["manche"] == m.manche, "gearNeuf": u.get("gear_manche") == m.manche} for u in moi.unites]
+            demande = {"fichier": str(Path(__file__).parent / "static" / "etat-match.js"), "carte": self.depart["carte"], "couts": self.depart["couts"],
+                       "K": {"noms": moteur.NOMS[:24], "cles_gears": moteur.GEARS[1:]}, "equipes": equipes + m.vue_adverse(0)["equipe"],
+                       "match": {"decks": self.depart["decks"], "coeurs": [moi.coeurs, lui.coeurs], "main": moi.main}}
+            r = json.loads(subprocess.run(["node", "-e", code], input=json.dumps(demande), capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+            self.assertEqual(r.get("mode"), 1, r)
+            # L'ordre des résultats passés n'est pas connu de la page : seulement combien chacun en a gagné.
+            self.assertEqual(sorted(r["situation"][2:2 + m.manche - 1]), sorted(situation[2:2 + m.manche - 1]))
+            self.assertEqual(r["situation"][:2] + r["situation"][7:], situation[:2] + situation[7:])
 
     def test_stats_des_troupes(self):
         """Le bandeau du match : les PV au total, ce que les améliorations ont ajouté, et les bonus du Gear."""

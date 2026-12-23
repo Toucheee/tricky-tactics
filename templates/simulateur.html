@@ -27,6 +27,7 @@
     </div>
     <p class="camp adverse"><b>Adversaire</b> <span id="total-1"></span><span id="chrono"></span></p>
     <div id="cadre">
+      <div id="barre-kregg" class="vide" aria-hidden="true"><i></i></div>
       <div id="plateau" role="grid" aria-label="Plateau de 5 colonnes et 8 lignes">
         {% for y in range(8) %}<div role="row">{% for x in range(5) %}<button type="button" role="gridcell" data-x="{{ x }}" data-y="{{ y }}" tabindex="{{ 0 if x == 2 and y == 6 else -1 }}"></button>{% endfor %}</div>{% endfor %}
       </div>
@@ -46,19 +47,35 @@
     <div id="legende-portees" class="legende-portees"></div>
   </section>
 
-  <section id="cote-resultat" aria-label="Résultat">
+  <section id="cote-resultat" aria-label="Match et analyse">
+    {% if page.kregg %}
+    <div id="avant-combat">
+    <div id="etat-match"></div>
+    <div id="analyse">
+      <h2>Analyse de Kregg <button type="button" id="marche-kregg" class="bouton-ico"></button></h2>
+      <p id="note-kregg"><b id="score-kregg"></b> <span id="detail-kregg"></span></p>
+      <ol id="coups-kregg"></ol>
+      <p id="etat-kregg" class="aide" role="status"></p>
+      <p class="aide">Pour t'entraîner, jamais pendant un match en ligne.</p>
+    </div>
+    </div>
+    {% endif %}
+    <div id="resultat">
     <h2>Résultat</h2>
     <div id="verdict" role="status"><p class="aide">Lance le combat pour voir qui gagne.</p></div>
     <div class="defile"><table class="liste" id="bilan-combat" hidden>
       <thead><tr><th class="explique" title="Bleu : ton équipe. Rouge : l’adversaire">Unité</th><th class="explique" title="Les PV restants, sur le maximum">PV</th><th class="explique" title="Dégâts infligés">Infligés</th><th class="explique" title="Dégâts reçus">Reçus</th><th class="explique" title="PV rendus">Soins</th><th class="explique" title="Ennemis éliminés">Élim.</th></tr></thead>
       <tbody></tbody>
     </table></div>
+    </div>
+  </section>
+
+  <section id="outils" aria-label="Outils">
     <h2>S'entraîner</h2>
     <div class="barre">
-      <button type="button" id="hasard" class="bouton-ico" title="Adversaire au hasard" aria-label="Adversaire au hasard"><svg class="ico" aria-hidden="true"><use href="#b-des"/></svg></button>
-      <button type="button" id="chercher" class="bouton-ico" title="Chercher un meilleur placement" aria-label="Chercher un meilleur placement" disabled><svg class="ico" aria-hidden="true"><use href="#b-chercher"/></svg></button>
+      <button type="button" id="hasard" class="bouton-ico" title="Une équipe adverse au hasard, du même coût que la tienne" aria-label="Adversaire au hasard"><svg class="ico" aria-hidden="true"><use href="#b-des"/></svg></button>
+      <button type="button" id="chercher" class="bouton-ico" title="Essayer d'autres places pour tes unités pendant 10 s" aria-label="Chercher un meilleur placement" disabled><svg class="ico" aria-hidden="true"><use href="#b-chercher"/></svg></button>
     </div>
-    <p class="aide">Dé : une équipe adverse du même coût que la tienne. Loupe : essaie d'autres places pour tes unités pendant 10 s.</p>
     <h2>Mes combats</h2>
     <div class="barre">
       <input id="nom-combat" maxlength="40" placeholder="Nom du combat" aria-label="Nom du combat">
@@ -72,5 +89,6 @@
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
 <script src="{{ url_for('static', filename='portees.js') }}"></script>
-<script src="{{ url_for('static', filename='simulateur.js') }}"></script>
+{% for nom in ("tiers", "analyse", "etat-match", "simulateur") %}<script src="{{ url_for('static', filename=nom ~ '.js') }}"></script>
+{% endfor %}
 {% endblock %}

@@ -21,6 +21,12 @@ body { margin: 0; background: var(--fond); color: var(--texte); font: 13px/1.5 V
 #haut #alerte { align-self: center; margin-left: auto; padding: 2px 7px; font: bold 12px Verdana, sans-serif; color: #000;
   background: var(--jaune); border: 1px solid #000; white-space: nowrap; }
 
+/* Le menu d'une partie du site (Wiki, Kregg) */
+.sous-menu { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -24px; padding: 8px 24px 0; background: var(--panneau); border-bottom: 3px solid #a3143a; }
+.sous-menu a { padding: 7px 16px 8px; font: 16px "Lilita One", Verdana, sans-serif; color: var(--discret); text-decoration: none; }
+.sous-menu a:hover { color: #fff; background: #34405a; }
+.sous-menu .ici { color: #fff; background: #a3143a; }
+
 h1, h2, h3 { font-family: "Lilita One", Verdana, sans-serif; font-weight: 400; line-height: 1.2; }
 h1 { margin: 20px 0 10px; font-size: 30px; }
 h2 { margin: 28px 0 8px; font-size: 20px; }
@@ -166,6 +172,8 @@ summary { padding: 6px 9px; cursor: pointer; font-weight: bold; background: #2d3
   #haut a { padding: 0 7px; font-size: 14px; }
   #haut #logo { padding: 6px 6px 6px 0; }
   #logo img { width: 58px; height: auto; }
+  .sous-menu { margin: 0 -10px; padding: 6px 10px 0; gap: 2px; }
+  .sous-menu a { padding: 6px 8px 7px; font-size: 14px; }
   #collection { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .visage { padding: 3px; }
   .tuile-nom { font-size: 11px; white-space: normal; overflow-wrap: anywhere; }
@@ -198,10 +206,13 @@ summary { padding: 6px 9px; cursor: pointer; font-weight: bold; background: #2d3
 
 /* Simulateur */
 #simu { --case: clamp(40px, calc((100vh - 300px) / 8), 92px); display: grid; grid-template-columns: minmax(290px, 1fr) calc(var(--case) * 5 + 8px) minmax(330px, 1fr);
-  gap: 0 28px; align-items: start; padding-top: 12px; }
+  grid-template-rows: auto 1fr; gap: 0 28px; align-items: start; min-height: calc(100vh - 100px); padding-top: 12px; }
+#arene, #cote-resultat { grid-row: 1 / 3; }
+#outils { grid-column: 1; grid-row: 2; align-self: end; margin-top: 18px; }
+#outils details { margin-top: 10px; }
 #simu h1 { margin: 0 0 6px; font-size: 24px; }
 #simu h2 { margin: 18px 0 8px; }
-#simu section > h2:first-child { margin-top: 0; font-size: 24px; }
+#simu section > h2:first-child, #etat-match h2, #resultat h2 { margin-top: 0; font-size: 24px; }
 #carte { flex: 1; min-width: 100px; }
 .ico { display: inline-block; width: 22px; height: 22px; vertical-align: middle; pointer-events: none; }
 .ico svg { display: block; width: 100%; height: 100%; }
@@ -271,11 +282,60 @@ button:disabled:hover { background: var(--bleu); }
 #gardes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
 #gardes button { background: #2d3543; }
 #gardes button:hover { background: #3d485b; }
+/* L'état du match et l'analyse de Kregg */
+body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { display: none; }
+.ligne-match { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; }
+.ligne-match > b { width: 34px; font: 17px "Lilita One", Verdana, sans-serif; }
+.choix-deck { flex: 1; min-width: 110px; max-width: 230px; height: 32px; }
+.ligne-match .bouton-ico { height: 32px; min-width: 36px; padding: 0 6px; }
+#etat-match .coeurs { display: flex; margin-left: auto; }
+#etat-match .coeurs button { padding: 0 3px; font: 24px/1 Verdana, sans-serif; color: #ff5c78; background: none; border: 0; }
+#etat-match .coeurs .perdu-coeur { color: #4a5262; }
+#etat-match .coeurs button:hover { color: #ff9bad; }
+.bande-deck { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.bande-deck button, .bande-deck .gear-bande { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 2px; background: #2d3543; border: 2px solid #0a0c10; }
+.bande-deck img, .main-match img { width: 100%; height: 100%; object-fit: contain; }
+.bande-deck .gear-bande { padding: 6px; border-color: transparent; background: none; }
+.bande-deck .depart { border-color: var(--jaune); }
+.bande-deck .posee { background: var(--bleu); }
+.bande-deck button:hover:enabled { background: #3d485b; }
+.compose { padding: 6px 10px; background: var(--panneau); border: 1px solid var(--bord); }
+.compose button[aria-pressed="true"], .carte-main button[aria-pressed="true"] { background: #b98a00; border-color: var(--jaune); }
+.compteur { display: flex; align-items: center; gap: 5px; }
+.compteur b { min-width: 20px; text-align: center; font: 18px "Lilita One", Verdana, sans-serif; }
+.compteur button { width: 28px; height: 28px; padding: 0; font-size: 17px; line-height: 1; }
+.bascule { background: #2d3543; }
+.bascule[aria-pressed="true"] { color: #14181f; background: var(--jaune); }
+.carte-main { position: relative; }
+.carte-main > button:first-child, .carte-vide { display: flex; align-items: center; justify-content: center; position: relative; width: 54px; height: 54px; padding: 2px; }
+.carte-main .cout { width: 20px; height: 22px; padding-top: 2px; font-size: 12px; -webkit-text-stroke-width: 2px; top: 0; right: 0; }
+.carte-main .oter { position: absolute; left: 0; bottom: 0; width: 20px; height: 20px; padding: 0; line-height: 1; background: #5c1626; }
+.carte-vide { box-sizing: border-box; font: 20px "Lilita One", Verdana, sans-serif; color: var(--discret); border: 2px dashed var(--bord); }
+#analyse h2 { display: flex; align-items: center; gap: 12px; }
+#analyse h2 button { height: 30px; min-width: 36px; padding: 0 6px; }
+#analyse p { margin: 6px 0; }
+#note-kregg { min-height: 34px; }
+#score-kregg { margin-right: 4px; font: 30px/1 "Lilita One", Verdana, sans-serif; }
+#coups-kregg { margin: 0; padding: 0; list-style: none; }
+#coups-kregg li { display: flex; gap: 4px; margin-bottom: 4px; }
+#coups-kregg li[hidden] { display: none; }
+#coups-kregg .coup { display: flex; flex: 1; align-items: baseline; gap: 10px; min-width: 0; padding: 7px 10px; text-align: left; line-height: 1.4; background: var(--panneau); border-color: var(--bord); }
+#coups-kregg .coup b { flex: none; min-width: 46px; font: 18px "Lilita One", Verdana, sans-serif; }
+#coups-kregg .coup small { color: var(--discret); }
+#coups-kregg li:hover .coup, #coups-kregg .coup[aria-pressed="true"] { background: #2d3543; border-color: var(--jaune); }
+#coups-kregg .bouton-ico { height: auto; }
+#barre-kregg { position: absolute; left: -22px; top: -4px; bottom: -4px; width: 12px; background: #8f1c38; border: 1px solid #0a0c10; }
+#barre-kregg i { position: absolute; left: 0; right: 0; bottom: 0; background: #2f7ee0; transition: height .4s; }
+#barre-kregg.vide { visibility: hidden; }
 #journal ol { max-height: 300px; margin: 0; padding: 6px 8px; overflow-y: auto; list-style: none; border: 1px solid var(--bord); border-top: 0; }
 #journal li button { min-width: 44px; padding: 0 5px; background: #2d3543; }
 @media (max-width: 1080px) {
   #simu { grid-template-columns: calc(var(--case) * 5 + 8px) minmax(0, 1fr); }
-  #arene { grid-row: 1 / 3; }
+  #simu { grid-template-rows: auto auto auto; }
+  #arene { grid-row: 1 / 4; }
+  #cote-resultat { grid-column: 2; grid-row: 1; }
+  #reserve { grid-column: 2; grid-row: 2; margin-top: 18px; }
+  #outils { grid-column: 2; grid-row: 3; }
 }
 @media (max-width: 760px) {
   #simu { --case: min(calc((100vw - 28px) / 5), 84px); display: flex; flex-direction: column; align-items: stretch; }
@@ -291,6 +351,7 @@ button:disabled:hover { background: var(--bleu); }
   #temps { order: 1; flex-basis: 100%; height: 28px; }
   #lecture select { flex: 1; }
   #cote-resultat { margin-top: 18px; }
+  #barre-kregg { display: none; }
   #verdict { min-height: 0; }
 }
 
@@ -298,7 +359,7 @@ button:disabled:hover { background: var(--bleu); }
 #vu td::before, #plateau button::before { content: attr(data-nom); position: absolute; z-index: 1; left: 3px; bottom: 1px; pointer-events: none;
   font: bold 11px/1.2 Verdana, sans-serif; color: rgba(10, 20, 25, .6); }
 /* Le simulateur montré dans la page du match : seulement le plateau et la lecture */
-.integre #haut, .integre #reserve, .integre #cote-resultat, .integre #bas, .integre h1, .integre .camp, .integre #arene > .barre:not(#lecture), .integre #retour, .integre #message { display: none; }
+.integre #haut, .integre #reserve, .integre #cote-resultat, .integre #outils, .integre #barre-kregg, .integre #bas, .integre h1, .integre .camp, .integre #arene > .barre:not(#lecture), .integre #retour, .integre #message { display: none; }
 .integre { overflow: hidden; }
 .integre #page { padding: 0; }
 .integre #simu { --case: calc((100vw - 8px) / 5); display: block; padding: 0; }

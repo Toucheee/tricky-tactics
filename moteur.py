@@ -79,7 +79,7 @@ class Ia:
         # On garde les tableaux dans self : Rust les a déjà copiés, mais ainsi rien ne peut disparaître.
         self.regles = (ctypes.c_double * len(nombres_regles))(*nombres_regles)
         self.poids = (ctypes.c_float * len(poids)).from_buffer_copy(poids)
-        _lib.preparer.restype = ctypes.c_void_p
+        _lib.preparer.restype = _lib.commencer.restype = ctypes.c_void_p
         self.ici = _lib.preparer(self.regles, len(self.regles), self.poids, len(self.poids))
         if not self.ici:
             raise ValueError("cerveau d'une autre version")
@@ -112,6 +112,18 @@ class Ia:
         n = _lib.juger_coups(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres), len(nombres),
                              adversaires, essais, mains, juges, graine, self.sortie, len(self.sortie))
         return self.sortie[:n]
+
+    def analyser(self, situation, mode, combats, adversaires, juges, graine):
+        """L'analyse en continu du simulateur, sur une seule copie (voir moteur/src/analyse.rs). Rend ses idées en nombres,
+        une fois par nombre de combats demandé."""
+        ici = ctypes.c_void_p(self.ici)
+        analyse = ctypes.c_void_p(_lib.commencer(ici, (ctypes.c_int32 * len(situation))(*situation), len(situation), mode, 0, 1, graine, graine))
+        try:
+            for n in combats:
+                n = _lib.avancer(ici, analyse, n, adversaires, juges, self.sortie, len(self.sortie))
+                yield self.sortie[:n]
+        finally:
+            _lib.arreter(analyse)
 
     def reflechir(self, situation, adversaires, essais, mains, graine):
         n = _lib.reflechir(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(situation))(*situation), len(situation),

@@ -1,0 +1,8 @@
+{# Le menu du Wiki : tout ce qu'on sait du jeu. #}
+{% set ici = request.path %}
+<nav class="sous-menu" aria-label="Wiki">
+  <a href="{{ url_for('unites') }}" {% if ici == '/unites' or ici.startswith('/trickster') %}class="ici"{% endif %}>Unités</a>
+  <a href="{{ url_for('regles', cle='gears') }}" {% if ici == '/regles/gears' %}class="ici"{% endif %}>Gears</a>
+  <a href="{{ url_for('cartes') }}" {% if ici == '/cartes' %}class="ici"{% endif %}>Cartes</a>
+  <a href="{{ url_for('toutes_les_regles') }}" {% if ici.startswith('/regles') and ici != '/regles/gears' %}class="ici"{% endif %}>Règles</a>
+</nav>

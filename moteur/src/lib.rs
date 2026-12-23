@@ -1,6 +1,7 @@
 //! La porte d'entrée du moteur, pour Python (moteur.py) et pour le navigateur (moteur.js).
 //! Tout passe par des tableaux de nombres : pas besoin d'autre bibliothèque.
 
+pub mod analyse;
 pub mod carnet;
 pub mod combat;
 pub mod entrainement;
@@ -431,6 +432,58 @@ pub unsafe extern "C" fn juger_coups(
     let n = l.len().min(place as usize);
     std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
     l.len() as i32
+}
+
+/// Commence une analyse en continu (voir analyse.rs). situation : comme « reflechir ». mode : ce que l'on sait de
+/// l'adversaire. Cette copie est la numéro « rang » sur « copies ». commune : la même graine pour toutes. propre : une graine
+/// à chacune. À rendre à « avancer », « juger_idees », puis « arreter ».
+///
+/// # Safety
+/// ia vient de « preparer », puis « nouveau_match », et les tableaux ont la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn commencer(ia: *const Ia, situation: *const i32, longueur: i32, mode: i32, rang: i32, copies: i32, commune: i32, propre: i32) -> *mut analyse::Analyse {
+    let ia = &*ia;
+    let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
+    let mut h = jeu::Hasard(commune as u64);
+    let p = lire_situation(ia, &mut || s.next().unwrap_or(0), &mut h);
+    let mut mienne = jeu::Hasard(propre as u64 ^ 0x5851_F42D_4C95_7F2D);
+    Box::into_raw(Box::new(analyse::Analyse::new(&ia.regles, &p, ia.camp, mode, rang as usize, copies as usize, h.suivant(), mienne.suivant())))
+}
+
+/// Cherche encore un peu, puis écrit ses idées (voir analyse::ecrire). recherche et jury : combien d'équipes adverses.
+///
+/// # Safety
+/// analyse vient de « commencer », avec la même ia. sortie contient « place » nombres.
+#[no_mangle]
+pub unsafe extern "C" fn avancer(ia: *const Ia, analyse: *mut analyse::Analyse, combats: i32, recherche: i32, jury: i32, sortie: *mut i32, place: i32) -> i32 {
+    let a = &mut *analyse;
+    let epuise = a.avancer(&(*ia).cerveau, combats as usize, recherche as usize, jury as usize);
+    let l = a.ecrire(epuise, &ecrire_joueur);
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
+}
+
+/// Les meilleures idées de toutes les copies, à noter devant le jury : leur nombre, puis chaque joueur, écrit comme « avancer » les écrit.
+///
+/// # Safety
+/// Comme « avancer ».
+#[no_mangle]
+pub unsafe extern "C" fn juger_idees(ia: *const Ia, analyse: *mut analyse::Analyse, nombres: *const i32, longueur: i32) {
+    let mut s = std::slice::from_raw_parts(nombres, longueur as usize).iter().copied();
+    let mut lire = || s.next().unwrap_or(0);
+    let modele = *(*analyse).joueur();
+    let joueurs: Vec<jeu::Joueur> = (0..lire()).map(|_| lire_joueur(&mut lire, &modele)).collect();
+    (*analyse).juger(&(*ia).cerveau, &joueurs);
+}
+
+/// Oublie une analyse.
+///
+/// # Safety
+/// analyse vient de « commencer », et ne servira plus.
+#[no_mangle]
+pub unsafe extern "C" fn arreter(analyse: *mut analyse::Analyse) {
+    drop(Box::from_raw(analyse));
 }
 
 /// Kregg joue une manche. situation : voir « situation » dans ia/reflexion.py (0 = lui, 1 = l'autre), les
