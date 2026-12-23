@@ -11,7 +11,7 @@ Des tours d'environ 50 minutes, tant qu'il reste du temps :
 À la fin : ce que coûtent les améliorations pas débloquées (manques.py), puis une finale contre le Kregg du site.
 
 Rien n'est mis sur le site : le résultat est dans resultats/reflexion/journal.txt, à lire le lendemain.
-De midi à minuit : priorité basse et peu de fils. Après minuit : priorité haute. Arrêté ou en panne, il reprend où il en était.
+De midi à minuit, ou si Valorant est ouvert : priorité basse et peu de fils. Après minuit : priorité haute. Arrêté ou en panne, il reprend où il en était.
 """
 
 import ctypes
@@ -46,13 +46,18 @@ RAPIDE = "8,24,2,0,0,0"                      # il réfléchit peu, pour donner b
 BLOC = int(os.environ.get("BLOC") or 240)    # matchs par rencontre. Un petit bloc laisse le processeur attendre ses derniers matchs
 FILS = int(os.environ.get("FILS") or 10)     # après minuit
 FILS_SOIR = min(FILS, 4)                     # de midi à minuit
+JEU = "VALORANT-Win64-Shipping.exe"
 TOUR = 40 * 60                               # la durée d'un tournoi avant que le juge réapprenne
 arret = float("inf")                         # l'heure où tout doit être fini
 bloc_dure = 0.0                              # la durée du dernier bloc
 
 
 def soir():
-    return time.localtime().tm_hour >= 12
+    """Vrai tant que le joueur se sert du PC : de midi à minuit, ou si Valorant est ouvert."""
+    if time.localtime().tm_hour >= 12:
+        return True
+    liste = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {JEU}", "/NH"], capture_output=True, text=True, errors="replace").stdout
+    return JEU.lower()[:20] in liste.lower()
 
 
 def priorite():
