@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use crate::jeu::*;
-use crate::recherche::{bouger, changer_gear, instinct, regles_du_match, tous_les_achats, Recherche, Reglages};
+use crate::recherche::{bouger, changer_gear, instinct, regles_du_match, tous_les_achats, Etape, Recherche, Reglages};
+use crate::relecture::relire;
 use crate::reseau::{tirer, Cerveau};
 use crate::tous;
 
@@ -123,6 +124,75 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                 for (n, v) in notes {
                     t.1[n] = v;
                 }
+            });
+        }
+    });
+    tout.into_inner().unwrap()
+}
+
+/// Joue une manche à l'instinct, puis relit ses places contre « combien » équipes imaginées. Rend ce qu'il
+/// fallait faire depuis ses dernières cartes : l'instinct apprendra à trouver ces places tout seul.
+/// combien = 0 : l'instinct seul, sans relire.
+pub fn manche_relue(p: &mut Partie, r: &Regles, camp: usize, c: &Cerveau, combien: usize, h: &mut Hasard) -> Etape {
+    let mut avant = p.clone();
+    for _ in 0..40 {
+        let a = tirer(&c.probabilites(p, r, camp, &p.permises(r, camp)), h).unwrap_or(PRET);
+        let pret = p.jouer(r, camp, a, h);
+        if a == RELANCER {
+            avant = p.clone();
+        }
+        if pret {
+            break;
+        }
+    }
+    let valeur = if combien > 0 { relire(p, r, camp, c, combien, h).1 } else { 0.0 };
+    avant.deplacements[camp] = 0;
+    avant.quittees[camp] = [0; 6];
+    Etape { avant, apres: p.joueurs[camp], relance: false, valeur, compares: Vec::new() }
+}
+
+/// Des leçons à imiter : ce que Kregg décide quand il prend son temps. Dans chaque match, une manche sur trois
+/// est jouée ainsi : en réfléchissant (reflechit fois sur 100), sinon en relisant ses places.
+pub fn conseils(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils: usize, reglages: Reglages, relit: usize, reflechit: usize) -> Vec<u8> {
+    let suivant = AtomicUsize::new(0);
+    let tout = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..fils {
+            s.spawn(|| {
+                let mut octets = Vec::new();
+                loop {
+                    let n = suivant.fetch_add(1, Ordering::Relaxed);
+                    if n >= matchs {
+                        break;
+                    }
+                    let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64));
+                    h.0 = h.suivant();
+                    let r = &regles_du_match(r, &mut h);
+                    let mut p = Partie::nouvelle(r, &mut h);
+                    while !p.finie() {
+                        for camp in 0..2 {
+                            if h.entier(3) > 0 {
+                                instinct(&mut p, r, camp, cerveau, &mut h, false, true);
+                                continue;
+                            }
+                            let etapes = if h.entier(100) < reflechit {
+                                Recherche::new(r, cerveau, reglages).tour(&mut p, camp, &mut h)
+                            } else {
+                                vec![manche_relue(&mut p, r, camp, cerveau, relit, &mut h)]
+                            };
+                            for e in &etapes {
+                                for (m, action) in e.decisions(r, camp) {
+                                    lecon(&mut octets, cerveau.general(), &m, r, camp, &m.permises(r, camp), action, 0.0, e.valeur);
+                                }
+                            }
+                        }
+                        let (gagnant, _) = p.combat(r, h.entier(2) as u8);
+                        p.finir_manche(gagnant);
+                        p.remplir(0, &mut h);
+                        p.remplir(1, &mut h);
+                    }
+                }
+                tout.lock().unwrap().extend(octets);
             });
         }
     });

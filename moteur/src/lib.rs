@@ -169,6 +169,30 @@ pub unsafe extern "C" fn generer_apres(
     n as i32
 }
 
+/// Ce que Kregg décide quand il prend son temps (voir entrainement::conseils). Rend le nombre de leçons.
+/// reglages : équipes adverses, plans essayés, mains imaginées, équipes pour relire ses places, puis sur 100
+/// manches, combien se jouent en réfléchissant (les autres en relisant les places).
+///
+/// # Safety
+/// Les tableaux doivent avoir la taille annoncée. reglages : 5 nombres.
+#[no_mangle]
+pub unsafe extern "C" fn generer_conseils(
+    regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32, matchs: i32, graine: i64, fils: i32,
+    reglages: *const i32, sortie: *mut u8, place: i32,
+) -> i32 {
+    let r = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
+    let Some(cerveau) = reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) else {
+        return -1;
+    };
+    let n: Vec<usize> = std::slice::from_raw_parts(reglages, 5).iter().map(|&v| v as usize).collect();
+    let choix = recherche::Reglages { adversaires: n[0], essais: n[1], mains: n[2] };
+    let octets = entrainement::conseils(&r, &cerveau, matchs as usize, graine as u64, fils as usize, choix, n[3], n[4]);
+    let taille = if cerveau.general() { entrainement::LECON_GENERALE } else { entrainement::LECON };
+    let n = (octets.len() / taille).min(place as usize);
+    std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * taille);
+    n as i32
+}
+
 /// Des matchs notés dans le détail (voir carnet.rs). Rend un bloc avec les 5 tableaux à la suite ;
 /// « tailles » reçoit leurs octets. À rendre ensuite avec « oublier ».
 ///
@@ -323,7 +347,12 @@ pub unsafe extern "C" fn reflechir(
 
     let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize };
     let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages);
-    let etapes = c.tour(&mut p, camp, &mut h);
+    // Aucun plan à essayer : il joue à l'instinct, puis relit ses places contre ces équipes (0 = sans relire).
+    let etapes = if essais == 0 {
+        vec![entrainement::manche_relue(&mut p, &ia.regles, camp, &ia.cerveau, adversaires as usize, &mut h)]
+    } else {
+        c.tour(&mut p, camp, &mut h)
+    };
     let mille = |v: f32| ((v.clamp(-1.0, 1.0) + 1.0) * 500.0) as i32;     // chances de gagner, sur 1000
     let mut l = vec![c.combats as i32, etapes.len() as i32];
     let joueur = |l: &mut Vec<i32>, j: &jeu::Joueur| {

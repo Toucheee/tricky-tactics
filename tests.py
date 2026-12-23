@@ -48,7 +48,7 @@ class TestSite(unittest.TestCase):
 
     def test_toutes_les_pages_s_affichent(self):
         pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes",
-                 "/match.py", "/vue.py", "/reflexion.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
+                 "/match.py", "/vue.py", "/reflexion.py", "/revue.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
             self.assertEqual(self.client.get(page).status_code, 200, page)
@@ -1482,6 +1482,51 @@ class TestPartieContreIA(unittest.TestCase):
             partie.m.joueurs[1].main = [lui["unites"][2], lui["unites"][3], lui["unites"][0]]
             reponses.append(list(ia.reflechir(json.loads(partie.situation()), 8, 60, 2, 9)))
         self.assertEqual(*reponses)
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_revoir_un_match(self):
+        """Un match enregistré, repris avant chaque manche : mêmes équipes, énergie, cœurs et relances qu'en vrai."""
+        partie, revue, ia = self.partie, self.partie.revue, self.kregg()
+        for graine in range(4):
+            tirage = self.tirer(random.Random(graine))
+            self.depart.update(tirage)
+            toi, lui = tirage["decks"]
+            etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
+            note, vrais = {"toi": toi, "kregg": lui, "manches": []}, []
+            while not etat["fini"]:
+                m = partie.m
+                vrais.append(([m.equipe(0), m.equipe(1)], [(j.coeurs, j.energie, j.relances, sorted(j.gears)) for j in m.joueurs], list(m.joueurs[0].main)))
+                gestes, coups = [], ["Prêt"]
+                if m.joueurs[0].relances and graine % 2:
+                    gestes.append([[], 0, ["relancer"]])
+                    m.relancer(0)
+                    m.relancer(1)
+                    coups.insert(0, "Relancer les cartes")
+                for camp in (0, 1):
+                    bots.bot_simple(m, camp)
+                    # Le bot a pu relancer aussi : on compte ce qui manque.
+                    faites = vrais[-1][1][camp][2] - m.joueurs[camp].relances
+                    if camp == 0:
+                        gestes = [[[], 0, ["relancer"]]] * faites
+                    else:
+                        coups = ["Relancer les cartes"] * faites + ["Prêt"]
+                fait = json.loads(partie.combattre())
+                note["manches"].append({"gestes": gestes, "coups_kregg": coups, "equipes": fait["equipes"], "premier": fait["premier"], "gagnant": fait["gagnant"]})
+                etat = json.loads(partie.etat())
+            for n, (equipes, joueurs, main) in enumerate(vrais):
+                r = revue.avant_manche(note, n, self.depart["stats"], self.depart["couts"], self.depart["carte"], partie.hasard)
+                self.assertEqual([r.equipe(0), r.equipe(1)], equipes)
+                self.assertEqual([(j.coeurs, j.energie, j.relances, sorted(j.gears)) for j in r.joueurs], joueurs)
+            # Kregg à ta place, à la dernière manche.
+            question = {"match": note, "numero": n, "main": main, **{cle: self.depart[cle] for cle in ("stats", "couts", "carte", "noms_gears")}}
+            situation = json.loads(partie.a_ta_place(json.dumps(question)))
+            ia.nouveau_match(tirage["carte"], tirage["decks"], camp=0)
+            c = json.loads(partie.conseil(json.dumps(list(ia.reflechir(situation, 4, 40, 1, graine)))))
+            self.assertEqual(c["phrases"][-1], "Prêt")
+            self.assertTrue(all(u["camp"] == 0 and u["y"] >= 4 for u in c["equipe"]))
+            anciennes = {u["nom"]: (u["x"], u["y"]) for u in equipes[0]}
+            if n:                                      # ce qui a déjà combattu ne bouge plus
+                self.assertEqual({u["nom"]: (u["x"], u["y"]) for u in c["equipe"] if u["nom"] in anciennes}, anciennes)
 
     def test_la_page_et_le_modele_des_decks_parlent_des_memes_unites(self):
         general = json.loads((Path(__file__).parent / "static" / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))

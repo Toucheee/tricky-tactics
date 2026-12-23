@@ -1,7 +1,7 @@
 // Kregg réfléchit ici, à côté de la page, pendant que tu fais tes achats. Il est en Rust : moteur.wasm (dossier moteur/).
 // Il ne reçoit que ce qu'il a le droit de savoir : voir « situation » dans ia/reflexion.py.
 const PLACE = 20000;                              // nombres réservés pour sa réponse
-let rust = null, ia = 0, sortie = 0;
+let rust = null, ia = 0, sortie = 0, bilan = 0;
 
 function ranger(Genre, valeurs) {
   const ici = rust.reserver(valeurs.length * Genre.BYTES_PER_ELEMENT);
@@ -34,6 +34,22 @@ const ORDRES = {
     [ordre[1], ordre[b]] = [ordre[b], ordre[1]];
     mettre([...ordre.map((i) => kregg[i]), kregg[6], kregg[7]]);
     return ordre;
+  },
+  // Pour « Mes matchs » : Kregg prend ta place (camp 0), avec ton deck tel que tu l'as joué.
+  prendre({ carte, toi, kregg }) {
+    rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 0, ...toi, ...kregg]));
+  },
+  // Beaucoup de combats d'un coup. Chaque équipe : 6 nombres par unité. Rend [gagnant (-1 = égalité), part de PV restante] pour chacun.
+  essayer({ carte, fiches, combats }) {
+    if (!bilan) bilan = ranger(Int32Array, new Int32Array(1000));
+    const f = ranger(Float64Array, fiches), c = ranger(Uint8Array, [...carte].map((l) => l.charCodeAt(0))), pions = ranger(Int32Array, new Int32Array(72));
+    return combats.map(({ unites, premier }) => {
+      new Int32Array(rust.memory.buffer, pions, unites.length).set(unites);
+      const g = rust.combattre(f, pions, unites.length / 6, c, 1, premier, bilan, 1000), b = new Int32Array(rust.memory.buffer, bilan, 1000);
+      let pv = 0, total = 0;
+      for (let i = 4; i < 4 + 7 * Math.min(b[3], 142); i += 7) if (b[i] === g) { pv += b[i + 1]; total += b[i + 2]; }
+      return [g, total ? pv / total : 0];
+    });
   },
   reflechir({ situation, reglages: [adversaires, essais, mains] }) {
     const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);

@@ -16,6 +16,19 @@ const remarques = {
     setTimeout(() => champ.focus());
     return f;
   },
+  // Un moment du combat : le film se met en pause, et on retient où il en était. boite : là où s'affichent ces remarques.
+  secondes: (temps) => `${(temps / 1000).toFixed(1).replace(".", ",")} s`,
+  montrerMoments(creer, boite, manche) {
+    boite.replaceChildren(...(manche.remarques || []).filter((r) => r.temps !== undefined).map((r) =>
+      creer("p", { className: "ma-remarque" }, creer("b", {}, remarques.secondes(r.temps) + " "), r.commentaire)));
+  },
+  noterMoment(creer, boite, film, manche, garder) {
+    const page = film.contentDocument, ferme = () => remarques.montrerMoments(creer, boite, manche);
+    if (page.getElementById("lancer").title === "Pause") page.getElementById("lancer").click();
+    const temps = Number(page.getElementById("temps").value);
+    ferme();
+    boite.prepend(remarques.formulaire(creer, `À ${remarques.secondes(temps)} du combat`, "", (commentaire) => { remarques.ecrire(manche, { temps, commentaire }); garder(); ferme(); }, ferme));
+  },
   // Un coup de Kregg, avec son drapeau. garder : enregistre le match.
   coup(creer, dessin, manche, coup, texte, garder) {
     const li = creer("li", { className: "coup-kregg" });

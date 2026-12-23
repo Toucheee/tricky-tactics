@@ -85,9 +85,9 @@ class Ia:
             raise ValueError("cerveau d'une autre version")
         self.sortie = (ctypes.c_int32 * 20000)()
 
-    def nouveau_match(self, carte, decks):
-        """Une autre carte et d'autres decks, Kregg étant le camp 1. Les règles doivent finir par les coûts des 24 unités."""
-        nombres = [ord(lettre) for ligne in carte for lettre in ligne] + [1]
+    def nouveau_match(self, carte, decks, camp=1):
+        """Une autre carte et d'autres decks. camp : celui de Kregg. Les règles doivent finir par les coûts des 24 unités."""
+        nombres = [ord(lettre) for ligne in carte for lettre in ligne] + [camp]
         for deck in decks:
             nombres += [_NUMEROS[nom] for nom in deck["unites"]] + [_NUMEROS_GEARS[g] for g in deck["gears"]]
         _lib.nouveau_match(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres))

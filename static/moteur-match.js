@@ -28,6 +28,9 @@ const ORDRES = {
     partie = mp.globals.get("partie");
   },
   nouvelle: (d) => ({ etat: JSON.parse(partie.nouvelle(JSON.stringify(d.partie))), situation: JSON.parse(partie.situation()) }),
+  // Pour « Mes matchs » : ce que tu savais au début d'une manche, puis la réponse de Kregg jouée à ta place.
+  avant: (d) => JSON.parse(partie.a_ta_place(JSON.stringify(d.question))),
+  conseil: ({ reponse }) => JSON.parse(partie.conseil(JSON.stringify(reponse))),
   agir: (d) => JSON.parse(partie.agir(JSON.stringify(d.action))),
   combattre: (d) => {
     const pensee = jouerIa(d.plan), combat = JSON.parse(partie.combattre()), etat = JSON.parse(partie.etat());

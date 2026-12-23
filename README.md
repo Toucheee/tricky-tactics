@@ -110,6 +110,8 @@ Ce qu'on peut faire :
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
 | `ia/reseau.py` | L'instinct sans PyTorch |
 | `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
+| `ia/revue.py`, `static/mes-matchs.js`, `static/remarques.js` | Revoir un match contre lui, et noter un coup bizarre |
+| `ia/examen.py` | Son examen : rejouer les manches de tes vrais matchs |
 | `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
 | `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |
 | `static/avant-match.js`, `static/jouer.js`, `static/modele-decks.js` | L'écran d'avant-match, le match, et le choix des decks |

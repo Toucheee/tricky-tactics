@@ -8,6 +8,7 @@ import random
 
 import combat
 import reflexion
+import revue
 from match import Match
 
 m = None
@@ -71,6 +72,24 @@ def jouer_ia(texte):
     reflexion.appliquer(m, 1, etapes)
     return json.dumps([{"chances": e["chances"], "phrases": [c["choix"] for c in reflexion.phrases(e, m.couts, noms_gears)],
                         "compares": [[reflexion.achats(e["avant"], j), c] for j, c in e["compares"]]} for e in etapes])
+
+
+def a_ta_place(texte):
+    """Pour « Mes matchs » : ce que tu savais au début d'une manche d'un match enregistré, avec tes vraies cartes."""
+    global m, noms_gears
+    d = json.loads(texte)
+    noms_gears = d["noms_gears"]
+    m = revue.avant_manche(d["match"], d["numero"], d["stats"], d["couts"], d["carte"], hasard)
+    m.joueurs[0].main = d["main"]
+    return json.dumps(reflexion.situation(m, 0))
+
+
+def conseil(texte):
+    """Ce que Kregg aurait fait à ta place : ses coups, ses chances, et l'équipe obtenue."""
+    etapes = reflexion.lire_etapes(json.loads(texte), m.joueurs[0].deck)
+    reflexion.appliquer(m, 0, etapes)
+    return json.dumps({"phrases": [c["choix"] for e in etapes for c in reflexion.phrases(e, m.couts, noms_gears)],
+                       "chances": etapes[-1]["chances"], "equipe": m.equipe(0)})
 
 
 def combattre():

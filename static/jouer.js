@@ -36,6 +36,7 @@
   let geste = null;        // ce que tu tiens : { genre: "carte", place } ou { genre: "gear", gear } ou { genre: "unite", nom }
   let occupe = true;
   let match = null;        // la carte et les deux decks de ce match, et tout ce qui s'y passe
+  let mainDepart = [];     // tes trois cartes au début de la manche
   let gestes = [];         // tes actions de la manche, pour les revoir plus tard
   const manches = [];      // les décisions de Kregg, montrées après chaque combat
 
@@ -256,9 +257,10 @@
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
     e = r.etat;
     manches.push(r);
-    match.manches.push({ gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances,
+    match.manches.push({ main: mainDepart, gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances,
       coups_kregg: r.pensee.plans.flatMap((p) => p.phrases), compares: r.pensee.plans[r.pensee.plans.length - 1].compares });
     gestes = [];
+    mainDepart = e.main;
     match.en_cours = !e.fini;
     match.gagnant = e.gagnant;
     garder();
@@ -268,25 +270,12 @@
     await filmPret;
     el("film").contentWindow.postMessage({ carte: match.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
     const suite = boutonIcone("suite", "Continuer", { id: "suite", onclick: apresCombat });
-    el("apres").replaceChildren(creer("div", { className: "barre" }, suite, boutonIcone("drapeau", "Ce combat est bizarre ? Montre le moment", { onclick: noterMoment }, "Remarque")), creer("div", { id: "moments" }));
+    el("apres").replaceChildren(creer("div", { className: "barre" }, suite, boutonIcone("drapeau", "Ce combat est bizarre ? Montre le moment", { onclick: () => remarques.noterMoment(creer, el("moments"), el("film"), match.manches[match.manches.length - 1], garder) }, "Remarque")), creer("div", { id: "moments" }));
     el("apres").hidden = false;
     message("Regarde le combat, puis continue.");
   };
 
   const garder = () => mesMatchs.garder(match);
-
-  // Une remarque sur le combat : on le met en pause, et on retient à quel moment il en était.
-  function noterMoment() {
-    const film = el("film").contentDocument, manche = match.manches[match.manches.length - 1];
-    if (film.getElementById("lancer").title === "Pause") film.getElementById("lancer").click();
-    const temps = Number(film.getElementById("temps").value), ferme = () => montrerMoments(manche);
-    montrerMoments(manche);
-    el("moments").prepend(remarques.formulaire(creer, `À ${(temps / 1000).toFixed(1).replace(".", ",")} s du combat`, "", (commentaire) => { remarques.ecrire(manche, { temps, commentaire }); garder(); ferme(); }, ferme));
-  }
-  function montrerMoments(manche) {
-    el("moments").replaceChildren(...(manche.remarques || []).filter((r) => r.temps !== undefined).map((r) =>
-      creer("p", { className: "ma-remarque" }, creer("b", {}, `${(r.temps / 1000).toFixed(1).replace(".", ",")} s `), r.commentaire)));
-  }
 
   function apresCombat() {
     const r = manches[manches.length - 1], n = manches.length, manche = match.manches[n - 1];
@@ -334,6 +323,7 @@
       penser(r.situation);
     } catch (erreur) { message("Kregg n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true); console.error(erreur); return; }
     gestes = [];
+    mainDepart = e.main;
     geste = null;
     occupe = false;
     montrer();

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titre %}Mes matchs contre Kregg{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
+{% block contenu %}
+{% include "ia_menu.html" %}
+<div class="partie">
+<div class="titre-partie"><h1>Mes matchs</h1><p class="aide">Gardés sur cet appareil seulement.</p>
+  <div class="barre" id="fichiers"></div></div>
+<p id="message" role="status"></p>
+<div id="revoir" hidden>
+  <section id="choix-match" aria-label="Tes matchs"><ul id="liste-matchs"></ul></section>
+  <section aria-label="Le combat">
+    <div class="bandeau rouge"><b>Kregg</b><span id="deck-kregg" class="deck-bandeau"></span></div>
+    <iframe id="film" title="Le combat"></iframe>
+    <div class="bandeau"><b>Toi</b><span id="deck-toi" class="deck-bandeau"></span></div>
+    <p id="variante" role="status"></p>
+  </section>
+  <section id="commandes" aria-label="La manche">
+    <ol id="manches" aria-label="Manches"></ol>
+    <div id="revue"></div>
+  </section>
+</div>
+</div>
+<script type="application/json" id="donnees">{{ page|tojson }}</script>
+<script src="{{ url_for('static', filename='cases.js') }}"></script>
+<script src="{{ url_for('static', filename='remarques.js') }}"></script>
+<script src="{{ url_for('static', filename='avant-match.js') }}"></script>
+<script src="{{ url_for('static', filename='mes-matchs.js') }}"></script>
+{% endblock %}

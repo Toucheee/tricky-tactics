@@ -167,7 +167,7 @@ REFLEXION = {"vite": [32, 160, 5], "longue": [64, 320, 6],     # adversaires ima
              "limite": 6, "patience": 5}     # secondes : au-delà, pas de longue réflexion ; et l'attente au plus après « Combat ! »
 # Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Kregg.
 POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",
-                   "reflexion": "ia/reflexion.py", "partie": "ia/partie.py"}
+                   "reflexion": "ia/reflexion.py", "revue": "ia/revue.py", "partie": "ia/partie.py"}
 
 
 @app.get("/<any(" + ", ".join(POUR_NAVIGATEUR) + "):nom>.py")
@@ -307,8 +307,8 @@ def ia():
     return render_template("ia.html", ia=index, page=page)
 
 
-@app.get("/jouer")
-def jouer_contre_ia():
+def page_match():
+    """Ce qu'il faut aux pages « Jouer contre Kregg » et « Mes matchs »."""
     donnees, index = stockage.charger(), lire_ia()
     if index is None:
         abort(404)
@@ -316,7 +316,7 @@ def jouer_contre_ia():
     fiches = {nom: donnees["tricksters"][nom] for nom in noms}
     couts = {nom: f["cout"] for nom, f in fiches.items()}
     version = json.loads((Path(app.static_folder) / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))["version"]
-    page = {"noms": noms, "cles_gears": gears, "cartes": cartes, "version": version, "energie": match.ENERGIE,
+    return {"noms": noms, "cles_gears": gears, "cartes": cartes, "version": version, "energie": match.ENERGIE,
             "modele": url_for("static", filename="ia/donnees/decks.json"),
             "stats": {nom: {cle: f[cle] for cle in combat.INVOCATIONS["Skeleton"]} for nom, f in fiches.items()},
             "couts": couts,
@@ -330,7 +330,17 @@ def jouer_contre_ia():
                                            {"unites": index["deck"], "gears": index["gears"]}) + [couts[nom] for nom in noms],
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
             "simulateur": url_for("simulateur"), **images_ia(donnees, noms)}
-    return render_template("jouer.html", page=page)
+
+
+@app.get("/jouer")
+def jouer_contre_ia():
+    return render_template("jouer.html", page=page_match())
+
+
+@app.get("/mes-matchs")
+def mes_matchs():
+    """Tes matchs contre Kregg, gardés dans ton navigateur (voir static/mes-matchs.js)."""
+    return render_template("mes-matchs.html", page=page_match())
 
 
 @app.get("/donnees")

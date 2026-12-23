@@ -9,6 +9,11 @@ const mesMatchs = {
     let l = tous.slice(-400);
     while (l.length) { try { localStorage.setItem("mes-matchs", JSON.stringify(l)); return; } catch { l = l.slice(Math.ceil(l.length / 2)); } }   // plus de place : on oublie les plus vieux
   },
+  telecharger(creer) {
+    const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(this.lire())], { type: "application/json" })), download: "matchs-contre-kregg.json" });
+    lien.click();
+    setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
+  },
 };
 
 function avantMatch(PAGE, creer, image, lancer) {
@@ -127,10 +132,8 @@ function avantMatch(PAGE, creer, image, lancer) {
       creer("section", {}, ...cartesDeKregg(probleme),
       ...(matchs.length ? [creer("h2", {}, "Tes matchs"), creer("p", {}, `Toi ${points(0)}, Kregg ${points(1)}${points(null) ? `, ${points(null)} nul` : ""}. `,
         creer("span", { className: "aide" }, "Gardés sur cet appareil seulement.")),
-        bouton(["Télécharger mes matchs"], { onclick: () => {
-          const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(matchs)], { type: "application/json" })), download: "matchs-contre-kregg.json" });
-          lien.click(); setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
-        } })] : [])));
+        creer("a", { className: "bouton-lien", href: "mes-matchs" }, "Revoir mes matchs"),
+        bouton(["Télécharger mes matchs"], { onclick: () => mesMatchs.telecharger(creer) })] : [])));
     boite.hidden = false;
   }
   return montrer;

@@ -27,7 +27,7 @@ def fichier_pour(adresse, sortie):
 def exporter(sortie):
     pages = ["/", "/unites", "/regles-du-jeu", "/cartes", "/doutes"]
     pages += [f"/{nom}.py" for nom in POUR_NAVIGATEUR]
-    pages += ["/ia", "/jouer", "/donnees"] if lire_ia() else []
+    pages += ["/ia", "/jouer", "/mes-matchs", "/donnees"] if lire_ia() else []
     pages += [f"/regles/{cle}" for cle in SECTIONS]
     pages += [f"/trickster/{quote(nom)}" for nom in stockage.charger()["tricksters"]]
 

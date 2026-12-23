@@ -7,6 +7,9 @@
 Même méthode qu'apprendre.py (PPO), mais un autre réseau (moteur/src/tous.rs est son jumeau) : chaque
 unité passe par le même lecteur. Ce qu'il apprend sur le Bucketeer sert donc dans tous les decks.
 Chaque joueur a son propre deck, et personne ne connaît celui d'en face.
+
+Pendant qu'il joue, une partie du processeur lui prépare des « conseils » : des manches où il prend son temps
+(il réfléchit, ou relit ses places). Il apprend à décider tout de suite ce qu'il aurait trouvé en réfléchissant.
 """
 
 import ctypes
@@ -42,6 +45,13 @@ PASSAGES = 3
 LECONS_PAR_VERSION = 50
 ENTROPIE = (0.012, 0.004)
 VITESSE = (5e-4, 1e-4)
+FILS_MATCHS, FILS_CONSEILS = 6, 5       # comment les 12 fils du processeur sont partagés
+# Un conseil : équipes adverses, plans essayés, mains imaginées, équipes pour relire ses places, puis sur 100
+# manches, combien se jouent en réfléchissant (les autres en relisant les places).
+REGLAGES_CONSEILS = [16, 80, 2, 16, 15]
+MEMOIRE_CONSEILS = 600_000      # les décisions conseillées qu'il garde en tête : les plus récentes
+POIDS_CONSEILS = 0.5            # leur importance à côté de ses propres matchs
+RELECTURES = 6                  # combien de fois il étudie chaque conseil, en moyenne
 FORMAT = np.dtype([("unites", "u1", (12, 8)), ("commun", "<f4", COMMUN), ("carte", "u1", PLATEAU), ("permises", "u1", 25),
                    ("action", "u1"), ("avantage", "<f4"), ("resultat", "<f4")])
 
@@ -170,8 +180,70 @@ def envoyer(lecons, carte):
     return d
 
 
-def etudier(reseau, optimiseur, d, entropie):
-    """Une leçon de PPO, comme dans apprendre.py."""
+class Conseils:
+    """Prépare des conseils sans arrêt, à côté des matchs, et garde les plus récents sur la carte graphique."""
+
+    def __init__(self, regles, poids, carte):
+        # Pour réfléchir, il se sert du dernier juge connu (la fin de cerveau.bin, après les poids de l'instinct).
+        fichier = DOSSIER / "cerveau.bin"
+        dernier = np.fromfile(fichier, "<f4") if fichier.exists() else poids
+        self.juge = dernier[len(poids):] if (dernier[:3] == poids[:3]).all() else poids[:0]
+        self.regles, self.poids, self.carte = regles, poids, carte
+        self.reglages = np.array(REGLAGES_CONSEILS, np.int32)
+        self.lecons, self.neuves, self.garde = np.zeros(200_000, FORMAT), [], None
+        self.total, self.credit, self.panne, self.verrou, self.stop = 0, 0.0, None, threading.Lock(), False
+        self.fil = threading.Thread(target=self.preparer, daemon=True)
+        self.fil.start()
+
+    def preparer(self):
+        while not self.stop:
+            poids = np.concatenate([self.poids, self.juge])     # toujours la dernière version
+            n = moteur._lib.generer_conseils(ptr(self.regles), len(self.regles), ptr(poids), len(poids), 60,
+                                             ctypes.c_int64(random.getrandbits(60)), FILS_CONSEILS, ptr(self.reglages),
+                                             ptr(self.lecons), len(self.lecons))
+            if n <= 0:
+                self.panne = "le moteur n'a donné aucun conseil"
+                return
+            with self.verrou:
+                self.neuves.append(self.lecons[:n].copy())
+
+    def recevoir(self):
+        """Range les nouveaux conseils. Rend leur nombre."""
+        if self.panne:
+            raise RuntimeError(self.panne)
+        with self.verrou:
+            neuves, self.neuves = self.neuves, []
+        if not neuves:
+            return 0
+        d = envoyer(np.concatenate(neuves), self.carte)
+        d = {cle: d[cle] for cle in ("unites", "commun", "carte", "permises", "action")}
+        self.garde = d if self.garde is None else {cle: torch.cat([self.garde[cle], d[cle]])[-MEMOIRE_CONSEILS:] for cle in d}
+        n = len(d["action"])
+        self.total += n
+        self.credit += n * RELECTURES
+        return n
+
+    def tirer(self, combien):
+        """Quelques conseils au hasard, ou rien s'il n'y en a pas encore assez de neufs."""
+        if self.garde is None or self.credit < combien:
+            return None
+        self.credit -= combien
+        i = torch.randint(len(self.garde["action"]), (combien,), device=self.carte)
+        return {cle: t[i] for cle, t in self.garde.items()}
+
+
+def suivre(reseau, c):
+    """Son erreur sur des conseils : petite quand il aurait décidé pareil. Rend aussi la part de décisions identiques."""
+    with torch.autocast(c["commun"].device.type, torch.bfloat16):
+        s = reseau.choix(c["unites"], c["commun"], c["carte"])
+    s = s.float().masked_fill(~c["permises"], -1e9)
+    return nn.functional.cross_entropy(s, c["action"]), (s.argmax(1) == c["action"]).float().mean()
+
+
+def etudier(reseau, optimiseur, d, entropie, conseils=None):
+    """Une leçon de PPO, comme dans apprendre.py. Les conseils s'y ajoutent."""
+    # Les conseils sont étalés sur toute la leçon, par paquets d'au moins 256.
+    par_paquet = max(256, int(conseils.credit / max(1, PASSAGES * (len(d["action"]) // PAQUET)))) if conseils else 0
     avantage = (d["avantage"] - d["avantage"].mean()) / (d["avantage"].std() + 1e-8)
     nombre, carte = len(avantage), avantage.device
 
@@ -198,15 +270,20 @@ def etudier(reseau, optimiseur, d, entropie):
             with torch.autocast(carte.type, torch.bfloat16):
                 note = reseau.note(d["unites"][i], d["commun"][i], d["carte"][i])
             erreur = (note.float() - d["resultat"][i]).square().mean()
+            perte, pareil = -gain - entropie * melange + 0.5 * erreur, torch.tensor(float("nan"), device=carte)
+            c = conseils.tirer(par_paquet) if conseils else None
+            if c:
+                ecart, pareil = suivre(reseau, c)
+                perte = perte + POIDS_CONSEILS * ecart
             optimiseur.zero_grad(set_to_none=True)
-            (-gain - entropie * melange + 0.5 * erreur).backward()
+            perte.backward()
             nn.utils.clip_grad_norm_(reseau.parameters(), 0.5)
             optimiseur.step()
             ecarts.append(((r - 1) - rapport).mean().detach())
-            suivi.append(torch.stack([ecarts[-1], melange.detach(), erreur.detach()]))
+            suivi.append(torch.stack([ecarts[-1], melange.detach(), erreur.detach(), pareil.detach()]))
         if torch.stack(ecarts[-5:]).mean() > 0.03:
             break
-    return torch.stack(suivi).mean(0).tolist()
+    return torch.stack(suivi).nanmean(0).tolist()
 
 
 def entrainer(minutes, deja=0.0):
@@ -232,7 +309,7 @@ def entrainer(minutes, deja=0.0):
         adversaires = np.array([tirer() for _ in range(MATCHS)], np.int32)
         poids, notes = np.concatenate([cerveau] + choisies), np.zeros(MATCHS, np.float32)
         n = moteur._lib.generer(ptr(r), len(r), ptr(poids), len(hasard), len(choisies) + 1, ptr(adversaires), MATCHS,
-                                ctypes.c_int64(random.getrandbits(60)), apprendre.FILS, ptr(lecons), len(lecons), ptr(notes))
+                                ctypes.c_int64(random.getrandbits(60)), FILS_MATCHS if conseils else apprendre.FILS, ptr(lecons), len(lecons), ptr(notes))
         if n <= 0:
             raise RuntimeError("le moteur n'a rien joué")
         return lecons[:n], [(notes[k].mean() + 1) / 2 if k.any() else np.nan for k in (adversaires > 1, adversaires == 1)]
@@ -240,7 +317,8 @@ def entrainer(minutes, deja=0.0):
     # Les matchs de la leçon suivante se jouent pendant qu'il étudie la précédente.
     pages = [np.zeros(MATCHS * 200, FORMAT) for _ in range(2)]
     assistant = ThreadPoolExecutor(1)
-    debut, lecon, contre = time.time() - deja * 60, 0, []
+    debut, lecon, contre, recus = time.time() - deja * 60, 0, [], 0
+    conseils = Conseils(r, a_plat(reseau), carte) if FILS_CONSEILS else None
     print(f"depart : version {version}, {carte}", flush=True)
     suivante = assistant.submit(jouer, a_plat(reseau), pages[0])
     while (part := (time.time() - debut) / (minutes * 60)) < 1:
@@ -251,7 +329,10 @@ def entrainer(minutes, deja=0.0):
         suivante = assistant.submit(jouer, a_plat(reseau), pages[lecon % 2])
         contre.append(resultats)
         matchs += MATCHS
-        suivi = etudier(reseau, optimiseur, envoyer(lecons, carte), ENTROPIE[0] + (ENTROPIE[1] - ENTROPIE[0]) * part)
+        if conseils:
+            conseils.poids = a_plat(reseau)
+            recus += conseils.recevoir()
+        suivi = etudier(reseau, optimiseur, envoyer(lecons, carte), ENTROPIE[0] + (ENTROPIE[1] - ENTROPIE[0]) * part, conseils)
         if lecon == 10:
             print(f"{(time.time() - debut - deja * 60) / 10:.1f} s par leçon de {MATCHS} matchs, {len(lecons)} décisions", flush=True)
         if lecon % LECONS_PAR_VERSION == 0:
@@ -260,9 +341,14 @@ def entrainer(minutes, deja=0.0):
             anciennes.append(a_plat(reseau))
             c, contre = [np.nanmean(x) if np.isfinite(x).any() else np.nan for x in np.array(contre, float).T], []
             print(f"version {version} | {(time.time() - debut) / 60:.0f} min | {matchs} matchs | anciennes {c[0]:.0%} | hasard {c[1]:.0%}"
-                  f" | changement {suivi[0]:.4f} | variete {suivi[1]:.2f} | erreur {suivi[2]:.3f}", flush=True)
+                  f" | changement {suivi[0]:.4f} | variete {suivi[1]:.2f} | erreur {suivi[2]:.3f}"
+                  + (f" | conseils {recus}, suivis {suivi[3]:.0%}" if conseils else ""), flush=True)
+            recus = 0
             if version % 10 == 0:
                 contre_specialiste(version)
+    if conseils:
+        conseils.stop = True
+        conseils.fil.join()
     version += 1
     enregistrer(reseau, version, matchs)
     print(f"fini : version {version}, {matchs} matchs", flush=True)
