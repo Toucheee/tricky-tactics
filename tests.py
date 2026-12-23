@@ -1607,6 +1607,29 @@ class TestPartieContreIA(unittest.TestCase):
             self.assertEqual([x[2] - r[0][2] for x in r], [x[2] - attendus[0][2] for x in attendus])
             self.assertTrue(all(x[3] == mains[0] for x in r))
 
+    def test_unites_bloquees_apres_la_manche(self):
+        """Après Victoire ou Défaite, aucune unité déjà là ne peut bouger. Au dernier cœur, le match est fini : plus de conseil."""
+        code = """const fs = require("fs"), vm = require("vm"), d = JSON.parse(fs.readFileSync(0, "utf8")), page = { nomCase: null, structuredClone };
+            vm.createContext(page); vm.runInContext(fs.readFileSync(d.fichier, "utf8") + ";this.position = position", page);
+            const p = page.position, K = { noms: d.noms, cles_gears: d.gears }, r = [];
+            for (const coeurs of [[3, 3], [2, 3], [1, 2], [1, 1]]) for (const gagne of [true, false]) {
+              const e = { carte: d.carte, equipes: structuredClone(d.equipes), match: { ...p.vide(), decks: d.decks, coeurs: [...coeurs], energie: 30 } };
+              p.finirManche(e, gagne);
+              const s = p.preparer(e, K, () => 2, () => []), relu = p.lire(p.ecrire(e.match, K), K);
+              r.push({ fini: e.match.coeurs.includes(0), attente: s.attente || "", mobiles: s.situation ? Array.from({ length: s.situation[13] }, (_, i) => s.situation[14 + i * 7 + 4]) : [], relu: relu.coeurs.join() === e.match.coeurs.join() });
+            }
+            console.log(JSON.stringify(r));"""
+        decks = self.depart["decks"]
+        equipes = [{"nom": nom, "camp": 0, "x": x, "y": 6, "tiers": [], "gear": None, "neuve": True} for x, nom in enumerate(decks[0]["unites"][:3])]
+        demande = {"fichier": str(Path(__file__).parent / "static" / "etat-match.js"), "carte": ["....."] * 8, "equipes": equipes, "decks": decks,
+                   "noms": sorted({*decks[0]["unites"], *decks[1]["unites"]}), "gears": sorted({*decks[0]["gears"], *decks[1]["gears"]})}
+        r = json.loads(subprocess.run(["node", "-e", code], input=json.dumps(demande), capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual(sum(x["fini"] for x in r), 3)
+        for x in r:
+            self.assertTrue(x["relu"])
+            self.assertEqual(x["mobiles"], [] if x["fini"] else [0, 0, 0])
+            self.assertEqual(x["attente"].startswith("Match"), x["fini"])
+
     def test_stats_des_troupes(self):
         """Le bandeau du match : les PV au total, ce que les améliorations ont ajouté, et les bonus du Gear."""
         self.depart["decks"][0] = {"unites": ["Farmer", "Lobber", "Haymaker", "Scarecrow", "Archer", "Batter"], "gears": ["sun_dagger", "piranha"]}

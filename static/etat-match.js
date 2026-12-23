@@ -10,7 +10,8 @@ const position = {
     const v = this.vide(), connus = (l, tous, n) => (Array.isArray(l) ? l.filter((x, i) => tous.includes(x) && l.indexOf(x) === i).slice(0, n) : []);
     if (!m || !K) return v;
     v.decks = [0, 1].map((c) => { const d = m.decks?.[c], unites = connus(d?.unites, K.noms, 6), gears = connus(d?.gears, K.cles_gears, 2); return unites.length || gears.length ? { unites, gears } : null; });
-    v.coeurs = [0, 1].map((c) => ([1, 2, 3].includes(m.coeurs?.[c]) ? m.coeurs[c] : 3));
+    v.coeurs = [0, 1].map((c) => ([0, 1, 2, 3].includes(m.coeurs?.[c]) ? m.coeurs[c] : 3));
+    if (!v.coeurs[0] && !v.coeurs[1]) v.coeurs = [3, 3];
     for (const cle of ["energie", "relances"]) if (Number.isInteger(m[cle]) && Math.abs(m[cle]) < 60) v[cle] = m[cle];
     v.main = [0, 1, 2].map((i) => (v.decks[0]?.unites.includes(m.main?.[i]) ? m.main[i] : null));
     v.ferme = Boolean(m.ferme);
@@ -29,7 +30,8 @@ const position = {
     return this.verifier({ coeurs: [...coeurs].map(Number), energie: Number(energie), relances: Number(relances), main: [...(main || "")].map((c) => nom(K.noms, c)), decks: [deck(reste[0]), deck(reste[1])], ferme: reste[2] === "1" }, K);
   },
 
-  manche: (m) => 1 + (3 - m.coeurs[0]) + (3 - m.coeurs[1]),
+  manche: (m) => 1 + (3 - m.coeurs[0]) + (3 - m.coeurs[1]) - Number(m.coeurs.includes(0)),       // match fini : la dernière manche jouée
+  fini: (m) => (m.coeurs[0] === 0 ? "Match perdu." : m.coeurs[1] === 0 ? "Match gagné !" : ""),
   // Tout ce qu'il a reçu depuis le début, moins ce que coûte son équipe (comme vue_adverse dans match.py).
   energie(m, camp, equipes, cout) {
     const recu = 7 * this.manche(m) + 3 - m.coeurs[camp], pose = equipes.filter((e) => e.camp === camp).reduce((s, e) => s + cout(e), 0);
@@ -41,8 +43,10 @@ const position = {
   finirManche(e, gagne) {
     e.match.coeurs[gagne ? 1 : 0]--;
     e.match.ferme = false;
-    for (const u of e.equipes) u.neuve = u.gearNeuf = false;         // elles ne bougent plus
+    this.bloquer(e);
   },
+  // Une nouvelle manche commence : les unités déjà là, et leurs Gears, ne bougent plus.
+  bloquer(e) { for (const u of e.equipes) u.neuve = u.gearNeuf = false; },
   depart: (m, nom) => Boolean(m.decks[0]?.unites.slice(0, 2).includes(nom)),
   // Seule une unité arrivée dans la manche peut encore bouger. Sans deck, on cherche un placement : tout bouge.
   mobile(m, e) { return !m.decks[0] || Boolean(e.neuve) || this.manche(m) === 1; },
@@ -50,6 +54,7 @@ const position = {
   // Ce que Kregg reçoit (voir « situation » dans ia/reflexion.py), ou { attente : ce qui manque }.
   preparer({ carte, equipes, match: m }, K, cout, bloques) {
     const [miens, siens] = [0, 1].map((c) => equipes.filter((e) => e.camp === c)), complet = (d) => d && d.unites.length === 6 && d.gears.length === 2;
+    if (m.decks[0] && this.fini(m)) return { attente: this.fini(m) };
     if (!miens.length) return { attente: "Pose ton équipe en bas, ou charge un deck." };
     if (!m.decks[0] && !siens.length) return { attente: "Pose une équipe en haut, ou charge ton deck." };
     if (m.decks[0] && !complet(m.decks[0])) return { attente: "Ton deck n'est pas complet : 6 unités et 2 Gears." };
@@ -165,7 +170,7 @@ function panneauDuMatch(PAGE, S) {
     };
     const e = creer("div", { className: "ligne-match " + QUI[camp] }, creer("b", {}, camp ? "Lui" : "Toi"), choix);
     if (deck) e.append(bouton("compose" + camp, compose === camp ? "Fermer le deck" : "Changer les cartes du deck", [dessin(compose === camp ? "croix" : "livre")], () => { compose = compose === camp ? null : camp; montrerMatch(); }, { className: "bouton-ico" }));
-    if (m.decks[0]) e.append(creer("span", { className: "coeurs" }, ...[1, 2, 3].map((n) => bouton(`coeur${camp}${n}`, `${n} cœur${n > 1 ? "s" : ""}`, ["♥"], () => S.changer((x) => { x.match.coeurs[camp] = n; x.match.energie = x.match.relances = 0; }), { className: n > m.coeurs[camp] ? "perdu-coeur" : "" }))));
+    if (m.decks[0]) e.append(creer("span", { className: "coeurs" }, ...[1, 2, 3].map((n) => bouton(`coeur${camp}${n}`, `${n} cœur${n > 1 ? "s" : ""}`, ["♥"], () => S.changer((x) => { const avant = position.manche(x.match); x.match.coeurs[camp] = n; x.match.energie = x.match.relances = 0; if (position.manche(x.match) !== avant) position.bloquer(x); }), { className: n > m.coeurs[camp] ? "perdu-coeur" : "" }))));
     return e;
   }
 
@@ -206,17 +211,10 @@ function panneauDuMatch(PAGE, S) {
   }
 
   // Victoire ou défaite : on passe à la manche suivante. Au dernier cœur, le match est fini.
-  let fin = "";
   function finDeManche() {
-    const m = S.etat().match, faire = (gagne) => {
-      if (m.coeurs[gagne ? 1 : 0] > 1) return S.changer((e) => position.finirManche(e, gagne));
-      fin = gagne ? "Match gagné !" : "Match perdu.";
-      montrerMatch();
-    };
-    const b = (gagne, nom, classe) => bouton("fin" + Number(gagne), `${nom} : passe à la manche suivante (cœurs, énergie, relances)`, [nom], () => faire(gagne), { className: classe });
-    const ligne = creer("div", { className: "ligne-match fin-manche" }, b(true, "Victoire", "gagnee"), b(false, "Défaite", "perdue"), creer("strong", {}, fin));
-    fin = "";
-    return ligne;
+    const fini = position.fini(S.etat().match);
+    const b = (gagne, nom, classe) => bouton("fin" + Number(gagne), `${nom} : passe à la manche suivante (cœurs, énergie, relances). Tes unités déjà là ne bougent plus.`, [nom], () => S.changer((e) => position.finirManche(e, gagne)), { className: classe, disabled: Boolean(fini) });
+    return creer("div", { className: "ligne-match fin-manche" }, b(true, "Victoire", "gagnee"), b(false, "Défaite", "perdue"), creer("strong", {}, fini));
   }
 
   function relancer(m) { m.main = [null, null, null]; m.relances--; }
