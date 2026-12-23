@@ -114,7 +114,8 @@ def nouveau_juge(minutes):
         for p in juge.parameters():
             p.copy_(torch.from_numpy(poids[ici:ici + p.numel()].copy()).view_as(p))
             ici += p.numel()
-    assert ici == len(poids), "le cerveau du site n'a pas de juge"
+    table = poids[ici:]              # ce que coûtent les améliorations manquantes (manques.py) : gardé, mais à réapprendre ensuite
+    assert ici <= len(poids), "le cerveau du site n'a pas de juge"
     avis = lambda d, i: juge(d["unites"][i], d["commun"][i], d["carte"][i])
 
     def erreur():
@@ -135,7 +136,7 @@ def nouveau_juge(minutes):
     dire(f"juge : {len(cours['resultat'])} situations apprises | erreur {depart:.4f} -> {mieux:.4f} | sans rien savoir {float(temoin['resultat'].var()):.4f}")
     if garde is None:
         return None
-    np.concatenate([poids[:tailles], *garde]).tofile(DOSSIER / "cerveau.bin")
+    np.concatenate([poids[:tailles], *garde, table]).tofile(DOSSIER / "cerveau.bin")
     return DOSSIER / "cerveau.bin"
 
 

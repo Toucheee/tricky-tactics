@@ -149,21 +149,21 @@ pub unsafe extern "C" fn generer(
     n as i32
 }
 
-/// Les leçons du juge (voir entrainement::apres_combats). Rend leur nombre.
+/// Les leçons du juge (voir entrainement::apres_combats). Rend leur nombre. manques : 1 pour des joueurs à qui il manque des améliorations.
 ///
 /// # Safety
 /// Les tableaux doivent avoir la taille annoncée.
 #[no_mangle]
 pub unsafe extern "C" fn generer_apres(
     regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32, matchs: i32, graine: i64, fils: i32,
-    sortie: *mut u8, place: i32,
+    sortie: *mut u8, place: i32, manques: i32,
 ) -> i32 {
     let r = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
     let Some(cerveau) = reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) else {
         return -1;
     };
     let general = cerveau.general();
-    let octets = entrainement::apres_combats(&r, &cerveau, matchs as usize, graine as u64, fils as usize);
+    let octets = entrainement::apres_combats(&r, &cerveau, matchs as usize, graine as u64, fils as usize, manques != 0);
     let taille = if general { entrainement::LECON_GENERALE } else { entrainement::LECON };
     let n = (octets.len() / taille).min(place as usize);
     std::ptr::copy_nonoverlapping(octets.as_ptr(), sortie, n * taille);

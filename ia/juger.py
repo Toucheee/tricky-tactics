@@ -37,7 +37,7 @@ def main(numero, minutes):
 
     def nouvelles(graine):
         n = moteur._lib.generer_apres(ptr(regles), len(regles), ptr(poids), len(poids), MATCHS, ctypes.c_int64(graine),
-                                      apprendre.FILS, ptr(lecons), len(lecons))
+                                      apprendre.FILS, ptr(lecons), len(lecons), 0)
         l = lecons[:n]
         def envoyer(champ):
             return torch.from_numpy(l[champ].copy()).to(carte)

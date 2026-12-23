@@ -1560,6 +1560,22 @@ class TestPartieContreIA(unittest.TestCase):
                         self.assertEqual(len({u[1] for u in unites}), len(unites))
             self.assertEqual(bool(vendues), bool(achat))
 
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_ameliorations_manquantes(self):
+        """Il estime la suite du match moins bonne quand il manque des améliorations, et pareille quand rien ne manque."""
+        choix = {"sans réglage": None, "toutes": [1, 2, 3], "T1": [1], "aucune": []}
+        chances = dict.fromkeys(choix, 0)
+        for graine in (3, 8, 11):
+            ia, _, situation = self.en_cours(graine)
+            deck = self.depart["decks"][0]
+            for nom, tiers in choix.items():
+                debloquees = {} if tiers is None else {"tiers": {unite: tiers for unite in deck["unites"]}}
+                ia.nouveau_match(self.depart["carte"], [{**deck, **debloquees}, self.depart["decks"][1]], camp=0)
+                chances[nom] += next(ia.analyser(situation, 1, (200,), 16, 64, graine))[4]      # la position sans rien changer
+        self.assertEqual(chances["sans réglage"], chances["toutes"])
+        self.assertGreater(chances["toutes"], chances["T1"])
+        self.assertGreater(chances["T1"], chances["aucune"])
+
     @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
     def test_position_du_simulateur(self):
         """La page du simulateur (static/etat-match.js) décrit la même situation que ia/reflexion.py, et son lien la garde."""

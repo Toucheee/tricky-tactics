@@ -22,7 +22,7 @@ const PAR_CARTE: usize = 26;
 pub const MARQUE: f32 = 7777.0;
 
 /// Une unité, en 8 petits nombres : c'est ce qui est écrit dans les leçons.
-/// nom (255 = rien), améliorations (bits), Gear (0 à 11), case (255 = pas posée), cartes en main,
+/// nom (255 = rien), améliorations (bits 1 à 3, puis en 4 à 6 celles qu'il n'a pas débloquées), Gear (0 à 11), case (255 = pas posée), cartes en main,
 /// neuve, offerte, achetable.
 pub type Brute = [u8; 8];
 
@@ -53,6 +53,7 @@ pub fn voir(p: &Partie, r: &Regles, camp: usize) -> Vue {
             (u[1], u[3], u[5], u[6]) = (q.tiers, q.case, q.neuve as u8, q.offerte as u8);
             u[2] = if q.gear > 0 { r.gears[camp][q.gear as usize - 1] } else { 0 };
         }
+        u[1] |= j.bloques[i] << 3;
     }
     for (k, q) in p.vus[autre].liste().iter().enumerate() {
         let u = &mut v.unites[6 + k];
@@ -148,7 +149,8 @@ impl Tronc {
         })
     }
     /// Rend le résumé de chaque carte du deck, et le résumé du match.
-    fn passer(&self, v: &Vue) -> (Vec<f32>, Vec<f32>) {
+    /// manques : ce que change chaque amélioration pas débloquée, si ce réseau le sait.
+    fn passer(&self, v: &Vue, manques: Option<&Couche>) -> (Vec<f32>, Vec<f32>) {
         let e = self.e;
         let mut cartes = vec![0.0; 6 * e];
         let mut somme = vec![0.0; 2 * e];
@@ -165,6 +167,9 @@ impl Tronc {
                 if u[1] >> t & 1 == 1 {
                     l1.ajouter(&mut a, UNITES + nom * 3 + t - 1, 1.0);
                 }
+            }
+            if let Some(m) = manques.filter(|_| i < 6 && u[1] >> 4 > 0) {
+                (1..4).filter(|t| u[1] >> (t + 3) & 1 == 1).for_each(|t| m.ajouter(&mut a, nom * 3 + t - 1, 1.0));
             }
             if u[2] > 0 {
                 l1.ajouter(&mut a, UNITES * 4 + u[2] as usize - 1, 1.0);
@@ -212,13 +217,15 @@ impl Tronc {
 pub struct Note {
     tronc: Tronc,
     sortie: Couche,
+    /// Appris à part (ia/manques.py) : sans amélioration manquante, il ne change rien.
+    manques: Option<Couche>,
 }
 impl Note {
     fn lire(n: &mut &[f32], e: usize, c: usize) -> Option<Note> {
-        Some(Note { tronc: Tronc::lire(n, e, c)?, sortie: Couche::lire(n, c, 1)? })
+        Some(Note { tronc: Tronc::lire(n, e, c)?, sortie: Couche::lire(n, c, 1)?, manques: None })
     }
     pub fn valeur(&self, v: &Vue) -> f32 {
-        let (_, x) = self.tronc.passer(v);
+        let (_, x) = self.tronc.passer(v, self.manques.as_ref());
         let mut y = self.sortie.biais.clone();
         self.sortie.cumuler(&x, 0, &mut y);
         y[0].clamp(-1.0, 1.0)
@@ -237,7 +244,7 @@ pub struct General {
 }
 
 impl General {
-    /// Le fichier : MARQUE, taille des lecteurs, taille du reste, puis les couches dans l'ordre.
+    /// Le fichier : MARQUE, taille des lecteurs, taille du reste, puis les couches dans l'ordre. À la fin, le juge, puis ses « manques ».
     pub fn lire(n: &[f32]) -> Option<General> {
         let (e, c) = (*n.get(1)? as usize, *n.get(2)? as usize);
         let mut n = &n[3..];
@@ -250,14 +257,18 @@ impl General {
             juge: None,
         };
         if !n.is_empty() {
-            g.juge = Some(Note::lire(n, e, c)?);
+            let mut juge = Note::lire(n, e, c)?;
+            if !n.is_empty() {
+                juge.manques = Some(Couche::lire(n, UNITES * 3, e)?);
+            }
+            g.juge = Some(juge);
         }
         n.is_empty().then_some(g)
     }
 
     /// La note de chaque décision, avant de choisir.
     pub fn notes(&self, v: &Vue) -> Vec<f32> {
-        let (cartes, x) = self.tronc.passer(v);
+        let (cartes, x) = self.tronc.passer(v, None);
         let (e, c) = (self.tronc.e, self.tronc.c);
         let mut o = vec![0.0; ACTIONS];
         let mut y = self.general.biais.clone();

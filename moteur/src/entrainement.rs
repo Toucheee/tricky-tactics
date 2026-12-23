@@ -207,8 +207,9 @@ pub fn conseils(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils:
 
 /// Des leçons pour le juge : la situation juste après chaque combat, avant les nouvelles cartes, et le
 /// résultat final du match. Une manche sur trois est jouée autrement que l'instinct, car la réflexion
-/// a besoin d'estimer aussi ces situations-là.
-pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils: usize) -> Vec<u8> {
+/// a besoin d'estimer aussi ces situations-là. manques : un joueur sur deux n'a pas débloqué toutes ses améliorations, et
+/// seules ses leçons à lui sont gardées.
+pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils: usize, manques: bool) -> Vec<u8> {
     let suivant = AtomicUsize::new(0);
     let tout = Mutex::new(Vec::new());
     std::thread::scope(|s| {
@@ -224,6 +225,10 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
                     h.0 = h.suivant();
                     let r = &regles_du_match(r, &mut h);
                     let mut p = Partie::nouvelle(r, &mut h);
+                    if manques {
+                        let part = h.part();
+                        p.joueurs[n % 2].bloques = std::array::from_fn(|_| (1..4).map(|t| ((h.part() < part) as u8) << t).sum());
+                    }
                     let recherche = Recherche::new(r, cerveau, Reglages { adversaires: 0, essais: 0, mains: 0, ..Default::default() });
                     let mut vues: Vec<Partie> = Vec::new();
                     while !p.finie() {
@@ -260,7 +265,7 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
                         p.remplir(1, &mut h);
                     }
                     for vue in &vues {
-                        for camp in 0..2 {
+                        for camp in (0..2).filter(|c| !manques || *c == n % 2) {
                             lecon(&mut octets, cerveau.general(), vue, r, camp, &[false; ACTIONS], 0, 0.0, p.note(camp));
                         }
                     }

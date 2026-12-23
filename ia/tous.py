@@ -71,8 +71,11 @@ class Tronc(nn.Module):
         self.siennes = nn.ModuleList([nn.Linear(PAR_UNITE, e), nn.Linear(e, e)])
         self.communes = nn.ModuleList([nn.Linear(2 * e + COMMUN + PLATEAU * TERRAINS, c), nn.Linear(c, c)])
 
-    def forward(self, unites, commun, carte):
-        a = plier(self.miennes[1](plier(lire_unites(self.miennes[0], unites[:, :6]))))
+    def forward(self, unites, commun, carte, manques=None):
+        a = lire_unites(self.miennes[0], unites[:, :6])
+        if manques is not None:
+            a = a + lire_manques(manques, unites[:, :6])
+        a = plier(self.miennes[1](plier(a)))
         b = plier(self.siennes[1](plier(lire_unites(self.siennes[0], unites[:, 6:]))))
         b = b * (unites[:, 6:, :1] < 24)            # les places vides ne comptent pas
         y = torch.cat([a.sum(1), b.sum(1), commun], 1)
@@ -84,6 +87,13 @@ class Tronc(nn.Module):
                                                mode="sum", padding_idx=PLATEAU * TERRAINS)
         y = plier(nn.functional.linear(y, premiere.weight[:, :n], premiere.bias) + terrains)
         return a, plier(self.communes[1](y))
+
+
+def lire_manques(poids, u):
+    """Ce que changent les améliorations pas débloquées (bits 4 à 6) : une ligne de poids par unité et par amélioration."""
+    nom, tiers = u[..., 0].int(), u[..., 1].int()
+    lignes = torch.stack([torch.where((tiers >> t + 3 & 1) > 0, nom * 3 + t - 1, 72) for t in (1, 2, 3)], -1)
+    return nn.functional.embedding_bag(lignes.flatten(0, 1), nn.functional.pad(poids, (0, 0, 0, 1)), mode="sum", padding_idx=72).unflatten(0, u.shape[:2])
 
 
 def lire_unites(couche, u):
@@ -108,8 +118,8 @@ class Note(nn.Module):
         super().__init__()
         self.tronc, self.sortie = Tronc(e, c), nn.Linear(c, 1)
 
-    def forward(self, unites, commun, carte):
-        return self.sortie(self.tronc(unites, commun, carte)[1])[:, 0]
+    def forward(self, unites, commun, carte, manques=None):
+        return self.sortie(self.tronc(unites, commun, carte, manques)[1])[:, 0]
 
 
 class Reseau(nn.Module):
@@ -406,7 +416,7 @@ def entrainer_juge(minutes):
 
     def nouvelles(graine):
         n = moteur._lib.generer_apres(ptr(r), len(r), ptr(poids), len(poids), matchs, ctypes.c_int64(graine),
-                                      apprendre.FILS, ptr(lecons), len(lecons))
+                                      apprendre.FILS, ptr(lecons), len(lecons), 0)
         return envoyer(lecons[:n].copy(), carte)
 
     temoin = nouvelles(1)

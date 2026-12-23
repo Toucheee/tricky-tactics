@@ -63,6 +63,8 @@ fn main() {
     let sortie = args.get(5).map(|f| Mutex::new(std::fs::File::create(f).unwrap()));
     // Avec la variable APRES : aussi des leçons pour le juge (la situation après chaque combat, et qui gagne le match).
     let apres = std::env::var("APRES").ok().map(|f| Mutex::new(std::fs::File::create(f).unwrap()));
+    // Avec la variable MANQUES (0 à 1) : la part des améliorations que le joueur A n'a pas débloquées, au hasard à chaque match.
+    let manques: f32 = std::env::var("MANQUES").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let fils = std::env::var("FILS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let (suivant, debut) = (AtomicUsize::new(0), Instant::now());
     let total = Mutex::new((0.0f32, 0usize, 0usize, 0usize));     // points de A, combats simulés, manches, leçons
@@ -83,6 +85,11 @@ fn main() {
                 // Avec des decks au hasard, chaque paire de matchs se joue avec les mêmes, camps échangés.
                 let r = regles_du_match(&r, &mut Hasard(graine.wrapping_mul(977) + n as u64 / 2));
                 let mut p = Partie::nouvelle(&r, &mut h);
+                if manques > 0.0 {
+                    let mut h = Hasard(graine.wrapping_mul(7919) + n as u64 + 1);
+                    h.0 = h.suivant();
+                    p.joueurs[camp_a].bloques = std::array::from_fn(|_| (1..4).map(|t| ((h.part() < manques) as u8) << t).sum());
+                }
                 let mut etapes: [Vec<Etape>; 2] = [Vec::new(), Vec::new()];
                 let mut combats = 0;
                 let (mut annonces, mut combats_a, mut vues): (Vec<f32>, usize, Vec<Partie>) = (Vec::new(), 0, Vec::new());

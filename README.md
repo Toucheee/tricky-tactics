@@ -103,6 +103,7 @@ Ce qu'on peut faire :
 | `ia/vue.py` | Ce qu'il voit et les décisions possibles (198 numéros, dont 128 jouables sur Lineup) |
 | `ia/apprendre.py` | L'entraînement de l'instinct (PPO, sur la carte graphique) |
 | `ia/juger.py` | L'entraînement du juge |
+| `ia/manques.py` | Apprend au juge ce que coûtent les améliorations pas débloquées. À relancer (8 minutes) après chaque nouveau cerveau mis sur le site |
 | `ia/tous.py`, `moteur/src/tous.rs` | Le Kregg « toutes unités » : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
 | `moteur/src/recherche.rs` | La réflexion |
 | `moteur/src/analyse.rs` | L'analyse en direct du simulateur : il cherche sans s'arrêter et garde ses meilleures idées |
