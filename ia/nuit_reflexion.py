@@ -7,7 +7,7 @@ Des tours d'environ 50 minutes, tant qu'il reste du temps :
 1. Un tournoi : plusieurs façons de réfléchir affrontent celle d'aujourd'hui. Les meilleures jouent plus.
    Un match sur deux, un deck de troupes faibles affronte un deck de la meta (decks_faibles.py). Les autres : meta ou hasard.
 2. Son « juge » (ses chances après un combat) réapprend avec tous ces matchs, sur les cartes à l'endroit et retournées.
-   Il remplace l'ancien pour la suite de la nuit seulement s'il ne perd pas contre lui.
+   Il remplace l'ancien pour la suite de la nuit seulement s'il se trompe moins et ne perd pas nettement contre lui.
 À la fin : ce que coûtent les améliorations pas débloquées (manques.py), puis une finale contre le Kregg du site.
 
 Rien n'est mis sur le site : le résultat est dans resultats/reflexion/journal.txt, à lire le lendemain.
@@ -39,14 +39,14 @@ ARENE = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
 # équipes imaginées, plans essayés, mains imaginées avant de relancer, finalistes revérifiés, adversaires malins, prévoit
 # plusieurs relances (0 ou 1), logique (0 ou 1), marge en plus (en centièmes). Voir Reglages dans moteur/src/recherche.rs.
 ACTUELLE = "16,80,4,0,0,0"
-FACONS = ["16,80,4,6,0,0", "16,80,4,0,4,0", "16,80,4,6,0,1",                                    # sans la logique
-          "16,80,4,0,0,0,1", "16,80,4,6,0,0,1", "16,80,4,6,0,1,1", "16,80,4,6,3,1,1",          # il corrige l'unité gâchée
-          "16,40,4,6,0,0,1", "24,60,4,8,0,0,1",                                                # moins de plans, mieux choisis
-          "16,80,4,0,0,0,0,7", "16,80,4,6,0,0,1,7", "16,80,4,6,0,1,1,15"]                      # l'écart de PV compte plus
+# Le 23/12 au soir, les adversaires malins font baisser les matchs gâchés de 34 % à 18-23 % : on cherche autour.
+FACONS = ["16,80,4,6,3,1,1", "16,80,4,6,3,0,1", "16,80,4,6,3,1,0", "16,80,4,6,5,1,1", "16,80,4,6,3,1,1,7",
+          "24,80,4,6,3,1,1", "16,80,4,6,0,1", "16,80,4,6,0,0,1"]
+RAPIDE = "8,24,2,0,0,0"                      # il réfléchit peu, pour donner beaucoup de matchs au juge
 BLOC = int(os.environ.get("BLOC") or 240)    # matchs par rencontre. Un petit bloc laisse le processeur attendre ses derniers matchs
 FILS = int(os.environ.get("FILS") or 10)     # après minuit
-FILS_SOIR = min(FILS, 6)                     # de midi à minuit
-TOUR = 50 * 60                               # la durée d'un tournoi avant que le juge réapprenne
+FILS_SOIR = min(FILS, 4)                     # de midi à minuit
+TOUR = 40 * 60                               # la durée d'un tournoi avant que le juge réapprenne
 arret = float("inf")                         # l'heure où tout doit être fini
 bloc_dure = 0.0                              # la durée du dernier bloc
 
@@ -134,6 +134,14 @@ def gachis(r):
     return f" | unités gâchées {inutiles / posees:.1%} | matchs gâchés {perdus / max(1, surs):.0%}" if posees else ""
 
 
+def matchs_rapides(minutes, cerveau):
+    """Beaucoup de matchs vite réfléchis, seulement pour les leçons du juge."""
+    fin = time.time() + minutes * 60
+    while time.time() < fin and reste(2):
+        numero = len(list(DOSSIER.glob("rapides-*.bin")))
+        rencontre(f"{cerveau}@{RAPIDE}", f"{cerveau}@{RAPIDE}", 2 * BLOC, 300_000 + numero, DOSSIER / f"rapides-{numero:04d}.bin")
+
+
 def classement(resultats):
     dire("façon de réfléchir (contre " + ACTUELLE + ")")
     if ACTUELLE in resultats:
@@ -156,6 +164,7 @@ def nouveau_juge(minutes, depart_juge=SITE):
     """Reprend ce juge avec les matchs réfléchis de la nuit. Rend le nouveau cerveau, ou None s'il n'est pas meilleur."""
     fichiers = sorted(DOSSIER.glob("lecons-*.bin"))
     fichiers = [f for f in fichiers if f.stat().st_size and f.stat().st_size % tous.FORMAT.itemsize == 0]
+    rapides = [f for f in sorted(DOSSIER.glob("rapides-*.bin")) if f.stat().st_size and f.stat().st_size % tous.FORMAT.itemsize == 0]
     temoins = fichiers[::10]                       # jamais appris : ils disent s'il progresse vraiment
     if len(fichiers) - len(temoins) < 2:
         dire("pas assez de matchs pour un nouveau juge")
@@ -163,7 +172,7 @@ def nouveau_juge(minutes, depart_juge=SITE):
     carte = "cuda" if torch.cuda.is_available() else "cpu"
     lire = lambda l: {c: v for c, v in tous.envoyer(np.concatenate([np.fromfile(f, tous.FORMAT) for f in l]), carte).items()
                       if c in ("unites", "commun", "carte", "resultat")}
-    cours, temoin = lire([f for f in fichiers if f not in temoins]), lire(temoins)
+    cours, temoin = lire([f for f in fichiers if f not in temoins] + rapides), lire(temoins)
     poids = np.fromfile(depart_juge, "<f4")
     reseau = tous.Reseau(int(poids[1]), int(poids[2]))
     juge, tailles = tous.Note(reseau.e, reseau.c).to(carte), sum(p.numel() for p in reseau.parameters()) + 3
@@ -247,7 +256,7 @@ def choisir(resultats):
 
 
 def essayer_juge(cerveau, facon, numero):
-    """Un nouveau juge, gardé pour la suite s'il ne perd pas contre celui de départ. Rend le cerveau à utiliser."""
+    """Un nouveau juge, gardé pour la suite s'il ne perd pas nettement contre celui de départ. Rend le cerveau à utiliser."""
     neuf = nouveau_juge(8, cerveau)
     if not neuf or not reste(3):
         return cerveau
@@ -258,7 +267,8 @@ def essayer_juge(cerveau, facon, numero):
             points, matchs = points + r["gagnes"] * BLOC, matchs + BLOC
     if not matchs:
         return cerveau
-    garde = points / matchs >= 0.5
+    # Son erreur sur des matchs jamais appris a déjà baissé, et c'est la mesure la plus sûre : le duel sert à écarter un accident.
+    garde = points / matchs >= 0.47
     dire(f"nouveau juge contre le précédent : {points / matchs:.1%} ± {2 * marge(0, matchs):.1%} sur {matchs} matchs, {'gardé' if garde else 'refusé'}")
     if garde:
         os.replace(neuf, DOSSIER / "juge.bin")
@@ -292,6 +302,7 @@ def main(minutes):
     fin_tours, numero = arret - min(0.25 * duree, 130 * 60), 0          # le reste pour la finale
     while time.time() < fin_tours:
         tournoi(min(time.time() + min(TOUR, 0.2 * duree), fin_tours), resultats, garder, cerveau, vivier)
+        matchs_rapides(min(12, 0.04 * minutes), cerveau)
         noyau.SetPriorityClass(ctypes.c_void_p(-1), priorite()[0])
         numero += 1
         try:
