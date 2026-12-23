@@ -122,7 +122,7 @@ Ce qu'on peut faire :
 | `ia/revue.py`, `static/mes-matchs.js`, `static/remarques.js` | Revoir un match contre lui, et noter un coup bizarre |
 | `static/jugement.js`, `ia/noter.py` | La note qu'il donne à tes manches, sur le site et pour tous tes matchs d'un coup |
 | `ia/nuit_reflexion.py`, `ia/nuit-reflexion.bat` | Une nuit pour trouver comment mieux réfléchir et mieux juger. Résultat : `ia/resultats/reflexion/journal.txt` |
-| `ia/decks_faibles.py` | Cherche de bons decks avec les troupes que Kregg laisse dans l'ombre, pendant cette nuit |
+| `ia/decks_faibles.py` | Essaie chaque unité avec toutes les autres et chaque Gear, pour trouver des synergies, pendant cette nuit |
 | `ia/examen.py` | Son examen : rejouer les manches de tes vrais matchs |
 | `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
 | `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |

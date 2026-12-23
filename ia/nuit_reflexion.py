@@ -5,7 +5,7 @@
 
 Des tours d'environ 50 minutes, tant qu'il reste du temps :
 1. Un tournoi : plusieurs façons de réfléchir affrontent celle d'aujourd'hui. Les meilleures jouent plus.
-   Un match sur deux, un deck de troupes faibles affronte un deck de la meta (decks_faibles.py). Les autres : meta ou hasard.
+   Un match sur quatre, un deck à essayer affronte un deck de la meta (decks_faibles.py). Les autres : meta ou hasard.
 2. Son « juge » (ses chances après un combat) réapprend avec tous ces matchs, sur les cartes à l'endroit et retournées.
    Il remplace l'ancien pour la suite de la nuit seulement s'il se trompe moins et ne perd pas nettement contre lui.
 À la fin : ce que coûtent les améliorations pas débloquées (manques.py), puis une finale contre le Kregg du site.
@@ -117,7 +117,7 @@ def tournoi(fin, resultats, garder, cerveau, vivier):
         facon = max(FACONS, key=espoir)
         numero = sum(r["blocs"] for r in resultats.values())
         lecons = DOSSIER / f"lecons-{numero:04d}.bin"
-        r = rencontre(f"{cerveau}@{facon}", f"{cerveau}@{ACTUELLE}", BLOC, 10_000 + numero, lecons, vivier)
+        r = rencontre(f"{cerveau}@{facon}", f"{cerveau}@{ACTUELLE}", BLOC, 10_000 + numero, lecons, vivier if numero % 2 else None)
         t = resultats.setdefault(facon, {"matchs": 0, "points": 0.0, "blocs": 0, "secondes": 0.0, "confiance": [0.0] * 4})
         t["blocs"] += 1
         if r:
@@ -233,7 +233,7 @@ def nouveau_juge(minutes, depart_juge=SITE):
     return DOSSIER / "candidat.bin"
 
 
-def finale(meilleure, neuf, vivier):
+def finale(meilleure, neuf):
     """Des matchs jusqu'à l'heure d'arrêt : la meilleure façon seule, puis avec le nouveau juge."""
     duels = [(f"{SITE}@{meilleure}", f"{SITE}@{ACTUELLE}", "la meilleure façon contre l'actuelle")]
     if neuf:
@@ -242,7 +242,7 @@ def finale(meilleure, neuf, vivier):
     totaux, pertes, tour = [[0.0, 0] for _ in duels], [[0] * 4 for _ in duels], 0
     while reste():
         t = totaux[tour % len(duels)]
-        r = rencontre(*duels[tour % len(duels)][:2], BLOC, 900_000 + tour, vivier=vivier)      # des matchs jamais joués dans le tournoi
+        r = rencontre(*duels[tour % len(duels)][:2], BLOC, 900_000 + tour)      # des matchs jamais joués dans le tournoi
         if r:
             t[0], t[1] = t[0] + r["gagnes"] * BLOC, t[1] + BLOC
             pertes[tour % len(duels)] = [x + y for x, y in zip(pertes[tour % len(duels)], r["gaches"][0])]
@@ -327,7 +327,7 @@ def main(minutes):
             neuf = cerveau
     meilleure = choisir(resultats)
     dire(f"meilleure façon : {meilleure}")
-    finale(meilleure, neuf, vivier)
+    finale(meilleure, neuf)
     vivier.bilan(dire)
     dire("=== terminé")
 
