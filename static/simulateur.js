@@ -815,7 +815,9 @@
       document.body.classList.toggle("facon-jeu", jeu);
       charger({ carte: ev.data.carte, equipes: ev.data.equipes });
       premierCamp = ev.data.premier;
-      const attendre = () => (moteurPret ? el("lancer").click() : setTimeout(attendre, 100));
+      // Les images d'abord (3 s au plus) : sinon les unités apparaissent un instant avec leurs initiales.
+      const debut = Date.now(), adresses = equipes.flatMap((a) => [jeu && PAGE.unites[a.nom].rendu || PAGE.unites[a.nom].image, a.gear && PAGE.gears[a.gear].image]).filter(Boolean);
+      const attendre = () => (moteurPret && (adresses.filter((x) => !photo(x)).length === 0 || Date.now() - debut > 3000) ? el("lancer").click() : setTimeout(attendre, 60));
       attendre();
     });
     window.addEventListener("load", () => prevenir("pret"));
