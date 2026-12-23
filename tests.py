@@ -1333,7 +1333,7 @@ class TestDonneesKregg(unittest.TestCase):
 
     def test_il_s_appelle_kregg(self):
         dossier = Path(__file__).parent
-        for fichier in [*dossier.glob("templates/*.html"), *dossier.glob("static/*.js")]:
+        for fichier in [*dossier.glob("templates/*.html"), *dossier.glob("static/*.js"), self.DOSSIER / "general.json"]:
             self.assertIsNone(re.search(r"\b[lL]['’]IA\b|Lorelei", fichier.read_text(encoding="utf-8")), fichier.name)
 
 
