@@ -2,8 +2,11 @@
 // Et tes matchs passés, gardés dans ton navigateur : rien n'est envoyé.
 const mesMatchs = {
   lire() { try { const l = JSON.parse(localStorage.getItem("mes-matchs")); return Array.isArray(l) ? l : []; } catch { return []; } },
-  ajouter(match) {
-    let l = [...this.lire(), match].slice(-400);
+  // Garde le match, ou le remplace s'il y est déjà : il est enregistré après chaque manche et chaque remarque.
+  garder(match) {
+    const tous = this.lire(), i = tous.findIndex((m) => m.date === match.date);
+    if (i >= 0) tous[i] = match; else tous.push(match);
+    let l = tous.slice(-400);
     while (l.length) { try { localStorage.setItem("mes-matchs", JSON.stringify(l)); return; } catch { l = l.slice(Math.ceil(l.length / 2)); } }   // plus de place : on oublie les plus vieux
   },
 };
@@ -101,7 +104,7 @@ function avantMatch(PAGE, creer, image, lancer) {
     retenir();
     const plein = !deck.unites.includes(null), trop = depart() > PAGE.energie, pret = plein && !trop && deck.gears.length === 2;
     const probleme = deckKregg ? "" : !suffit(siennes) ? "Il lui faut au moins 6 unités et 2 Gears." : deuxMoinsCheres(siennes.unites) > PAGE.energie ? `Il lui faut deux unités de départ à ${PAGE.energie} d'énergie au plus.` : "";
-    const matchs = mesMatchs.lire(), points = (g) => matchs.filter((x) => x.gagnant === g).length;
+    const matchs = mesMatchs.lire(), points = (g) => matchs.filter((x) => !x.en_cours && x.gagnant === g).length;
     const basculer = (nom) => { const i = deck.unites.indexOf(nom); if (i >= 0) deck.unites[i] = null; else deck.unites[deck.unites.indexOf(null)] = nom; montrer(); };
     const changerGear = (g) => { deck.gears = deck.gears.includes(g) ? deck.gears.filter((x) => x !== g) : [...deck.gears, g].slice(-2); montrer(); };
     const cartes = creer("select", { onchange: () => { carte = cartes.value; montrer(); } }, ...[["", "Au hasard"], ...Object.keys(PAGE.cartes).map((c) => [c, c])].map(([v, texte]) => creer("option", { value: v, selected: v === carte }, texte)));

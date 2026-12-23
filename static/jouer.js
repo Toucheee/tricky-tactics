@@ -256,22 +256,40 @@
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
     e = r.etat;
     manches.push(r);
-    match.manches.push({ gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances });
+    match.manches.push({ gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances,
+      coups_kregg: r.pensee.plans.flatMap((p) => p.phrases), compares: r.pensee.plans[r.pensee.plans.length - 1].compares });
     gestes = [];
-    if (e.fini) mesMatchs.ajouter({ ...match, gagnant: e.gagnant });
-    else penser(r.situation);                       // il prépare déjà la manche suivante
+    match.en_cours = !e.fini;
+    match.gagnant = e.gagnant;
+    garder();
+    if (!e.fini) penser(r.situation);                       // il prépare déjà la manche suivante
     el("vu").hidden = true;
     el("film").hidden = false;
     await filmPret;
     el("film").contentWindow.postMessage({ carte: match.carte, equipes: r.combat.equipes, premier: r.combat.premier }, location.origin);
     const suite = boutonIcone("suite", "Continuer", { id: "suite", onclick: apresCombat });
-    el("apres").replaceChildren(suite);
+    el("apres").replaceChildren(creer("div", { className: "barre" }, suite, boutonIcone("drapeau", "Ce combat est bizarre ? Montre le moment", { onclick: noterMoment }, "Remarque")), creer("div", { id: "moments" }));
     el("apres").hidden = false;
     message("Regarde le combat, puis continue.");
   };
 
+  const garder = () => mesMatchs.garder(match);
+
+  // Une remarque sur le combat : on le met en pause, et on retient à quel moment il en était.
+  function noterMoment() {
+    const film = el("film").contentDocument, manche = match.manches[match.manches.length - 1];
+    if (film.getElementById("lancer").title === "Pause") film.getElementById("lancer").click();
+    const temps = Number(film.getElementById("temps").value), ferme = () => montrerMoments(manche);
+    montrerMoments(manche);
+    el("moments").prepend(remarques.formulaire(creer, `À ${(temps / 1000).toFixed(1).replace(".", ",")} s du combat`, "", (commentaire) => { remarques.ecrire(manche, { temps, commentaire }); garder(); ferme(); }, ferme));
+  }
+  function montrerMoments(manche) {
+    el("moments").replaceChildren(...(manche.remarques || []).filter((r) => r.temps !== undefined).map((r) =>
+      creer("p", { className: "ma-remarque" }, creer("b", {}, `${(r.temps / 1000).toFixed(1).replace(".", ",")} s `), r.commentaire)));
+  }
+
   function apresCombat() {
-    const r = manches[manches.length - 1], n = manches.length;
+    const r = manches[manches.length - 1], n = manches.length, manche = match.manches[n - 1];
     const pourcent = (v) => Math.round(v * 100) + " %";
     const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
     const { plans } = r.pensee, { compares } = plans[plans.length - 1];
@@ -279,7 +297,7 @@
       creer("summary", {}, `Manche ${n} ${fin} : ce que Kregg a fait`),
       creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après lui avant ce combat. ",
         creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
-      creer("ol", {}, ...plans.flatMap((p) => p.phrases.map((texte) => creer("li", {}, texte)))),
+      creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder))),
       ...(compares.length > 1 ? [creer("p", { className: "aide" }, "Les achats qu'il a comparés avec ses dernières cartes :"),
         creer("table", { className: "liste compares" }, ...compares.map(([texte, c], i) => creer("tr", { className: i ? "" : "choisi" },
           creer("td", {}, texte), creer("td", {}, pourcent(c)))))] : [])));
