@@ -3,6 +3,7 @@
     python examen.py                         le cerveau du site (resultats/tous/cerveau.bin)
     python examen.py version-0143.bin ...    d'autres cerveaux de resultats/tous
     python examen.py --reflechit ...         en réfléchissant (plus lent), au lieu de l'instinct
+    python examen.py --reglages=6,3,1,1,0    en réfléchissant avec ces réglages : finalistes, malins, prévoit, logique, marge
 
 Mets les fichiers téléchargés sur « Jouer contre Kregg » dans ia/resultats/mes-matchs/. Avant chaque manche, il
 reçoit la situation du vrai match, avec des cartes tirées au hasard, et ne sait pas ce que tu vas poser. La note
@@ -52,13 +53,15 @@ def manche(ia, note, numero, carte, reglages, tirages):
     return points / tirages / 2
 
 
-def examen(fichier, reglages=(0, 0, 0), tirages=TIRAGES, fils=4):
+def examen(fichier, reglages=(0, 0, 0), tirages=TIRAGES, fils=4, plus=()):
     """Rend [(match, manche, Kregg l'avait gagnée, sa part de combats gagnés)]."""
     poids, regles = np.fromfile(fichier, "<f4"), tous.regles().tolist()
     cartes = monde.stockage.lire_json("cartes.json", {})
     def une(k):
         i, note, n = k
-        r = manche(moteur.Ia(regles, poids), note, n, cartes[note["carte"]], reglages, tirages)
+        ia = moteur.Ia(regles, poids)
+        ia.regler(*plus)
+        r = manche(ia, note, n, cartes[note["carte"]], reglages, tirages)
         return i + 1, n + 1, note["manches"][n]["gagnant"] == 1, r
     questions = [(i, note, n) for i, note in enumerate(mes_matchs()) for n in range(len(note["manches"]))]
     with ThreadPoolExecutor(fils) as equipe:
@@ -67,9 +70,10 @@ def examen(fichier, reglages=(0, 0, 0), tirages=TIRAGES, fils=4):
 
 if __name__ == "__main__":
     noms = [a for a in sys.argv[1:] if not a.startswith("--")] or ["cerveau.bin"]
-    reflechit = "--reflechit" in sys.argv
+    plus = [tuple(map(int, a.split("=")[1].split(","))) for a in sys.argv if a.startswith("--reglages=")]
+    reflechit = "--reflechit" in sys.argv or bool(plus)
     for nom in noms:
-        r = examen(tous.DOSSIER / nom, REFLEXION if reflechit else (0, 0, 0), 12 if reflechit else TIRAGES)
+        r = examen(tous.DOSSIER / nom, REFLEXION if reflechit else (0, 0, 0), 12 if reflechit else TIRAGES, plus=plus[0] if plus else ())
         ratees = [x[3] for x in r if not x[2]]
         print(f"{nom} : {np.mean([x[3] for x in r]):.0%} des combats, et {np.mean(ratees):.0%} sur les {len(ratees)} manches qu'il avait perdues")
         for i in sorted({x[0] for x in r}):

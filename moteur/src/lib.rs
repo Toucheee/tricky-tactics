@@ -239,7 +239,7 @@ pub extern "C" fn reserver(octets: usize) -> *mut u8 {
 pub unsafe extern "C" fn preparer(regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32) -> *mut Ia {
     let regles = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
     match reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) {
-        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0, bloques: [0; 6] })),
+        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0, bloques: [0; 6], plus: Default::default() })),
         None => std::ptr::null_mut(),
     }
 }
@@ -251,6 +251,44 @@ pub struct Ia {
     camp: usize,
     /// Les améliorations qu'il n'a pas (voir jeu::Joueur).
     bloques: [u8; 6],
+    /// Les réglages facultatifs de « reflechir » (voir « regler »).
+    plus: recherche::Reglages,
+}
+
+/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes).
+///
+/// # Safety
+/// ia vient de « preparer ».
+#[no_mangle]
+pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32) {
+    (*ia).plus = recherche::Reglages {
+        finalistes: finalistes as usize, malins: malins as usize, prevoit: prevoit != 0, logique: logique != 0,
+        marge: marge as f32 / 100.0, ..Default::default()
+    };
+}
+
+/// Les équipes que Kregg imagine en face. situation : comme « reflechir ». Écrit chaque joueur à la suite (voir ecrire_joueur).
+///
+/// # Safety
+/// ia vient de « preparer », et les tableaux ont la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn imaginer(
+    ia: *const Ia, situation: *const i32, longueur: i32, adversaires: i32, graine: i32, sortie: *mut i32, place: i32,
+) -> i32 {
+    let ia = &*ia;
+    let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
+    let mut h = jeu::Hasard(graine as u64);
+    h.0 = h.suivant();
+    let p = lire_situation(ia, &mut || s.next().unwrap_or(0), &mut h);
+    let reglages = recherche::Reglages { adversaires: adversaires as usize, ..ia.plus };
+    let base = recherche::sans_secret(&p, &ia.regles, ia.camp);
+    let mut l = Vec::new();
+    for a in recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages).imaginer(&base, ia.camp, &mut h) {
+        ecrire_joueur(&mut l, &a.joueur);
+    }
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
 }
 
 /// Un nouveau match : 40 lettres de la carte (vue par le camp 0), le camp de Kregg, puis pour chaque camp
@@ -504,7 +542,7 @@ pub unsafe extern "C" fn reflechir(
     h.0 = h.suivant();
     let mut p = lire_situation(ia, &mut || s.next().unwrap_or(0), &mut h);
 
-    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize, ..Default::default() };
+    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize, ..ia.plus };
     let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages);
     // Aucun plan à essayer : il joue à l'instinct, puis relit ses places contre ces équipes (0 = sans relire).
     let etapes = if essais == 0 {

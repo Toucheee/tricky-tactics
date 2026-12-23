@@ -125,6 +125,21 @@ class Ia:
         finally:
             _lib.arreter(analyse)
 
+    def regler(self, finalistes=0, malins=0, prevoit=0, logique=0, marge=0):
+        """Les réglages facultatifs de « reflechir » : voir Reglages dans moteur/src/recherche.rs."""
+        _lib.regler(ctypes.c_void_p(self.ici), finalistes, malins, prevoit, logique, marge)
+
+    def imaginer(self, situation, adversaires, graine):
+        """Les équipes que Kregg imagine en face : pour chacune, ses unités (unité, case vue de son côté, arrivée cette manche)."""
+        n = _lib.imaginer(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(situation))(*situation), len(situation),
+                          adversaires, graine, self.sortie, len(self.sortie))
+        l, equipes, i = self.sortie[:n], [], 0
+        while i < n:
+            fin = i + 6 + 7 * l[i + 5]
+            equipes.append([(l[k], l[k + 1], bool(l[k + 4])) for k in range(i + 6, fin, 7)])
+            i = fin
+        return equipes
+
     def reflechir(self, situation, adversaires, essais, mains, graine):
         n = _lib.reflechir(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(situation))(*situation), len(situation),
                            adversaires, essais, mains, graine, self.sortie, len(self.sortie))

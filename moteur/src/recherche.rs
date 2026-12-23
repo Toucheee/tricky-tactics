@@ -347,7 +347,7 @@ impl<'a> Recherche<'a> {
     }
 
     /// Les équipes que l'adversaire pourrait poser.
-    fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
+    pub fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
         let autre = 1 - camp;
         // Ce que l'adversaire peut attendre de lui : ses unités déjà vues, avec d'autres cartes.
         let moi: Vec<Joueur> = (0..if self.reglages.malins > 1 { 8 } else { 0 }).map(|_| {
