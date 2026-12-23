@@ -28,7 +28,7 @@ BASE, TABLEAUX = DOSSIER / "lorelei.db", DOSSIER / "lorelei.npz"
 UNITES, GEARS = moteur.NOMS[:24], moteur.GEARS                       # GEARS[0] = aucun
 CARTES = monde.stockage.lire_json("cartes.json", {})
 GENRES = ["prêt", "relancer", "poser", "améliorer", "gear", "déplacer", "jeter"]
-FILS = 4                                                             # l'entraînement passe avant
+FILS = int(os.environ.get("FILS", 4))                                   # peu, car l'entraînement passe avant ; FILS=10 quand il est fini
 
 COUP = [("genre", "u1"), ("unite", "u1"), ("quoi", "u1")]
 FORMATS = {                                                          # les cinq tableaux de carnet.rs

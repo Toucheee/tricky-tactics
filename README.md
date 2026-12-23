@@ -121,6 +121,16 @@ pensées, matchs commentés, évolution, et un laboratoire pour poser ses propre
   encore pareil. Ce n'est pas elle qui les écrit.
 - Ces chiffres décrivent **son** jeu dans le simulateur, pas celui des vrais joueurs.
 
+Sa première nuit (22 au 23/12/2026, 8 heures, 28,8 millions de matchs, version 143), à l'instinct des deux côtés :
+
+| Contre | Matchs gagnés | Matchs mesurés |
+|---|---|---|
+| La version 7 (après 1,1 million de matchs) | 70 % | 3 000 |
+| La version 72 (milieu de la nuit) | 55 % | 3 000 |
+| La version 23 du cerveau Lineup, sur son seul deck | 15 % | 1 000 |
+
+Elle progresse encore, mais lentement. Sur Lineup, le cerveau spécialisé reste donc celui du site.
+
 Les outils (PyTorch pour carte graphique NVIDIA, numpy) sont dans un dossier à part : `tricky-ia-gpu`, dans le dossier de
 l'utilisateur. Le moteur demande Rust (https://rustup.rs).
 Elle joue bien **dans le simulateur** : si le simulateur se trompe, elle apprend l'erreur aussi.
