@@ -103,12 +103,15 @@ class Match:
     def remplir(self, joueur):
         """Les places vides reçoivent une carte au hasard parmi les 6 du deck.
 
-        Filmé : la même carte peut sortir deux fois, et une unité déjà au maximum aussi.
-        Supposé : les 6 cartes ont la même chance.
+        Filmé : la même carte peut sortir deux fois. Une unité qui a déjà ses 2 améliorations ne sort
+        plus : 0 fois sur 45 cartes, dans 4 matchs du 23/12/2026.
+        Supposé : les autres cartes ont la même chance.
         """
+        finies = [u["nom"] for u in joueur.unites if len(u["tiers"]) >= MAX_TIERS]
+        cartes = [nom for nom in joueur.deck["unites"] if nom not in finies] or joueur.deck["unites"]
         for i in range(CARTES):
             if joueur.main[i] is None:
-                joueur.main[i] = joueur.deck["unites"][self.hasard(6)]
+                joueur.main[i] = cartes[self.hasard(len(cartes))]
 
     def acheter(self, camp, place, x, y, joueur=None):
         """Pose l'unité d'une carte."""

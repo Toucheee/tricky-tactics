@@ -85,7 +85,7 @@ Ce qu'on peut faire :
 
 - **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés.
   Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
-- **Garder ses matchs contre lui** : ils restent dans le navigateur. « Télécharger mes matchs » en fait un fichier à étudier.
+- **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, neuf pastilles (de Brillant à Blunder) et un drapeau pour un commentaire.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.

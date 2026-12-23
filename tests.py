@@ -1122,6 +1122,19 @@ class TestMatch(unittest.TestCase):
         j = m.joueurs[0]
         self.assertEqual((j.energie, j.relances, j.main), (energie, relances, self.noms(main)))
 
+    def test_une_unite_finie_ne_sort_plus(self):
+        """Filmé le 23/12/2026 : avec ses 2 améliorations, sa carte ne sort plus (0 fois sur 45)."""
+        d = self.deck(["Farmer", "Lobber", "Woodcarver", "Haymaker", "Scarecrow", "Garden Gnome"], ["piranha", "strawman"])
+        m = Match(self.stats, self.couts, self.cartes["Classic"], [d, d], random.Random(3).randrange)
+        j = m.joueurs[0]
+        j.unite("Farmer")["tiers"], j.unite("Lobber")["tiers"] = [1, 3], [2]
+        vues = set()
+        for _ in range(200):
+            j.main = [None] * 3
+            m.remplir(j)
+            vues.update(j.main)
+        self.assertEqual(vues, set(d["unites"]) - {"Farmer"})
+
     def test_match_filme_perdu(self):
         """Filmé le 22/12/2026 sur Lineup : même énergie, mêmes relances, mêmes cartes à chaque manche."""
         m = self.match_filme("Lineup", ["Lobber", "Farmer", "Leafblower", "Garden Gnome", "Haymaker", "Herbalist"],
@@ -1179,7 +1192,7 @@ class TestMatch(unittest.TestCase):
         m = self.match_filme("Beaver Hideout", ["Farmer", "Archer", "Haymaker", "Dart Thrower", "Scarecrow", "Garden Gnome"],
                              ["spicy_pepper", "honey_band_aid"],
                              "Scarecrow Scarecrow Gnome  Archer Haymaker Dart  Dart Archer  Farmer Gnome "
-                             "Dart Farmer Scarecrow  Haymaker Haymaker Gnome  Scarecrow  Farmer Farmer")
+                             "Dart Farmer Scarecrow  Haymaker Haymaker Gnome  Scarecrow  Gnome Gnome")      # les 2 dernières : après la fin, pas filmées
         self.verifier(m, 3, 3, "Scarecrow Scarecrow Gnome")
         self.assertEqual(m.terrain(1, 0, 7), "E")        # l'eau est à gauche pour le joueur d'en face
         m.relancer(0)

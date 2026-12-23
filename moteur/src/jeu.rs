@@ -164,10 +164,22 @@ impl Partie {
         p
     }
 
+    /// Filmé : une unité qui a déjà ses 2 améliorations ne sort plus.
     pub fn remplir(&mut self, camp: usize, h: &mut Hasard) {
-        for c in &mut self.joueurs[camp].main {
+        let j = &mut self.joueurs[camp];
+        let (mut cartes, mut combien) = ([0u8; 6], 0);
+        for nom in 0..6u8 {
+            if !j.equipe.liste().iter().any(|p| p.nom == nom && p.tiers.count_ones() >= MAX_TIERS) {
+                cartes[combien] = nom;
+                combien += 1;
+            }
+        }
+        if combien == 0 {
+            (cartes, combien) = ([0, 1, 2, 3, 4, 5], 6);
+        }
+        for c in &mut j.main {
             if *c >= 6 {
-                *c = h.entier(6) as u8;
+                *c = cartes[h.entier(combien as _) as usize];
             }
         }
     }
