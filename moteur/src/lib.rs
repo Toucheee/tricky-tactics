@@ -6,6 +6,7 @@ pub mod carnet;
 pub mod combat;
 pub mod entrainement;
 pub mod jeu;
+pub mod meta;
 pub mod recherche;
 pub mod relecture;
 pub mod reseau;

@@ -253,7 +253,7 @@ function zones({ points: lot, visible, quoi = "unité" }) {
       svg.append(p.image ? el("image", { x: x - t / 2, y: y - t / 2, width: t, height: t, href: p.image, ...infos }) : el("text", { x, y: y + 4, "text-anchor": "middle", class: "nom-serie cible", ...infos }, p.nom));
     }
     boite.replaceChildren(svg);
-    aide.textContent = insecable(officiel ? `Les vrais joueurs, du ${D.officiel.dates}, d'après l'équipe du jeu. Kregg ne s'en sert pas. À gauche, ce qui est peu joué : peut-être surtout par des habitués, donc à lire avec prudence.` : "Les combats de Kregg contre lui-même, avec les règles actuelles. La ligne verticale : l'usage si tout était joué autant.");
+    aide.textContent = insecable(officiel ? `Les vrais joueurs, du ${D.officiel.dates}, d'après l'équipe du jeu. Kregg s'en sert pour imaginer un deck qu'il ne connaît pas. À gauche, ce qui est peu joué : peut-être surtout par des habitués, donc à lire avec prudence.` : "Les combats de Kregg contre lui-même, avec les règles actuelles. La ligne verticale : l'usage si tout était joué autant.");
       };
   new ResizeObserver(() => { if (boite.clientWidth && boite.dataset.largeur !== String(boite.clientWidth)) { boite.dataset.largeur = boite.clientWidth; dessiner(); } }).observe(boite);
   return [el("div", { class: "filtres" }, choix([["kregg", "Kregg"], ["officiel", "Vrais joueurs"]], reglageZones.source, (v) => { reglageZones.source = v; dessiner(); }, "Quels chiffres")), aide, el("div", { class: "bloc" }, boite)];

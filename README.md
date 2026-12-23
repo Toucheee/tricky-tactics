@@ -104,6 +104,7 @@ Ce qu'on peut faire :
 | `ia/apprendre.py` | L'entraînement de l'instinct (PPO, sur la carte graphique) |
 | `ia/juger.py` | L'entraînement du juge |
 | `ia/manques.py` | Apprend au juge ce que coûtent les améliorations pas débloquées. À relancer (8 minutes) après chaque nouveau cerveau mis sur le site |
+| `ia/meta.py` | Écrit `moteur/src/meta.rs` : les cartes et les combos que Kregg s'attend à voir en face. À relancer après de nouveaux graphiques officiels ou de nouvelles données, puis refabriquer le moteur |
 | `ia/tous.py`, `moteur/src/tous.rs` | Le Kregg « toutes unités » : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
 | `moteur/src/recherche.rs` | La réflexion |
 | `moteur/src/analyse.rs` | L'analyse en direct du simulateur : il cherche sans s'arrêter et garde ses meilleures idées |
@@ -112,7 +113,7 @@ Ce qu'on peut faire :
 | `ia/modele.py` | Estime les chances d'un deck : unités, duos, duels, équilibre des rôles, Gears, carte |
 | `ia/pourquoi.py`, `static/donnees-pourquoi.js` | Explique un choix : ce qui change dans les combats avec et sans lui |
 | `moteur/src/relecture.rs` | Avant un combat, relit la place de ses unités neuves contre des équipes imaginées |
-| `donnees/officiel.json` | Les chiffres de vrais joueurs publiés par l'équipe du jeu (18 au 22 décembre 2026, et ceux d'avant), à titre indicatif. Kregg ne s'en sert pas |
+| `donnees/officiel.json` | Les chiffres de vrais joueurs publiés par l'équipe du jeu (18 au 22 décembre 2026, et ceux d'avant). Kregg s'en sert pour imaginer un deck qu'il ne connaît pas |
 | `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Données » qui les montrent |
 | `donnees/tags.json`, `ia/etiquettes.py` | Le rôle et les tags de chaque unité |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |

@@ -276,6 +276,7 @@
       prete = null;
       equipes.push(choisie);
     });
+    viderRecherche();                           // l'unité cherchée est posée : toute la liste revient
   }
 
   function deplacer(unite, x, y) {
@@ -314,9 +315,10 @@
       b.hidden = Boolean(mot) && !nom.includes(mot) && !(mot.length > 1 && court.includes(mot));
     });
   }
+  function viderRecherche() { if (chercheur.value) { chercheur.value = ""; filtrer(); } }
   chercheur.addEventListener("input", filtrer);
   chercheur.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { chercheur.value = ""; filtrer(); }
+    if (e.key === "Escape") viderRecherche();
     if (e.key === "Enter" && chercheur.value.trim() && trouvees()[0]) { armee = trouvees()[0].dataset.nom; choisie = prete = null; actualiser(); }
   });
 

@@ -1354,7 +1354,7 @@ class TestDonneesKregg(unittest.TestCase):
         self.assertGreater(r["sauves"], 2 * r["gaches"])
 
     def test_les_chiffres_des_vrais_joueurs(self):
-        """La page dit de quand ils datent, et que Kregg ne s'en sert pas."""
+        """La page dit de quand ils datent, et à quoi Kregg s'en sert."""
         o, general = stockage.lire_json("officiel.json", {}), self.lire("general")
         for chiffres in (o, o["avant"]):
             self.assertEqual(set(chiffres["unites"]), set(general["noms"]))
@@ -1363,7 +1363,7 @@ class TestDonneesKregg(unittest.TestCase):
                 self.assertAlmostEqual(sum(u for u, _ in chiffres[cle].values()), 100, delta=1.5)
         texte = (Path(__file__).parent / "static" / "graphiques.js").read_text(encoding="utf-8")
         self.assertIn("D.officiel.dates", texte)
-        self.assertIn("Kregg ne s'en sert pas", texte)
+        self.assertIn("Kregg s'en sert pour imaginer un deck", texte)
 
     def test_chaque_titre_de_colonne_s_explique(self):
         dossier = Path(__file__).parent
@@ -1645,6 +1645,12 @@ class TestPartieContreIA(unittest.TestCase):
             self.assertTrue(x["relu"])
             self.assertEqual(x["mobiles"], [] if x["fini"] else [0, 0, 0])
             self.assertEqual(x["attente"].startswith("Match"), x["fini"])
+
+    def test_meta_a_jour(self):
+        """Les decks que Kregg imagine suivent les derniers graphiques officiels et les derniers combos (python ia/meta.py)."""
+        sys.path.insert(0, str(Path(__file__).parent / "ia"))
+        import meta
+        self.assertEqual((Path(__file__).parent / "moteur" / "src" / "meta.rs").read_text(encoding="utf-8"), meta.texte())
 
     def test_stats_des_troupes(self):
         """Le bandeau du match : les PV au total, ce que les améliorations ont ajouté, et les bonus du Gear."""

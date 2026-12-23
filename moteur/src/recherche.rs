@@ -6,8 +6,8 @@
 //! 4. Il compare avec ce qu'il peut espérer en relançant ses cartes.
 
 use crate::jeu::*;
+use crate::meta;
 use crate::reseau::{prefere, tirer, Cerveau};
-use crate::tous::UNITES;
 
 #[derive(Clone, Copy, Default)]
 pub struct Reglages {
@@ -97,33 +97,58 @@ pub fn regles_du_match(r: &Regles, h: &mut Hasard) -> Regles {
     r
 }
 
-/// Les règles vues par un joueur qui ne connaît du deck d'en face que ce qui a été montré.
+/// Decks comparés pour en imaginer un, et importance des combos dans ce choix.
+const DECKS_COMPARES: usize = 8;
+const COMBOS: f32 = 4.0;
+
+/// Une carte au hasard. poids : à quel point chacune est jouée (voir meta.rs).
+fn selon_la_meta(poids: &[f32], permise: impl Fn(u8) -> bool, h: &mut Hasard) -> u8 {
+    let total: f32 = (0..poids.len()).filter(|&n| permise(n as u8)).map(|n| poids[n]).sum();
+    let mut reste = h.part() * total;
+    let mut choix = 0;
+    for n in (0..poids.len()).filter(|&n| permise(n as u8)) {
+        choix = n as u8;
+        reste -= poids[n];
+        if reste < 0.0 {
+            break;
+        }
+    }
+    choix
+}
+
+/// Ce que valent les duos et les couples unité + Gear d'un deck.
+fn combos(noms: &[u8; 6], gears: &[u8; 2]) -> f32 {
+    noms.iter().enumerate().map(|(i, &a)| {
+        gears.iter().map(|&g| meta::PORTEURS[a as usize][g as usize - 1]).sum::<f32>()
+            + noms[..i].iter().map(|&b| meta::DUOS[a as usize][b as usize]).sum::<f32>()
+    }).sum()
+}
+
+/// Les règles vues par un joueur qui ne connaît du deck d'en face que ce qui a été montré. Il s'attend à un deck de la meta :
+/// les cartes que les vrais joueurs utilisent, et plus souvent celles qui vont bien ensemble (Woodcarver et Frog Charm...).
 pub fn imaginer_deck(r: &Regles, vue: &Equipe, camp: usize, h: &mut Hasard) -> Regles {
     let mut r = r.clone();
-    let montres: Vec<u8> = vue.liste().iter().map(|p| p.nom).collect();
-    let gears: Vec<u8> = vue.liste().iter().filter(|p| p.gear > 0).map(|p| p.gear - 1).collect();
-    let mut noms: Vec<u8> = montres.iter().map(|&i| r.noms[camp][i as usize]).collect();
-    for i in (0..6).filter(|i| !montres.contains(i)) {
-        let nom = loop {
-            let n = h.entier(UNITES) as u8;
-            if !noms.contains(&n) {
-                break n;
-            }
-        };
-        noms.push(nom);
-        r.noms[camp][i as usize] = nom;
-        r.couts[camp][i as usize] = r.tarifs[nom as usize];
+    let montres = vue.liste().iter().fold(0u8, |m, p| m | 1 << p.nom);
+    let poses = vue.liste().iter().filter(|p| p.gear > 0).fold(0u8, |m, p| m | 1 << (p.gear - 1));
+    let mut mieux = (f32::MIN, r.noms[camp], r.gears[camp]);
+    for _ in 0..DECKS_COMPARES {
+        // On efface d'abord ce qui est caché, pour ne rien en savoir.
+        let mut noms: [u8; 6] = std::array::from_fn(|i| if montres >> i & 1 == 1 { r.noms[camp][i] } else { 255 });
+        let mut gears: [u8; 2] = std::array::from_fn(|g| if poses >> g & 1 == 1 { r.gears[camp][g] } else { 0 });
+        for i in (0..6).filter(|i| montres >> i & 1 == 0) {
+            noms[i] = selon_la_meta(&meta::UNITES, |n| !noms.contains(&n), h);
+        }
+        for g in (0..2).filter(|g| poses >> g & 1 == 0) {
+            gears[g] = selon_la_meta(&meta::GEARS, |n| !gears.contains(&(n + 1)), h) + 1;
+        }
+        // Un peu de hasard dans la note : les decks sans combo restent possibles.
+        let note = COMBOS * combos(&noms, &gears) - (-h.part().max(1e-6).ln()).max(1e-6).ln();
+        if note > mieux.0 {
+            mieux = (note, noms, gears);
+        }
     }
-    // On efface d'abord ses Gears cachés, pour ne rien en savoir.
-    (0..2u8).filter(|g| !gears.contains(g)).for_each(|g| r.gears[camp][g as usize] = 0);
-    for g in (0..2u8).filter(|g| !gears.contains(g)) {
-        r.gears[camp][g as usize] = loop {
-            let n = h.entier(11) as u8 + 1;
-            if r.gears[camp][1 - g as usize] != n {
-                break n;
-            }
-        };
-    }
+    (r.noms[camp], r.gears[camp]) = (mieux.1, mieux.2);
+    r.couts[camp] = mieux.1.map(|nom| r.tarifs[nom as usize]);
     r
 }
 
@@ -944,5 +969,39 @@ impl Etape {
         }
         faire(&mut m, if self.relance { RELANCER } else { PRET });
         liste
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Face à un deck inconnu, il s'attend aux combos forts bien plus souvent que le hasard (8 %), sans oublier les autres decks.
+    #[test]
+    fn decks_de_la_meta() {
+        let (woodcarver, juggernut, grenouille, mut h) = (5, 15, 2, Hasard(7));
+        let r = Regles { fiches: Vec::new(), carte: vec![b'.'; 40], noms: [[0, 1, 2, 3, 4, 6]; 2], couts: [[2; 6]; 2], gears: [[1, 3]; 2],
+                         deck_cache: true, tarifs: (0..24).collect(), cartes: Vec::new() };
+        let mut vue = Equipe { nombre: 1, ..Default::default() };
+        let (mut combos, mut vues) = (0, [0; 24]);
+        for _ in 0..20000 {
+            let d = imaginer_deck(&r, &Equipe::default(), 1, &mut h);
+            combos += ((d.noms[1].contains(&woodcarver) || d.noms[1].contains(&juggernut)) && d.gears[1].contains(&grenouille)) as usize;
+            for (i, n) in d.noms[1].into_iter().enumerate() {
+                vues[n as usize] += 1;
+                assert!(!d.noms[1][..i].contains(&n) && d.couts[1][i] == n as i32);
+            }
+            assert!(d.gears[1][0] != d.gears[1][1] && d.gears[1].iter().all(|g| (1..12).contains(g)));
+            assert_eq!(d.noms[0], r.noms[0]);
+        }
+        println!("combos : {combos} sur 20000, cartes : {vues:?}");
+        assert!((3000..4500).contains(&combos));
+        assert!(vues.iter().all(|&n| n > 100));
+        // Ce qui a été montré ne change jamais.
+        vue.pieces[0] = Piece { nom: 3, gear: 2, ..Default::default() };
+        for _ in 0..500 {
+            let d = imaginer_deck(&r, &vue, 1, &mut h);
+            assert!(d.noms[1][3] == 3 && d.gears[1][1] == 3);
+        }
     }
 }
