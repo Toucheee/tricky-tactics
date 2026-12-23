@@ -1,7 +1,14 @@
 // Avant un match contre Kregg : la carte, ton deck, tes decks enregistrés, et les cartes que Kregg a le droit d'utiliser.
 // Et tes matchs passés, gardés dans ton navigateur : rien n'est envoyé.
 const mesMatchs = {
-  lire() { try { const l = JSON.parse(localStorage.getItem("mes-matchs")); return Array.isArray(l) ? l : []; } catch { return []; } },
+  lire() {
+    let l;
+    try { l = JSON.parse(localStorage.getItem("mes-matchs")); } catch { /* illisible */ }
+    if (!Array.isArray(l)) return [];
+    // L'ancienne pastille « Perte de tempo » (la croix) est maintenant une « Imprécision ».
+    for (const m of l) for (const manche of m?.manches || []) for (const r of manche.remarques || []) if (r.note === "tempo") r.note = "imprecision";
+    return l;
+  },
   // Garde le match, ou le remplace s'il y est déjà : il est enregistré après chaque manche et chaque remarque.
   // Un match qui change redevient « nouveau » pour le prochain téléchargement.
   garder(match, nouveau = true) {

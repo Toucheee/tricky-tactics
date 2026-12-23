@@ -294,13 +294,20 @@
 .p-scolaire, .p-scolaire:hover { background: #92683a; }
 .p-tricky, .p-tricky:hover { background: #8a4fd0; }
 .p-imprecision, .p-imprecision:hover { color: #000; background: #f0bf2c; }
-.p-tempo, .p-tempo:hover { font-size: 19px; background: #d4213d; }
 .p-blunder, .p-blunder:hover { color: #000; background: #ff7a2e; }
 .legende-pastilles ul { margin: 6px 0; padding: 0; list-style: none; }
 .legende-pastilles li { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
 .coup-kregg { margin-bottom: 5px; }
 .remarque { margin: 6px 0 10px; padding: 8px 10px; background: var(--panneau); border-left: 5px solid var(--jaune); }
 .remarque textarea { margin: 5px 0; }
+.jugement { margin: 0 0 12px; padding: 8px 10px; background: var(--panneau); }
+.jugement p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; }
+.jugement p b { font: 18px "Lilita One", Verdana, sans-serif; }
+.jugement p span:last-child { flex: 1 1 100%; }
+.jugement ul { margin: 6px 0 0; padding-left: 20px; }
+.jugement .variantes { margin-top: 8px; }
+.jugement .variantes button { margin: 0; background: #34405a; }
+#manches .pastille { width: 18px; height: 18px; margin-left: 5px; font-size: 10px; vertical-align: 1px; }
 .ma-remarque { display: block; margin: 2px 0 6px; padding: 5px 9px; font-style: normal; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panneau); border-left: 5px solid var(--jaune); }
 /* Mes matchs */
 #revoir[hidden] { display: none; }

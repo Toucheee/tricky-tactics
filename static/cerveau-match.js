@@ -51,6 +51,12 @@ const ORDRES = {
       return [g, total ? pv / total : 0];
     });
   },
+  // Compare une manche déjà jouée à ce qu'il aurait trouvé (voir jugement.js).
+  juger({ situation, reglages: [adversaires, essais, juges] }) {
+    const n = rust.juger_manche(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, juges, Math.floor(Math.random() * 2 ** 31), sortie, PLACE);
+    if (n > PLACE) throw new Error("réponse trop longue");
+    return [...new Int32Array(rust.memory.buffer, sortie, n)];
+  },
   reflechir({ situation, reglages: [adversaires, essais, mains] }) {
     const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);
     const n = rust.reflechir(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, graine, sortie, PLACE);

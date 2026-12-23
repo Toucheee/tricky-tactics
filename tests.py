@@ -1550,6 +1550,34 @@ class TestPartieContreIA(unittest.TestCase):
             if n:                                      # ce qui a déjà combattu ne bouge plus
                 self.assertEqual({u["nom"]: (u["x"], u["y"]) for u in c["equipe"] if u["nom"] in anciennes}, anciennes)
 
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_noter_une_manche(self):
+        """Tes gestes enregistrés redonnent ton équipe, et la note compare trois plans jouables."""
+        partie, ia = self.partie, self.kregg()
+        etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": 5})))
+        gestes = []
+
+        def faire(*action):
+            nonlocal etat
+            gestes.append([etat["main"], etat["energie"], list(action)])
+            etat = json.loads(partie.agir(json.dumps(action)))
+        faire("deplacer", etat["unites"][0]["nom"], *etat["libres"][-1])
+        faire("relancer")                               # la dernière relance : seule la fin donne les cartes
+        fin = etat["main"]
+        equipe = partie.m.equipe(0)
+        manche = {"gestes": gestes, "fin": fin, "equipes": equipe + partie.m.equipe(1), "premier": 0, "gagnant": 1}
+        toi, lui = self.depart["decks"]
+        question = {"match": {"toi": toi, "kregg": lui, "manches": [manche]}, "numero": 0, **{cle: self.depart[cle] for cle in ("stats", "couts", "carte")}}
+        nombres = json.loads(partie.a_noter(json.dumps(question)))
+        self.assertEqual((partie.m.equipe(0), partie.m.joueurs[0].main), (equipe, fin))
+        ia.nouveau_match(self.depart["carte"], self.depart["decks"], camp=0)
+        joue, place, trouve = json.loads(partie.jugement(json.dumps(list(ia.juger(nombres, 8, 60, 40, 3)))))
+        self.assertEqual((joue["equipe"], joue["gain"], joue["hasard"]), (equipe, 0, 0))
+        self.assertEqual(sorted(u["nom"] for u in place["equipe"]), sorted(u["nom"] for u in equipe))      # mêmes achats
+        for plan in (place, trouve):
+            cases = [(u["x"], u["y"]) for u in plan["equipe"]]
+            self.assertTrue(len(set(cases)) == len(cases) and all(y >= 4 for _, y in cases))
+
     def test_la_page_et_le_modele_des_decks_parlent_des_memes_unites(self):
         general = json.loads((Path(__file__).parent / "static" / "ia" / "donnees" / "general.json").read_text(encoding="utf-8"))
         self.assertEqual((general["noms"], general["gears"]), (moteur.NOMS[:24], moteur.GEARS[1:]))

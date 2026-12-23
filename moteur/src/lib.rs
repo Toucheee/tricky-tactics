@@ -185,7 +185,7 @@ pub unsafe extern "C" fn generer_conseils(
         return -1;
     };
     let n: Vec<usize> = std::slice::from_raw_parts(reglages, 5).iter().map(|&v| v as usize).collect();
-    let choix = recherche::Reglages { adversaires: n[0], essais: n[1], mains: n[2] };
+    let choix = recherche::Reglages { adversaires: n[0], essais: n[1], mains: n[2], ..Default::default() };
     let octets = entrainement::conseils(&r, &cerveau, matchs as usize, graine as u64, fils as usize, choix, n[3], n[4]);
     let taille = if cerveau.general() { entrainement::LECON_GENERALE } else { entrainement::LECON };
     let n = (octets.len() / taille).min(place as usize);
@@ -301,6 +301,85 @@ pub unsafe extern "C" fn choisir_depart(ia: *const Ia, graine: i32) -> i32 {
     mieux.1
 }
 
+fn lire_equipe(lire: &mut dyn FnMut() -> i32) -> jeu::Equipe {
+    let mut e = jeu::Equipe { nombre: lire() as usize, ..Default::default() };
+    for u in e.liste_mut() {
+        *u = jeu::Piece {
+            nom: lire() as u8, case: lire() as u8, tiers: lire() as u8, gear: lire() as u8,
+            neuve: lire() != 0, offerte: lire() != 0, gear_neuf: lire() != 0,
+        };
+    }
+    e
+}
+
+/// Le match tel que Kregg le connaît, à partir des nombres de « situation » (ia/reflexion.py).
+fn lire_situation(ia: &Ia, lire: &mut dyn FnMut() -> i32, h: &mut jeu::Hasard) -> jeu::Partie {
+    let (camp, autre) = (ia.camp, 1 - ia.camp);
+    let mut p = jeu::Partie::nouvelle(&ia.regles, h);
+    p.manche = lire();
+    p.jouees = lire() as usize;
+    for i in 0..5 {
+        p.resultats[i] = match lire() {
+            0 => camp as i8,
+            1 => autre as i8,
+            _ => -1,
+        };
+    }
+    let j = &mut p.joueurs[camp];
+    (j.coeurs, j.energie, j.relances) = (lire(), lire(), lire());
+    j.main = [lire() as u8, lire() as u8, lire() as u8];
+    j.equipe = lire_equipe(lire);
+    p.joueurs[autre].coeurs = lire();
+    p.vus[autre] = lire_equipe(lire);
+    p.joueurs[autre].equipe = p.vus[autre];
+    p
+}
+
+/// Un joueur en nombres (voir « joueur » dans ia/reflexion.py).
+fn ecrire_joueur(l: &mut Vec<i32>, j: &jeu::Joueur) {
+    l.extend([j.energie, j.relances, j.main[0] as i32, j.main[1] as i32, j.main[2] as i32, j.equipe.nombre as i32]);
+    for u in j.equipe.liste() {
+        l.extend([u.nom as i32, u.case as i32, u.tiers as i32, u.gear as i32, u.neuve as i32, u.offerte as i32, u.gear_neuf as i32]);
+    }
+}
+
+/// Note une manche déjà jouée (voir recherche::juger). situation : comme « reflechir », puis le joueur après ses
+/// achats (énergie, relances, 3 cartes, équipe). Écrit, pour chacun des trois plans : ses chances sur 1000, ce
+/// qu'il gagne sur le plan joué et l'incertitude de cet écart (sur 10000), puis le joueur.
+///
+/// # Safety
+/// ia vient de « preparer », et les tableaux ont la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn juger_manche(
+    ia: *const Ia, situation: *const i32, longueur: i32, adversaires: i32, essais: i32, juges: i32, graine: i32,
+    sortie: *mut i32, place: i32,
+) -> i32 {
+    let ia = &*ia;
+    let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
+    let mut lire = || s.next().unwrap_or(0);
+    let mut h = jeu::Hasard(graine as u64);
+    h.0 = h.suivant();
+    let p = lire_situation(ia, &mut lire, &mut h);
+    let mut joue = p.joueurs[ia.camp];
+    (joue.energie, joue.relances) = (lire(), lire());
+    joue.main = [lire() as u8, lire() as u8, lire() as u8];
+    joue.equipe = lire_equipe(&mut lire);
+    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: 0, ..Default::default() };
+    let plans = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages).juger(&p, ia.camp, &joue, juges as usize, &mut h);
+    let n = juges as f32;
+    let mut l = Vec::new();
+    for (joueur, notes) in &plans {
+        let ecarts: Vec<f32> = notes.iter().zip(&plans[0].1).map(|(a, b)| (a - b) / 2.0).collect();
+        let ecart = ecarts.iter().sum::<f32>() / n;
+        let hasard = (ecarts.iter().map(|e| (e - ecart).powi(2)).sum::<f32>() / n / n).sqrt();
+        l.extend([((notes.iter().sum::<f32>() / n).clamp(-1.0, 1.0) * 500.0 + 500.0) as i32, (ecart * 1e4) as i32, (hasard * 1e4) as i32]);
+        ecrire_joueur(&mut l, joueur);
+    }
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
+}
+
 /// Kregg joue une manche. situation : voir « situation » dans ia/reflexion.py (0 = lui, 1 = l'autre), les
 /// cases de chacun vues de son côté. Écrit les étapes (voir « lire_etapes ») et rend leur taille.
 ///
@@ -312,40 +391,13 @@ pub unsafe extern "C" fn reflechir(
     sortie: *mut i32, place: i32,
 ) -> i32 {
     let ia = &*ia;
-    let (camp, autre) = (ia.camp, 1 - ia.camp);
+    let camp = ia.camp;
     let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
-    let mut lire = || s.next().unwrap_or(0);
     let mut h = jeu::Hasard(graine as u64);
     h.0 = h.suivant();
-    let mut p = jeu::Partie::nouvelle(&ia.regles, &mut h);
-    p.manche = lire();
-    p.jouees = lire() as usize;
-    for i in 0..5 {
-        p.resultats[i] = match lire() {
-            0 => camp as i8,
-            1 => autre as i8,
-            _ => -1,
-        };
-    }
-    let equipe = |lire: &mut dyn FnMut() -> i32| {
-        let mut e = jeu::Equipe { nombre: lire() as usize, ..Default::default() };
-        for u in e.liste_mut() {
-            *u = jeu::Piece {
-                nom: lire() as u8, case: lire() as u8, tiers: lire() as u8, gear: lire() as u8,
-                neuve: lire() != 0, offerte: lire() != 0, gear_neuf: lire() != 0,
-            };
-        }
-        e
-    };
-    let j = &mut p.joueurs[camp];
-    (j.coeurs, j.energie, j.relances) = (lire(), lire(), lire());
-    j.main = [lire() as u8, lire() as u8, lire() as u8];
-    j.equipe = equipe(&mut lire);
-    p.joueurs[autre].coeurs = lire();
-    p.vus[autre] = equipe(&mut lire);
-    p.joueurs[autre].equipe = p.vus[autre];
+    let mut p = lire_situation(ia, &mut || s.next().unwrap_or(0), &mut h);
 
-    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize };
+    let reglages = recherche::Reglages { adversaires: adversaires as usize, essais: essais as usize, mains: mains as usize, ..Default::default() };
     let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages);
     // Aucun plan à essayer : il joue à l'instinct, puis relit ses places contre ces équipes (0 = sans relire).
     let etapes = if essais == 0 {
@@ -355,20 +407,14 @@ pub unsafe extern "C" fn reflechir(
     };
     let mille = |v: f32| ((v.clamp(-1.0, 1.0) + 1.0) * 500.0) as i32;     // chances de gagner, sur 1000
     let mut l = vec![c.combats as i32, etapes.len() as i32];
-    let joueur = |l: &mut Vec<i32>, j: &jeu::Joueur| {
-        l.extend([j.energie, j.relances, j.main[0] as i32, j.main[1] as i32, j.main[2] as i32, j.equipe.nombre as i32]);
-        for u in j.equipe.liste() {
-            l.extend([u.nom as i32, u.case as i32, u.tiers as i32, u.gear as i32, u.neuve as i32, u.offerte as i32, u.gear_neuf as i32]);
-        }
-    };
     for e in &etapes {
         l.extend([e.relance as i32, mille(e.valeur)]);
-        joueur(&mut l, &e.avant.joueurs[camp]);
-        joueur(&mut l, &e.apres);
+        ecrire_joueur(&mut l, &e.avant.joueurs[camp]);
+        ecrire_joueur(&mut l, &e.apres);
         l.push(e.compares.len() as i32);
         for (j, v) in &e.compares {
             l.push(mille(*v));
-            joueur(&mut l, j);
+            ecrire_joueur(&mut l, j);
         }
     }
     let n = l.len().min(place as usize);

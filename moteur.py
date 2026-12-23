@@ -97,6 +97,12 @@ class Ia:
         n = _lib.choisir_depart(ctypes.c_void_p(self.ici), graine)
         return None if n < 0 else divmod(n, 6)
 
+    def juger(self, nombres, adversaires, essais, juges, graine):
+        """Note une manche déjà jouée : voir « juger_manche » dans moteur/src/lib.rs."""
+        n = _lib.juger_manche(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres), len(nombres),
+                              adversaires, essais, juges, graine, self.sortie, len(self.sortie))
+        return self.sortie[:n]
+
     def reflechir(self, situation, adversaires, essais, mains, graine):
         n = _lib.reflechir(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(situation))(*situation), len(situation),
                            adversaires, essais, mains, graine, self.sortie, len(self.sortie))

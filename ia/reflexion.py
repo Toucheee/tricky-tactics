@@ -70,6 +70,20 @@ def lire_etapes(nombres, deck=DECK):
     return etapes
 
 
+def joueur_en_nombres(match, camp):
+    """Le joueur après ses achats, écrit comme Rust les écrit (voir _Lecture.joueur)."""
+    j = match.joueurs[camp]
+    main = [255 if nom is None else j.deck["unites"].index(nom) for nom in j.main]
+    return [j.energie, j.relances] + main + _equipe(j.unites, match.manche, j.deck)
+
+
+def lire_jugement(nombres, deck):
+    """La réponse de « juger_manche » : le plan joué, le même mieux placé, et le meilleur trouvé.
+    gain et hasard : ce que le plan gagne sur celui qui a été joué, et l'incertitude, en chances de gagner le match."""
+    l = _Lecture(nombres, deck)
+    return [{"chances": l.un() / 1000, "gain": l.un() / 10000, "hasard": l.un() / 10000, "joueur": l.joueur()} for _ in range(3)]
+
+
 def _unite(joueur, nom):
     for u in joueur["unites"]:
         if u["nom"] == nom:

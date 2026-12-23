@@ -85,7 +85,10 @@ Ce qu'on peut faire :
 
 - **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés.
   Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
-- **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, neuf pastilles (de Brillant à Blunder) et un drapeau pour un commentaire.
+- **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, huit pastilles (de Brillant à Blunder) et un drapeau pour un commentaire.
+- **Se faire noter par lui** : après chaque manche, et dans « Mes matchs », il compare ce que tu as joué au meilleur plan qu'il trouve avec
+  tes cartes, contre 200 équipes adverses imaginées. La pastille dit combien de chances de gagner le match tu as laissé passer : jusqu'à 2 % Excellent,
+  5 % Correct, 10 % OK, 20 % Imprécision, au-delà Blunder. Brillant : il n'a rien trouvé d'aussi bon. Il ne juge pas encore tes relances.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.
@@ -111,6 +114,8 @@ Ce qu'on peut faire :
 | `ia/reseau.py` | L'instinct sans PyTorch |
 | `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
 | `ia/revue.py`, `static/mes-matchs.js`, `static/remarques.js` | Revoir un match contre lui, et noter un coup bizarre |
+| `static/jugement.js`, `ia/noter.py` | La note qu'il donne à tes manches, sur le site et pour tous tes matchs d'un coup |
+| `ia/nuit_reflexion.py`, `ia/nuit-reflexion.bat` | Une nuit pour trouver comment mieux réfléchir. Résultat : `ia/resultats/reflexion/journal.txt` |
 | `ia/examen.py` | Son examen : rejouer les manches de tes vrais matchs |
 | `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
 | `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |
@@ -147,7 +152,7 @@ Il progresse encore, mais lentement. Ces chiffres sont ceux de son instinct seul
 
 | Version 143 qui réfléchit (32 adversaires imaginés, 160 plans, 5 mains) contre | Matchs gagnés | Matchs mesurés |
 |---|---|---|
-| Elle-même, à l'instinct | 100 % | 12 |
+| Elle-même, à l'instinct (une première mesure sur 12 matchs seulement donnait 100 %) | 80 % | 100 |
 | La version 23 du cerveau Lineup, qui réfléchit autant, sur son seul deck | 45 % | 40 |
 
 Essais du 23/12/2026, chacun mesuré contre la version 143 à l'instinct (12 000 matchs par façon de jouer) :
@@ -162,6 +167,19 @@ Les conseils l'affaiblissent : ils sont coupés (`FILS_CONSEILS = 0` dans `ia/to
 3 déplacements par manche au lieu de 12 : il promenait ses unités sans jouer mieux.
 `python ia/paires.py` compte les paires Gear / unité qu'il essaie vraiment, et `python ia/tous.py bilan` compare le
 cerveau de la nuit à celui du site (fait tout seul à la fin d'une nuit).
+
+Ce qui compte dans sa réflexion (23/12/2026, version 143 des deux côtés, à partir de 16 équipes imaginées et 80 plans) :
+
+| Changement | Matchs gagnés | Matchs mesurés |
+|---|---|---|
+| Réfléchir à ses relances (2 mains imaginées), contre ne jamais relancer | 73 % | 120 |
+| 8 mains imaginées au lieu de 2 | 56 % | 70 |
+| Revérifier ses 6 meilleurs plans contre des équipes neuves | 55 % | 400 |
+| Ça, 6 mains au lieu de 4, et prévoir plusieurs relances | 53 % | 400 |
+| 3 fois plus d'équipes imaginées | 53 % | 100 |
+| 4 fois plus de plans essayés | 48 % | 100 |
+
+À part la première ligne, ces écarts sont trop petits pour être sûrs : `ia/nuit-reflexion.bat` les départage en une nuit.
 
 Les outils (PyTorch pour carte graphique NVIDIA, numpy) sont dans un dossier à part : `tricky-ia-gpu`, dans le dossier de
 l'utilisateur. Le moteur demande Rust (https://rustup.rs).

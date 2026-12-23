@@ -7,10 +7,11 @@ const PASTILLES = {
   ok: ["=", "OK", "sans plus, il y a mieux"],
   scolaire: ["", "Scolaire", "un coup normal, un grand principe du jeu"],
   tricky: ["!?", "Tricky", "bon si l'autre réagit mal, mais il peut se retourner contre lui"],
-  imprecision: ["?!", "Imprécision", "pas vraiment un bon coup"],
-  tempo: ["×", "Perte de tempo", "du mana, un Gear ou un tempo perdu : évitable, mais rattrapable"],
+  imprecision: ["?!", "Imprécision", "pas vraiment un bon coup, ou une perte évitable de tempo, de mana ou de Gear"],
   blunder: ["??", "Blunder", "il fait perdre la partie, ou donne un désavantage majeur"],
 };
+// Ces coups-là sont « Scolaire » tant que tu n'as rien choisi d'autre. Ce n'est pas écrit dans le fichier : ce n'est pas ton avis.
+const PAR_DEFAUT = { "Relancer les cartes": "scolaire", "Prêt": "scolaire" };
 const remarques = {
   pastille(creer, note, options) {
     const [signe, nom, sens] = PASTILLES[note];
@@ -19,7 +20,7 @@ const remarques = {
     b.setAttribute("aria-label", nom);
     return b;
   },
-  // Les neuf pastilles et leur sens, à déplier.
+  // Les huit pastilles et leur sens, à déplier.
   legende: (creer) => creer("details", { className: "legende-pastilles" }, creer("summary", {}, "Les pastilles"),
     creer("ul", {}, ...Object.entries(PASTILLES).map(([note, [, nom, sens]]) => creer("li", {}, remarques.pastille(creer, note, { disabled: true }), creer("span", {}, creer("b", {}, nom), ` : ${sens}`))))),
   lire: (manche, coup) => (manche.remarques || []).find((r) => r.coup === coup),
@@ -54,12 +55,12 @@ const remarques = {
   coup(creer, dessin, manche, coup, texte, garder) {
     const li = creer("li", { className: "coup-kregg" });
     const montrer = (choisir) => {
-      const r = remarques.lire(manche, coup);
+      const r = remarques.lire(manche, coup), actuelle = r?.note || PAR_DEFAUT[texte];
       const noter = (note) => { remarques.ecrire(manche, { ...r, coup, texte, note }); garder(); montrer(); };
-      const notes = creer("span", { className: "pastilles" }, ...(r?.note && !choisir ? [remarques.pastille(creer, r.note, { onclick: () => montrer(true) }), creer("small", {}, PASTILLES[r.note][1])]
+      const notes = creer("span", { className: "pastilles" }, ...(actuelle && !choisir ? [remarques.pastille(creer, actuelle, { onclick: () => montrer(true) }), creer("small", {}, PASTILLES[actuelle][1])]
         : Object.keys(PASTILLES).map((note) => {
           const p = remarques.pastille(creer, note, { onclick: () => noter(note === r?.note ? undefined : note) });
-          p.setAttribute("aria-pressed", String(note === r?.note));
+          p.setAttribute("aria-pressed", String(note === actuelle));
           return p;
         })));
       const b = creer("button", { type: "button", className: "drapeau" + (r?.commentaire ? " pose" : ""), title: r?.commentaire ? "Modifier ton commentaire" : "Dire pourquoi", onclick: () => {

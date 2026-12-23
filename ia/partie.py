@@ -92,6 +92,24 @@ def conseil(texte):
                        "chances": etapes[-1]["chances"], "equipe": m.equipe(0)})
 
 
+def a_noter(texte):
+    """Pour noter ta manche : ce que tu savais après ta dernière relance, puis ce que tu as joué."""
+    global m
+    d = json.loads(texte)
+    manche = d["match"]["manches"][d["numero"]]
+    m = revue.avant_manche(d["match"], d["numero"], d["stats"], d["couts"], d["carte"], hasard)
+    debut = revue.rejouer_gestes(m, manche)
+    return json.dumps(reflexion.situation(debut, 0) + reflexion.joueur_en_nombres(m, 0))
+
+
+def jugement(texte):
+    """Les trois plans comparés : le tien, le tien mieux placé, le meilleur trouvé. Chacun avec son équipe."""
+    plans = reflexion.lire_jugement(json.loads(texte), m.joueurs[0].deck)
+    return json.dumps([{"gain": p["gain"], "hasard": p["hasard"], "chances": p["chances"],
+                        "equipe": [{"nom": u["nom"], "camp": 0, "x": u["x"], "y": u["y"], "tiers": u["tiers"], "gear": u["gear"]}
+                                   for u in p["joueur"]["unites"]]} for p in plans])
+
+
 def combattre():
     """Joue le combat. Rend de quoi le montrer dans le simulateur."""
     equipes = m.equipe(0) + m.equipe(1)

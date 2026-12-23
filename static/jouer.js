@@ -38,6 +38,7 @@
   let match = null;        // la carte et les deux decks de ce match, et tout ce qui s'y passe
   let mainDepart = [];     // tes trois cartes au début de la manche
   let gestes = [];         // tes actions de la manche, pour les revoir plus tard
+  const notes = [];        // la note de chacune de tes manches, à afficher après le combat
   const manches = [];      // les décisions de Kregg, montrées après chaque combat
 
   // Un bouton avec une icône : son nom est dans la bulle et pour les lecteurs d'écran. suite : un nombre, une image...
@@ -285,13 +286,14 @@
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }
     [avantCombat, e] = [e, r.etat];
     manches.push(r);
-    match.manches.push({ main: mainDepart, gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances,
+    match.manches.push({ main: mainDepart, fin: avantCombat.main, gestes, equipes: r.combat.equipes, premier: r.combat.premier, gagnant: r.combat.gagnant, chances_kregg: r.pensee.plans[r.pensee.plans.length - 1].chances,
       coups_kregg: r.pensee.plans.flatMap((p) => p.phrases), compares: r.pensee.plans[r.pensee.plans.length - 1].compares });
     gestes = [];
     mainDepart = e.main;
     match.en_cours = !e.fini;
     match.gagnant = e.gagnant;
     garder();
+    noterManche(match, match.manches.length - 1);
     if (!e.fini) penser(r.situation);                       // il prépare déjà la manche suivante
     el("vu").hidden = true;
     el("film").hidden = false;
@@ -305,6 +307,16 @@
 
   const garder = () => mesMatchs.garder(match);
 
+  // Kregg note ta manche pendant que tu regardes le combat. Rien sur un appareil trop lent : il doit d'abord réfléchir à la suite.
+  const noter = jugement.preparer(PAGE);
+  function noterManche(m, n) {
+    const titre = creer("h3", {}, "Ta manche, notée par Kregg"), boite = manches[n].pensee.duree < PAGE.reflexion.limite ? creer("div", {}, titre, creer("p", { className: "aide" }, "Kregg note ta manche...")) : creer("div");
+    notes[n] = boite;
+    if (!boite.childNodes.length) return;
+    noter(m, n).then((j) => { mesMatchs.garder(m); boite.replaceChildren(titre, jugement.montrer(creer, j)); })
+      .catch((erreur) => { boite.replaceChildren(); console.error(erreur); });
+  }
+
   function apresCombat() {
     finRelecture();
     const r = manches[manches.length - 1], n = manches.length, manche = match.manches[n - 1];
@@ -312,7 +324,8 @@
     const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
     const { plans } = r.pensee, { compares } = plans[plans.length - 1];
     el("historique").prepend(creer("details", { open: true },
-      creer("summary", {}, `Manche ${n} ${fin} : ce que Kregg a fait`),
+      creer("summary", {}, `Manche ${n} ${fin}`),
+      notes[n - 1], creer("h3", {}, "Ce que Kregg a fait"),
       creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après lui avant ce combat. ",
         creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
       creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder))), remarques.legende(creer),

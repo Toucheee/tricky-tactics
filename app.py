@@ -165,6 +165,7 @@ def simulateur():
 
 # Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
 REFLEXION = {"vite": [32, 160, 5], "longue": [64, 320, 6],     # adversaires imaginés, plans essayés, mains imaginées
+             "juger": [32, 240, 200],     # pour noter tes manches : équipes imaginées, plans essayés, équipes neuves
              "limite": 6, "patience": 5}     # secondes : au-delà, pas de longue réflexion ; et l'attente au plus après « Combat ! »
 # Les fichiers Python lus par le navigateur. Tous sauf combat.py servent à jouer contre Kregg.
 POUR_NAVIGATEUR = {"combat": "combat.py", "match": "match.py", "vue": "ia/vue.py",
@@ -309,9 +310,9 @@ def ia():
 
 
 def version_moteur():
-    """Un code court qui change dès que les règles du combat ou le moteur changent : tes matchs sont rangés avec."""
-    regles = (Path(__file__).parent / "combat.py").read_bytes().replace(b"\r\n", b"\n")
-    return hashlib.sha1(regles + (Path(app.static_folder) / "ia" / "moteur.wasm").read_bytes()).hexdigest()[:4]
+    """Un code court qui change dès que les règles du combat ou du match changent : tes matchs sont rangés avec."""
+    regles = [(Path(__file__).parent / nom).read_bytes().replace(b"\r\n", b"\n") for nom in ("combat.py", "match.py")]
+    return hashlib.sha1(b"".join(regles)).hexdigest()[:4]
 
 
 def page_match():

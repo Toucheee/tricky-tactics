@@ -32,6 +32,28 @@
     return reglesPretes;
   }
 
+  // ---------------------------------------------------------------- Les notes de Kregg sur tes manches
+  const noter = jugement.preparer(PAGE);
+  async function toutNoter(match) {
+    for (let n = 0; n < match.manches.length && match === choisi; n++) {
+      const deja = match.manches[n].jugement;
+      let j = null;
+      try { j = await noter(match, n); } catch (erreur) { console.error(erreur); }
+      if (j && j !== deja) mesMatchs.garder(match, mesMatchs.nouveaux().some((m) => m.date === match.date));      // ce calcul ne fait pas de ce match un « nouveau »
+      if (match !== choisi) return;
+      const rond = el("manches").children[n]?.querySelector("button");
+      if (j && rond && !rond.querySelector(".pastille")) rond.append(jugement.rond(creer, j.note));
+      if (n === numero) montrerNote(j);
+    }
+  }
+  function montrerNote(j) {
+    el("note-kregg").replaceChildren(j ? jugement.montrer(creer, j, (equipe) => creer("div", { className: "variantes" }, creer("button", { type: "button", title: "Voir ce combat", onclick: () => {
+      tour++;
+      filmer([...equipe, ...choisi.manches[numero].equipes.filter((u) => u.camp === 1)], "Essai : le plan conseillé");
+      el("film").scrollIntoView({ block: "nearest" });
+    } }, dessin("lire"), creer("span", {}, "Voir ce plan contre l'équipe de Kregg")))) : creer("p", { className: "aide" }, "Kregg n'a pas pu noter cette manche."));
+  }
+
   // ---------------------------------------------------------------- Essayer des combats
   const FICHES = PAGE.regles.slice(0, 26 * 8);
   const nombres = (equipes) => equipes.flatMap((u) => [PAGE.noms.indexOf(u.nom), u.camp, u.x, u.y, u.tiers.reduce((s, t) => s + 2 ** t, 0), u.gear ? PAGE.cles_gears.indexOf(u.gear) + 1 : 0]);
@@ -95,7 +117,7 @@
       return [creer("li", { className: "session" }, creer("span", {}, creer("b", {}, new Date(dernier.date).toLocaleDateString("fr", { weekday: "short", day: "numeric", month: "short" }) + ", " + heure(session[0].date)),
         creer("small", {}, `Kregg ${session[0].version}, moteur ${session[0].moteur || "d'avant"}`)), d), ...[...session].reverse().map((m) => {
       const points = (g) => m.manches.filter((x) => x.gagnant === g).length, notes = m.manches.reduce((s, x) => s + (x.remarques || []).length, 0);
-      const b = creer("button", { type: "button", className: m.gagnant === 0 ? "gagne" : "", onclick: () => { choisi = m; numero = 0; liste(); montrer(); } }, creer("b", {}, `${points(0)} - ${points(1)}`),
+      const b = creer("button", { type: "button", className: m.gagnant === 0 ? "gagne" : "", onclick: () => { choisi = m; numero = 0; liste(); montrer(); toutNoter(m); } }, creer("b", {}, `${points(0)} - ${points(1)}`),
         creer("span", {}, m.carte, creer("small", {}, `${issue(m)}, ${new Date(m.date).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" })}${neufs.includes(m.date) ? ", nouveau" : ""}`)), ...(notes ? [creer("span", { className: "drapeau pose", title: `${notes} remarque${notes > 1 ? "s" : ""}` }, dessin("drapeau"))] : []));
       b.setAttribute("aria-pressed", String(m === choisi));
       return creer("li", {}, b);
@@ -114,14 +136,16 @@
     el("deck-toi").replaceChildren(...cartes(match.toi));
     el("deck-kregg").replaceChildren(...cartes(match.kregg));
     el("manches").replaceChildren(...match.manches.map((m, i) => creer("li", { className: m.gagnant === 0 ? "gagne" : "perdu" },
-      Object.assign(creer("button", { type: "button", onclick: () => { numero = i; montrer(); } }, `Manche ${i + 1}`), { ariaPressed: String(i === numero) }))));
+      Object.assign(creer("button", { type: "button", onclick: () => { numero = i; montrer(); } }, `Manche ${i + 1}`, ...(m.jugement ? [jugement.rond(creer, m.jugement.note)] : [])), { ariaPressed: String(i === numero) }))));
     filmer(manche.equipes, "");
     const issueManche = manche.gagnant === 0 ? "Tu gagnes cette manche." : manche.gagnant === 1 ? "Kregg gagne cette manche." : "Égalité.";
     const analyse = creer("div"), conseil = creer("div"), moments = creer("div", { id: "moments" });
     revue.replaceChildren(creer("p", { className: "issue-manche" }, creer("b", { className: manche.gagnant === 0 ? "bonus" : "adverse" }, issueManche), ` Avant le combat, Kregg pensait gagner le match à ${pourcent(manche.chances_kregg)}.`),
+      creer("div", { id: "note-kregg" }, creer("p", { className: "aide" }, "Kregg note ta manche...")),
       creer("button", { type: "button", onclick: () => remarques.noterMoment(creer, moments, el("film"), manche, () => { garder(); liste(); }) }, dessin("drapeau"), " Remarque sur ce moment"), moments, analyse, conseil,
       ...(manche.coups_kregg ? [creer("h2", {}, "Ce que Kregg a fait"), creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); }))), remarques.legende(creer)] : []));
     remarques.montrerMoments(creer, moments, manche);
+    if (manche.jugement) montrerNote(manche.jugement);
     montrerConseil(conseil, match, numero);
 
     try {
@@ -177,7 +201,7 @@
     choisi = matchs.find((m) => choisi && m.date === choisi.date) || matchs[matchs.length - 1] || null;
     el("revoir").hidden = !choisi;
     el("message").textContent = texte || (choisi ? "" : "Aucun match pour l'instant. Joue contre Kregg, ou ouvre un fichier téléchargé.");
-    if (choisi) { numero = Math.min(numero, choisi.manches.length - 1); liste(); montrer(); }
+    if (choisi) { numero = Math.min(numero, choisi.manches.length - 1); liste(); montrer(); toutNoter(choisi); }
   }
   const champ = creer("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: async () => {
     let n = 0;

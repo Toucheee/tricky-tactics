@@ -24,6 +24,23 @@ def relances(manche, camp):
     return manche["coups_kregg"].count("Relancer les cartes") if "coups_kregg" in manche else None
 
 
+def rejouer_gestes(m, manche):
+    """Refait tes achats de la manche, avec tes vraies cartes. Rend le match juste après ta dernière relance."""
+    j, gestes = m.joueurs[0], manche["gestes"]
+    main = gestes[0][0] if gestes else manche.get("fin")
+    if main:
+        j.main = list(main)
+    debut = m.copie()
+    for i, (main, energie, action) in enumerate(gestes):
+        assert j.energie == energie, "énergie différente du match enregistré"
+        getattr(m, action[0])(*([0] + action[1:]))
+        if action[0] == "relancer":
+            # Les nouvelles cartes : celles de l'action suivante, ou de la fin (les vieux fichiers ne la donnent pas).
+            j.main = list(gestes[i + 1][0]) if i + 1 < len(gestes) else list(manche.get("fin") or [None] * len(j.main))
+            debut = m.copie()
+    return debut
+
+
 def avant_manche(note, numero, stats, couts, carte, hasard):
     """Le match juste avant la manche « numero » (0 = la première). Les cartes en main sont tirées au hasard."""
     decks = [{"unites": note[c]["unites"], "gears": note[c]["gears"], "tiers": {nom: [1, 2, 3] for nom in note[c]["unites"]}}

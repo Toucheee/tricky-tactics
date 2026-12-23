@@ -9,7 +9,7 @@ use crate::jeu::*;
 use crate::reseau::{prefere, tirer, Cerveau};
 use crate::tous::UNITES;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Reglages {
     /// Équipes adverses imaginées.
     pub adversaires: usize,
@@ -17,6 +17,12 @@ pub struct Reglages {
     pub essais: usize,
     /// Mains imaginées pour savoir si une relance vaut le coup.
     pub mains: usize,
+    /// Combien de ses meilleurs plans il revérifie à la fin contre des équipes neuves (0 = aucun).
+    pub finalistes: usize,
+    /// Pour chaque équipe adverse, il en imagine autant et garde la plus forte contre lui (0 ou 1 = la première venue).
+    pub malins: usize,
+    /// Avant de relancer, il compte aussi les relances suivantes.
+    pub prevoit: bool,
 }
 
 /// Une décision de la manche, dans l'ordre : le plan pour une main, puis relancer ou se dire prêt.
@@ -98,6 +104,8 @@ pub struct Recherche<'a> {
     pub combats: usize,
     /// Le meilleur plan trouvé pour chaque achat différent, dans la dernière recherche.
     vus: Vec<Plan>,
+    /// Les plans notés contre toutes les équipes, dans la dernière recherche.
+    solides: Vec<Plan>,
 }
 
 /// Joue une manche avec le réseau seul. sur : toujours son choix préféré.
@@ -229,14 +237,22 @@ pub fn tous_les_achats(j: &Joueur, couts: &[i32; 6]) -> Vec<Achats> {
 
 impl<'a> Recherche<'a> {
     pub fn new(r: &'a Regles, cerveau: &'a Cerveau, reglages: Reglages) -> Self {
-        Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new() }
+        Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new(), solides: Vec::new() }
     }
 
     /// Les équipes que l'adversaire pourrait poser. Une sur quatre joue autrement que Kregg.
     /// Si son deck est caché, chaque équipe imaginée complète au hasard ce qu'il a déjà montré.
     fn imaginer(&self, base: &Partie, camp: usize, h: &mut Hasard) -> Vec<Adverse> {
         let (autre, styles) = (1 - camp, self.cerveau.adversaires());
-        (0..self.reglages.adversaires).map(|n| {
+        // Ce que l'adversaire peut attendre de lui : ses unités déjà vues, avec d'autres cartes.
+        let moi: Vec<Joueur> = (0..if self.reglages.malins > 1 { 8 } else { 0 }).map(|_| {
+            let mut m = base.clone();
+            m.joueurs[camp].main = [VIDE; 3];
+            m.remplir(camp, h);
+            instinct(&mut m, self.r, camp, self.cerveau, h, false, true);
+            m.joueurs[camp]
+        }).collect();
+        let une = |n: usize, h: &mut Hasard| {
             let regles = self.r.deck_cache.then(|| imaginer_deck(self.r, &base.vus[autre], autre, h));
             let r = regles.as_ref().unwrap_or(self.r);
             let mut m = base.clone();
@@ -249,6 +265,28 @@ impl<'a> Recherche<'a> {
             }
             instinct(&mut m, r, autre, styles[n % styles.len()], h, false, true);
             Adverse { joueur: m.joueurs[autre], premier: (n / 2 % 2) as u8, regles }
+        };
+        (0..self.reglages.adversaires).map(|n| {
+            let mut mieux = une(n, h);
+            if moi.is_empty() {
+                return mieux;
+            }
+            let force = |a: &Adverse| moi.iter().enumerate().map(|(k, j)| {
+                let mut m = base.clone();
+                m.joueurs[camp] = *j;
+                m.joueurs[autre] = a.joueur;
+                let (gagnant, reste) = m.combat(a.regles.as_ref().unwrap_or(self.r), (k % 2) as u8);
+                if gagnant == autre as i8 { 1.0 + 0.1 * reste } else { -0.1 * reste }
+            }).sum::<f32>();
+            let mut score = force(&mieux);
+            for _ in 1..self.reglages.malins {
+                let autre_idee = une(n, h);
+                let s = force(&autre_idee);
+                if s > score {
+                    (mieux, score) = (autre_idee, s);
+                }
+            }
+            mieux
         }).collect()
     }
 
@@ -329,6 +367,7 @@ impl<'a> Recherche<'a> {
             self.noter(base, camp, p, adversaires, total);
         }
         trier(&mut plans);
+        self.solides = plans.clone();
         plans.truncate(2);
         // On améliore les deux meilleurs, à petits pas.
         for n in fait..essais.max(fait) {
@@ -371,6 +410,9 @@ impl<'a> Recherche<'a> {
                 continue;
             }
             self.noter(base, camp, &mut essai, adversaires, total);
+            if self.reglages.finalistes > 0 {
+                self.solides.push(essai.clone());
+            }
             if essai.moyenne() > plans[k].moyenne() {
                 plans[k] = essai;
                 trier(&mut plans);
@@ -379,16 +421,80 @@ impl<'a> Recherche<'a> {
         plans.swap_remove(0)
     }
 
+    /// Le même plan, avec les mêmes achats, mais de meilleures cases et de meilleurs Gears.
+    fn mieux_placer(&mut self, base: &Partie, camp: usize, depart: &Joueur, adversaires: &[Adverse], h: &mut Hasard) -> Joueur {
+        let total = adversaires.len();
+        let court = (total / 4).max(2).min(total);
+        let mut mieux = Plan { joueur: *depart, notes: Vec::with_capacity(total) };
+        self.noter(base, camp, &mut mieux, adversaires, total);
+        for _ in 0..self.reglages.essais {
+            let mut m = base.clone();
+            m.joueurs[camp] = mieux.joueur;
+            for _ in 0..1 + h.entier(2) {
+                if h.entier(4) == 0 { changer_gear(&mut m.joueurs[camp], h) } else { bouger(&mut m, camp, h) }
+            }
+            if m.joueurs[camp] == mieux.joueur {
+                continue;
+            }
+            let mut essai = Plan { joueur: m.joueurs[camp], notes: Vec::with_capacity(total) };
+            self.noter(base, camp, &mut essai, adversaires, court);
+            if essai.notes.iter().sum::<f32>() < mieux.notes[..court].iter().sum::<f32>() - 0.12 * court as f32 {
+                continue;
+            }
+            self.noter(base, camp, &mut essai, adversaires, total);
+            if essai.moyenne() > mieux.moyenne() {
+                mieux = essai;
+            }
+        }
+        mieux.joueur
+    }
+
+    /// Note une manche déjà jouée. p : ce que ce joueur savait, avec ses dernières cartes. joue : ce qu'il a fait.
+    /// Rend trois plans avec leurs notes : le sien, le sien mieux placé, et le meilleur trouvé avec ces cartes.
+    /// Les notes viennent de « juges » équipes neuves, les mêmes pour les trois : un plan choisi parce qu'il a eu
+    /// de la chance pendant la recherche ne garde donc pas cet avantage.
+    pub fn juger(&mut self, p: &Partie, camp: usize, joue: &Joueur, juges: usize, h: &mut Hasard) -> Vec<(Joueur, Vec<f32>)> {
+        let base = sans_secret(p, self.r, camp);
+        let adversaires = self.imaginer(&base, camp, h);
+        let place = self.mieux_placer(&base, camp, joue, &adversaires, h);
+        let trouve = self.chercher(&base, camp, &adversaires, self.reglages.essais, h).joueur;
+        self.reglages.adversaires = juges;
+        let neufs = self.imaginer(&base, camp, h);
+        [*joue, place, trouve].into_iter().map(|joueur| {
+            let mut plan = Plan { joueur, notes: Vec::with_capacity(juges) };
+            self.noter(&base, camp, &mut plan, &neufs, juges);
+            (joueur, plan.notes)
+        }).collect()
+    }
+
     /// Toute la manche. Joue vraiment dans p, et rend les étapes.
     pub fn tour(&mut self, p: &mut Partie, camp: usize, h: &mut Hasard) -> Vec<Etape> {
         let mut etapes = Vec::new();
-        let base = sans_secret(p, self.r, camp);
-        let adversaires = self.imaginer(&base, camp, h);
+        let depart = sans_secret(p, self.r, camp);
+        let adversaires = self.imaginer(&depart, camp, h);
         loop {
             let mut base = sans_secret(p, self.r, camp);
             base.deplacements = [0; 2];
             base.quittees = [[0; 6]; 2];
-            let meilleur = self.chercher(&base, camp, &adversaires, self.reglages.essais, h);
+            let mut meilleur = self.chercher(&base, camp, &adversaires, self.reglages.essais, h);
+            let mut vraie = None;
+            if self.reglages.finalistes > 0 {
+                // Le plan qui a eu de la chance pendant la recherche n'est pas toujours le meilleur : on revérifie.
+                let neufs = self.imaginer(&depart, camp, h);
+                let mut l = std::mem::take(&mut self.solides);
+                l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+                l.dedup_by(|a, b| a.joueur == b.joueur);
+                l.truncate(self.reglages.finalistes);
+                let mut mieux = f32::MIN;
+                for p in l {
+                    let mut essai = Plan { joueur: p.joueur, notes: Vec::with_capacity(neufs.len()) };
+                    self.noter(&base, camp, &mut essai, &neufs, neufs.len());
+                    let note = essai.moyenne() + p.moyenne();
+                    if note > mieux {
+                        (mieux, vraie, meilleur) = (note, Some(essai.moyenne()), p);
+                    }
+                }
+            }
             // Pour montrer ce qu'il a comparé : les mêmes équipes adverses pour chaque plan.
             let mut compares = vec![(meilleur.joueur, meilleur.moyenne())];
             for mut v in std::mem::take(&mut self.vus) {
@@ -399,7 +505,7 @@ impl<'a> Recherche<'a> {
             }
             compares[1..].sort_by(|a, b| b.1.total_cmp(&a.1));
             compares.truncate(4);
-            let valeur = meilleur.moyenne();
+            let valeur = vraie.unwrap_or(meilleur.moyenne());
             let (mut choix, mut relance, mut gain) = (meilleur.joueur, false, valeur);
             if p.joueurs[camp].relances > 0 && self.reglages.mains > 0 {
                 // Relancer tout de suite, ou après avoir fait ses achats.
@@ -409,18 +515,34 @@ impl<'a> Recherche<'a> {
                 }
                 let quelques = &adversaires[..(adversaires.len() / 2).max(2).min(adversaires.len())];
                 let ici = meilleur.notes[..quelques.len()].iter().sum::<f32>() / quelques.len() as f32;
+                // Ce que vaut une relance gardée pour plus tard.
+                let mut prix = 0.0;
+                if self.reglages.prevoit {
+                    let mut sans = Plan { joueur: meilleur.joueur, notes: Vec::new() };
+                    sans.joueur.relances -= 1;
+                    self.noter(&base, camp, &mut sans, quelques, quelques.len());
+                    prix = (ici - sans.moyenne()).max(0.0);
+                }
                 for j in avant {
                     if j.energie < 2 {
                         continue;
                     }
-                    let mut espoir = 0.0;
+                    let mut mains = Vec::with_capacity(self.reglages.mains);
                     for _ in 0..self.reglages.mains {
                         let mut m = base.clone();
                         m.joueurs[camp] = j;
                         m.relancer(camp, h);
-                        espoir += self.chercher(&m, camp, quelques, self.reglages.essais / 5, h).moyenne();
+                        mains.push(self.chercher(&m, camp, quelques, self.reglages.essais / 5, h).moyenne());
                     }
-                    espoir = espoir / self.reglages.mains as f32 - ici + valeur;
+                    let n = mains.len() as f32;
+                    let mut espoir = mains.iter().sum::<f32>() / n;
+                    if self.reglages.prevoit {
+                        // Avec une mauvaise main, il pourra relancer encore : on garde le mieux des deux.
+                        for _ in 1..j.relances {
+                            espoir = mains.iter().map(|&v| v.max(espoir - prix)).sum::<f32>() / n;
+                        }
+                    }
+                    let espoir = espoir - ici + valeur;
                     if espoir > gain + 0.005 {
                         (choix, relance, gain) = (j, true, espoir);
                     }

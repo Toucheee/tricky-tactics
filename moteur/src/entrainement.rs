@@ -224,7 +224,7 @@ pub fn apres_combats(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, 
                     h.0 = h.suivant();
                     let r = &regles_du_match(r, &mut h);
                     let mut p = Partie::nouvelle(r, &mut h);
-                    let recherche = Recherche::new(r, cerveau, Reglages { adversaires: 0, essais: 0, mains: 0 });
+                    let recherche = Recherche::new(r, cerveau, Reglages { adversaires: 0, essais: 0, mains: 0, ..Default::default() });
                     let mut vues: Vec<Partie> = Vec::new();
                     while !p.finie() {
                         for camp in 0..2 {
