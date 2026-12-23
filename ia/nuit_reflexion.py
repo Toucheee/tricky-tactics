@@ -38,7 +38,7 @@ ARENE = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
 ACTUELLE = "16,80,4,0,0,0"
 FACONS = ["16,80,4,6,0,0", "16,80,4,0,0,1", "16,80,4,0,4,0", "16,80,4,6,0,1", "16,80,8,6,0,1", "16,40,8,6,0,1",
           "8,40,12,6,0,1", "32,80,4,6,0,1", "16,80,12,6,0,1", "16,80,6,6,3,1", "24,60,8,12,0,1"]
-BLOC = int(os.environ.get("BLOC") or 60)     # matchs par rencontre
+BLOC = int(os.environ.get("BLOC") or 240)    # matchs par rencontre. Un petit bloc laisse le processeur attendre ses derniers matchs
 FILS = int(os.environ.get("FILS") or 10)
 
 
@@ -201,6 +201,7 @@ def main(minutes):
     try:
         neuf = nouveau_juge(min(20, 0.08 * minutes))
         if neuf:                                                  # la table des améliorations manquantes dépend du juge
+            manques.FILS = max(1, FILS - 1)                       # un fil de libre pour la carte graphique
             manques.main(min(10, 0.02 * minutes), neuf, neuf, dire)
     except Exception as erreur:                                   # la finale doit se jouer même sans nouveau juge
         dire(f"le juge n'a pas pu apprendre : {erreur}")
