@@ -23,6 +23,11 @@ pub struct Reglages {
     pub malins: usize,
     /// Avant de relancer, il compte aussi les relances suivantes.
     pub prevoit: bool,
+    /// Il cherche l'unité qui sert le moins et lui essaie toutes les cases, au lieu de tout changer au hasard.
+    /// À notes presque égales, il préfère le plan où chaque unité sert.
+    pub logique: bool,
+    /// Ce qu'il donne en plus à la marge des combats (les PV qui restent) : un combat perdu de peu vaut mieux qu'écrasé.
+    pub marge: f32,
 }
 
 /// Les genres de coups d'un joueur (voir « coups_joues » dans ia/revue.py).
@@ -204,6 +209,20 @@ pub fn sans_secret(p: &Partie, r: &Regles, camp: usize) -> Partie {
     m.deplacements[autre] = 0;
     m.quittees[autre] = [0; 6];
     m
+}
+
+/// Ce qu'une unité change à un combat : 0 si on peut l'enlever sans rien changer, 2 ou plus si elle fait gagner.
+pub fn utilite(m: &Partie, r: &Regles, camp: usize, place: usize, premier: u8) -> f32 {
+    let issue = |m: &Partie| match m.combat(r, premier) {
+        (-1, _) => 0.0,
+        (g, reste) => (1.0 + reste) * if g == camp as i8 { 1.0 } else { -1.0 },
+    };
+    let mut sans = m.clone();
+    let e = &mut sans.joueurs[camp].equipe;
+    e.pieces.copy_within(place + 1.., place);
+    e.nombre -= 1;
+    e.pieces[e.nombre] = Piece::default();
+    issue(m) - issue(&sans)
 }
 
 fn au_sort(cases: u32, h: &mut Hasard) -> Option<u8> {
@@ -398,9 +417,25 @@ impl<'a> Recherche<'a> {
             m.finir_manche(gagnant);
             let suite = if m.finie() { m.note(camp) } else { self.cerveau.apres_combat(&m, r, camp) };
             let marge = if gagnant == camp as i8 { reste } else { -reste };
-            plan.notes.push(suite + 0.03 * marge);
+            plan.notes.push(suite + (0.03 + self.reglages.marge) * marge);
             self.combats += 1;
         }
+    }
+
+    /// À quoi sert chaque unité posée dans la manche : ce que le combat donne avec elle, moins ce qu'il donne sans elle.
+    /// Proche de 0 : elle est gâchée (elle ne touche personne, elle ne protège rien).
+    fn utilites(&mut self, base: &Partie, camp: usize, joueur: &Joueur, adversaires: &[Adverse]) -> Vec<(usize, f32)> {
+        let mut l: Vec<(usize, f32)> = (0..joueur.equipe.nombre).filter(|&i| joueur.equipe.pieces[i].neuve).map(|i| (i, 0.0)).collect();
+        for Adverse { joueur: adversaire, premier, regles } in adversaires {
+            let r = regles.as_ref().unwrap_or(self.r);
+            let mut m = base.clone();
+            (m.joueurs[camp], m.joueurs[1 - camp]) = (*joueur, *adversaire);
+            for (i, u) in &mut l {
+                *u += utilite(&m, r, camp, *i, *premier) / adversaires.len() as f32;
+            }
+            self.combats += l.len() + 1;
+        }
+        l
     }
 
     /// La meilleure façon trouvée de jouer les cartes en main.
@@ -442,12 +477,29 @@ impl<'a> Recherche<'a> {
         trier(&mut plans);
         self.solides = plans.clone();
         plans.truncate(2);
+        // Avec la logique : le plan étudié, son unité la moins utile, et les cases qu'il reste à lui essayer.
+        let mut etude: Option<(Joueur, usize, u32)> = None;
         // On améliore les deux meilleurs, à petits pas.
         for n in fait..essais.max(fait) {
             let k = (n % 4 == 0 && plans.len() > 1) as usize;
             let mut m = base.clone();
             m.joueurs[camp] = plans[k].joueur;
-            for _ in 0..1 + h.entier(2) {
+            let mut reflechi = false;
+            if self.reglages.logique && k == 0 {
+                if etude.is_none_or(|(j, _, _)| j != plans[0].joueur) {
+                    let l = self.utilites(base, camp, &plans[0].joueur, &adversaires[..court]);
+                    let pire = l.into_iter().min_by(|a, b| a.1.total_cmp(&b.1));
+                    etude = Some((plans[0].joueur, pire.map_or(0, |(i, _)| i), if pire.is_some() { m.libres(camp) } else { 0 }));
+                }
+                if let Some((_, i, cases)) = &mut etude {
+                    if let Some(c) = au_sort(*cases, h) {
+                        *cases &= !(1 << c);
+                        m.joueurs[camp].equipe.pieces[*i].case = c;
+                        reflechi = true;
+                    }
+                }
+            }
+            for _ in 0..if reflechi { 0 } else { 1 + h.entier(2) } {
                 match h.entier(10) {
                     0 | 1 => {
                         // D'autres achats, en gardant les cases déjà trouvées.
@@ -770,7 +822,12 @@ impl<'a> Recherche<'a> {
                 for p in l {
                     let mut essai = Plan { joueur: p.joueur, notes: Vec::with_capacity(neufs.len()) };
                     self.noter(&base, camp, &mut essai, &neufs, neufs.len());
-                    let note = essai.moyenne() + p.moyenne();
+                    let mut note = essai.moyenne() + p.moyenne();
+                    if self.reglages.logique {
+                        // À notes presque égales, le plan où l'unité la moins utile sert le plus.
+                        let moins = self.utilites(&base, camp, &p.joueur, &neufs).iter().map(|&(_, u)| u).fold(0.3, f32::min);
+                        note += 0.1 * moins.max(0.0);
+                    }
                     if note > mieux {
                         (mieux, vraie, meilleur) = (note, Some(essai.moyenne()), p);
                     }
