@@ -243,13 +243,16 @@
     unite.tiers = unite.tiers.includes(n) ? unite.tiers.filter((m) => m !== n) : [...unite.tiers, n].sort();
   }
 
-  // Raccourcis : 1, 2, 3 (ou & é ") pour les améliorations de l'unité choisie.
+  // Raccourcis : 1, 2, 3 (ou & é ") pour les améliorations de l'unité choisie. Sans unité choisie, 1 à 6 mettent une carte de ton
+  // deck dans ta main. Échap : plus rien n'est choisi.
   // e.code désigne la touche du clavier, quel que soit le caractère écrit dessus.
   document.addEventListener("keydown", (e) => {
-    const touche = /^(?:Digit|Numpad)([123])$/.exec(e.code);
-    if (!touche || !choisie || combat || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (e.target.closest("input, select, textarea")) return;
+    const touche = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
+    if (combat || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select, textarea")) return;
+    if (e.key === "Escape" && (choisie || armee)) { choisie = armee = prete = null; actualiser(); }
+    if (!touche) return;
     const n = Number(touche[1]);
+    if (!choisie || n > 3) { if (match.decks[0]) { e.preventDefault(); panneau?.mettreEnMain(n - 1); } return; }
     e.preventDefault();
     if (choisie.tiers.length >= 2 && !choisie.tiers.includes(n)) {
       message(`Deux améliorations au maximum : enlève T${choisie.tiers[0]} ou T${choisie.tiers[1]} d'abord.`);
@@ -264,10 +267,11 @@
     if (choisie === unite) choisie = null;
   }
 
-  function poser(nom, x, y) {
+  function poser(nom, x, y, neuve = false) {
     if (!libre(x, y)) return;
     changer(() => {
       choisie = u(nom, campDe(y), x, y);
+      if (neuve) choisie.neuve = true;          // glissée depuis le deck : achetée dans cette manche
       if (prete !== null && match.main[prete] === nom && !choisie.camp) { choisie.neuve = true; match.main[prete] = null; armee = null; }   // achetée depuis la main
       prete = null;
       equipes.push(choisie);
@@ -300,14 +304,44 @@
     actualiser();
   });
 
-  // Glisser une unité, depuis le plateau ou la réserve (à la souris).
+  // La recherche : le nom, les initiales ou les abréviations habituelles. Entrée prend la première unité trouvée.
+  const ABREGES = { Woodcarver: "wc", Scarecrow: "sc", Bucketeer: "bt" }, chercheur = el("trouver-unite");
+  const trouvees = () => [...document.querySelectorAll("#palette button:not([hidden])")];
+  function filtrer() {
+    const mot = chercheur.value.trim().toLowerCase();
+    document.querySelectorAll("#palette button").forEach((b) => {
+      const nom = b.dataset.nom.toLowerCase(), court = [nom.split(" ").map((m) => m[0]).join(""), ABREGES[b.dataset.nom]];
+      b.hidden = Boolean(mot) && !nom.includes(mot) && !(mot.length > 1 && court.includes(mot));
+    });
+  }
+  chercheur.addEventListener("input", filtrer);
+  chercheur.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { chercheur.value = ""; filtrer(); }
+    if (e.key === "Enter" && chercheur.value.trim() && trouvees()[0]) { armee = trouvees()[0].dataset.nom; choisie = prete = null; actualiser(); }
+  });
+
+  // Une carte de ton deck ou de ta main, lâchée sur une case. place : sa place dans la main, ou null.
+  function poserCarte({ nom, camp, place }, x, y) {
+    if (campDe(y) !== camp) return message(camp ? "Ses unités se posent en haut." : "Tes unités se posent en bas.");
+    const la = equipes.find((e) => e.camp === camp && e.nom === nom);
+    if (la && place === null) return deplacer(la, x, y);
+    if (la) { prete = place; choisie = la; armee = null; actualiser(); return message(`${nom} est déjà là : choisis T1, T2 ou T3.`); }
+    if (!libre(x, y)) return;
+    const main = camp ? -1 : place ?? match.main.indexOf(nom);
+    prete = main < 0 ? null : main;
+    message("");
+    poser(nom, x, y, !camp);
+  }
+
+  // Glisser une unité, depuis le plateau, la réserve ou ton deck (à la souris).
   let prise = null, glisse = null, ignorerClic = false;
   document.addEventListener("pointerdown", (e) => {
     ignorerClic = false;
     if (e.button || combat) return;
-    const c = e.target.closest("#plateau button"), r = e.target.closest("#palette button");
+    const c = e.target.closest("#plateau button"), r = e.target.closest("#palette button"), d = e.target.closest("[data-unite]");
     if (c && uniteEn(+c.dataset.x, +c.dataset.y)) prise = { unite: uniteEn(+c.dataset.x, +c.dataset.y), x: e.clientX, y: e.clientY };
     else if (r && e.pointerType === "mouse") { prise = { nom: r.dataset.nom, x: e.clientX, y: e.clientY }; }
+    else if (d && e.pointerType === "mouse") prise = { nom: d.dataset.unite, carte: { nom: d.dataset.unite, camp: Number(d.dataset.camp), place: d.dataset.place ? Number(d.dataset.place) : null }, x: e.clientX, y: e.clientY };
   });
   document.addEventListener("pointermove", (e) => {
     if (!prise) return;
@@ -329,7 +363,7 @@
       const c = dessous && dessous.closest("#plateau button");
       if (c && e.type === "pointerup") {
         const x = +c.dataset.x, y = +c.dataset.y;
-        prise.nom ? poser(prise.nom, x, y) : deplacer(prise.unite, x, y);
+        prise.carte ? poserCarte(prise.carte, x, y) : prise.nom ? poser(prise.nom, x, y) : deplacer(prise.unite, x, y);
       }
     }
     prise = glisse = null;

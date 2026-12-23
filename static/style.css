@@ -224,6 +224,8 @@ button:disabled:hover { background: var(--bleu); }
 .toi { color: #7db8ff; }
 .adverse { color: #ff8396; }
 .fragile { color: var(--jaune); }
+#trouver-unite { box-sizing: border-box; width: 100%; height: 34px; margin: 0 0 8px; }
+#palette button[hidden] { display: none; }
 #palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; }
 #palette button { position: relative; padding: 0; border: 2px solid #0a0c10; }
 #palette button[aria-pressed="true"] { background: #b98a00; border-color: var(--jaune); }
@@ -298,6 +300,14 @@ body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { displ
 .bande-deck .gear-bande { padding: 6px; border-color: transparent; background: none; }
 .bande-deck .depart { border-color: var(--jaune); }
 .bande-deck .posee { background: var(--bleu); }
+.bande-deck [data-unite], .carte-main [data-unite] { cursor: grab; }
+.fin-manche button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; }
+.fin-manche .gagnee { background: #2c8a45; }
+.fin-manche .gagnee:hover { background: #37a655; }
+.fin-manche .perdue { background: #8f1c38; }
+.fin-manche .perdue:hover { background: #b0274a; }
+.bande-deck [data-unite] { position: relative; }
+.bande-deck .touche { position: absolute; left: 1px; top: 1px; min-width: 13px; font: 700 11px/14px Verdana, sans-serif; text-align: center; color: #fff; background: rgba(10, 12, 16, .85); }
 .bande-deck button:hover:enabled { background: #3d485b; }
 .compose { padding: 6px 10px; background: var(--panneau); border: 1px solid var(--bord); }
 .compose button[aria-pressed="true"], .carte-main button[aria-pressed="true"] { background: #b98a00; border-color: var(--jaune); }

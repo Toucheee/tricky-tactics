@@ -36,6 +36,13 @@ const position = {
     return recu - pose + (camp ? 0 : m.energie);
   },
   relances(m) { return Math.max(0, 3 + 2 * (this.manche(m) - 1) + m.relances); },
+  // Le combat est fini : le perdant perd un cœur, chacun reçoit son énergie et ses relances (comme finir_manche dans match.py).
+  // L'énergie et les relances se recalculent depuis les cœurs. Les cartes qui restent en main sont gardées.
+  finirManche(e, gagne) {
+    e.match.coeurs[gagne ? 1 : 0]--;
+    e.match.ferme = false;
+    for (const u of e.equipes) u.neuve = u.gearNeuf = false;         // elles ne bougent plus
+  },
   depart: (m, nom) => Boolean(m.decks[0]?.unites.slice(0, 2).includes(nom)),
   // Seule une unité arrivée dans la manche peut encore bouger. Sans deck, on cherche un placement : tout bouge.
   mobile(m, e) { return !m.decks[0] || Boolean(e.neuve) || this.manche(m) === 1; },
@@ -105,7 +112,7 @@ function panneauDuMatch(PAGE, S) {
   const K = PAGE.kregg, el = (id) => document.getElementById(id), COUPS = 5;
   const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
   const dessin = (nom) => { const s = creer("span"); s.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#b-${nom}"/></svg>`; return s.firstChild; };
-  const bouton = (cle, nom, contenu, action, options = {}) => { const { choisi, ...reste } = options, b = creer("button", { type: "button", title: nom, onclick: action, ...reste }, ...contenu); b.dataset.cle = cle; b.setAttribute("aria-label", nom); if (choisi !== undefined) b.setAttribute("aria-pressed", String(choisi)); return b; };
+  const bouton = (cle, nom, contenu, action, options = {}) => { const { choisi, unite, camp, place, ...reste } = options, b = creer("button", { type: "button", title: nom, onclick: action, ...reste }, ...contenu); b.dataset.cle = cle; if (unite) Object.assign(b.dataset, { unite, camp, ...(place === undefined ? {} : { place }) }); b.setAttribute("aria-label", nom); if (choisi !== undefined) b.setAttribute("aria-pressed", String(choisi)); return b; };
   const visage = (nom) => (PAGE.unites[nom].image ? creer("img", { src: PAGE.unites[nom].image, alt: "" }) : creer("b", {}, nom.split(" ").map((m) => m[0]).join("")));
   const gear = (g) => creer("img", { src: PAGE.gears[g].image, alt: "" });
   const lireLocal = (cle) => { try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; } };
@@ -162,12 +169,18 @@ function panneauDuMatch(PAGE, S) {
     return e;
   }
 
+  // Met l'unité numéro i de ton deck dans la première place libre de ta main.
+  function mettreEnMain(i) {
+    const m = S.etat().match, nom = m.decks[0]?.unites[i], place = m.main.indexOf(null);
+    if (nom && place >= 0) S.changer((e) => { e.match.main[place] = nom; });
+  }
+
   function cartesDuDeck(camp) {
     const { match: m, equipes } = S.etat(), deck = m.decks[camp];
     if (!deck) return [];
     const posee = (nom) => equipes.some((e) => e.camp === camp && e.nom === nom), place = m.main.indexOf(null);
-    const bande = creer("div", { className: "bande-deck" }, ...deck.unites.map((nom, i) => bouton(`u${camp}${nom}`, camp ? `${nom} : la poser` : place < 0 ? `${nom} : ta main est pleine` : `Mettre ${nom} dans ta main`, [visage(nom)],
-      () => (camp ? S.armer(nom, null) : place >= 0 && S.changer((e) => { e.match.main[place] = nom; })), { className: (i < 2 ? "depart " : "") + (posee(nom) ? "posee" : "") })),
+    const bande = creer("div", { className: "bande-deck" }, ...deck.unites.map((nom, i) => bouton(`u${camp}${nom}`, camp ? `${nom} : clique ou glisse pour la poser` : place < 0 ? `${nom} : ta main est pleine` : `${nom} : clique (ou touche ${i + 1}) pour la mettre dans ta main, glisse pour la poser`, [visage(nom), ...(camp ? [] : [creer("span", { className: "touche" }, String(i + 1))])],
+      () => (camp ? S.armer(nom, null) : mettreEnMain(i)), { className: (i < 2 ? "depart " : "") + (posee(nom) ? "posee" : ""), unite: nom, camp })),
       ...deck.gears.map((g) => creer("span", { className: "gear-bande", title: PAGE.gears[g].nom }, gear(g))));
     if (compose !== camp) return [bande];
     const basculer = (cle, x, max) => S.changer((e) => {
@@ -192,6 +205,20 @@ function panneauDuMatch(PAGE, S) {
     return tiers.boite({ qui: "toi", noms: unites, PAGE: reglage, ouverte: tiersOuverts, ouvrir: (v) => { tiersOuverts = v; }, change: analyser });
   }
 
+  // Victoire ou défaite : on passe à la manche suivante. Au dernier cœur, le match est fini.
+  let fin = "";
+  function finDeManche() {
+    const m = S.etat().match, faire = (gagne) => {
+      if (m.coeurs[gagne ? 1 : 0] > 1) return S.changer((e) => position.finirManche(e, gagne));
+      fin = gagne ? "Match gagné !" : "Match perdu.";
+      montrerMatch();
+    };
+    const b = (gagne, nom, classe) => bouton("fin" + Number(gagne), `${nom} : passe à la manche suivante (cœurs, énergie, relances)`, [nom], () => faire(gagne), { className: classe });
+    const ligne = creer("div", { className: "ligne-match fin-manche" }, b(true, "Victoire", "gagnee"), b(false, "Défaite", "perdue"), creer("strong", {}, fin));
+    fin = "";
+    return ligne;
+  }
+
   function relancer(m) { m.main = [null, null, null]; m.relances--; }
 
   function montrerMatch() {
@@ -207,10 +234,11 @@ function panneauDuMatch(PAGE, S) {
     contenu.push(ligneDeck(0), ...cartesDuDeck(0));
     if (m.decks[0]) contenu.push(creer("div", { className: "ligne-match" }, compteur("energie", "Énergie", position.energie(m, 0, equipes, S.cout)), compteur("relances", "Relances", position.relances(m)),
       bouton("relancer", "Relancer : vide ta main et consomme une relance. Remets ensuite tes nouvelles cartes.", [dessin("relancer")], () => S.changer((e) => relancer(e.match)), { className: "bouton-ico", disabled: position.relances(m) <= 0 })),
+      finDeManche(),
       creer("div", { className: "ligne-match main-match" }, creer("span", { className: "aide" }, "Main"), ...m.main.map((nom, i) => {
         if (!nom) return creer("span", { className: "carte-vide", title: "Clique sur une unité de ton deck pour la mettre ici" }, "?");
         const la = equipes.some((e) => e.camp === 0 && e.nom === nom);
-        return creer("span", { className: "carte-main" }, bouton("main" + i, la ? `Améliorer ${nom} : clique ici, puis choisis T1, T2 ou T3` : `Poser ${nom} : clique ici, puis sur une case`, [visage(nom), creer("span", { className: "cout" }, String(PAGE.unites[nom].cout))], () => S.armer(nom, i), { choisi: prete === i }),
+        return creer("span", { className: "carte-main" }, bouton("main" + i, la ? `Améliorer ${nom} : clique ici, puis choisis T1, T2 ou T3` : `Poser ${nom} : clique ici, puis sur une case`, [visage(nom), creer("span", { className: "cout" }, String(PAGE.unites[nom].cout))], () => S.armer(nom, i), { choisi: prete === i, unite: nom, camp: 0, place: i }),
           bouton("oter" + i, `Enlever ${nom} de ta main`, ["×"], () => S.changer((e) => { e.match.main[i] = null; }), { className: "oter" }));
       })), ...(m.decks[0].unites.length ? [ameliorations(m.decks[0].unites)] : []));
     else contenu.push(creer("p", { className: "aide" }, "Avec ton deck, Kregg analyse aussi les achats et les relances. Sans deck, il cherche le meilleur placement."));
@@ -320,5 +348,5 @@ function panneauDuMatch(PAGE, S) {
   }
   el("marche-kregg").onclick = () => { allume = !allume; try { localStorage.setItem("tt-analyse", allume ? "oui" : "non"); } catch { /* tant pis */ } analyser(); };
 
-  return { actualiser() { montrerMatch(); analyser(); }, analyser, debutDeMatch };
+  return { actualiser() { montrerMatch(); analyser(); }, analyser, debutDeMatch, mettreEnMain };
 }

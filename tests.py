@@ -1580,6 +1580,33 @@ class TestPartieContreIA(unittest.TestCase):
             self.assertEqual(sorted(r["situation"][2:2 + m.manche - 1]), sorted(situation[2:2 + m.manche - 1]))
             self.assertEqual(r["situation"][:2] + r["situation"][7:], situation[:2] + situation[7:])
 
+    def test_victoire_et_defaite_du_simulateur(self):
+        """Les boutons Victoire et Défaite donnent les cœurs, l'énergie et les relances de match.py, et gardent la main."""
+        code = """const fs = require("fs"), vm = require("vm"), d = JSON.parse(fs.readFileSync(0, "utf8")), page = { nomCase: null, structuredClone };
+            vm.createContext(page); vm.runInContext(fs.readFileSync(d.fichier, "utf8") + ";this.position = position", page);
+            const p = page.position, cout = (e) => d.couts[e.nom] * (1 + e.tiers.length), e = { equipes: d.equipes, match: { ...p.vide(), ...d.match } };
+            const voir = () => [e.match.coeurs, [0, 1].map((c) => p.energie(e.match, c, e.equipes, cout)), p.relances(e.match), e.match.main, e.equipes.some((u) => u.neuve)];
+            console.log(JSON.stringify([voir(), ...d.suite.map((gagne) => { p.finirManche(e, gagne); return voir(); })]));"""
+        for suite in ([True, False, False], [False, True, False, True]):
+            _, m, _ = self.en_cours(3)
+            depart = [j.coeurs for j in m.joueurs]
+            if min(depart) < 3:                              # il faut pouvoir jouer toute la suite
+                suite = suite[:min(depart) - 1]
+            moi, lui = m.joueurs
+            equipes = [{**u, "neuve": True} for u in m.equipe(0) + m.equipe(1)]
+            vu = lambda neuves: [[j.coeurs for j in m.joueurs], [j.energie for j in m.joueurs], moi.relances, neuves]
+            attendus, mains = [vu(True)], [list(moi.main)]
+            for gagne in suite:
+                m.finir_manche(0 if gagne else 1)
+                attendus.append(vu(False))
+            demande = {"fichier": str(Path(__file__).parent / "static" / "etat-match.js"), "couts": self.depart["couts"], "equipes": equipes, "suite": suite,
+                       "match": {"decks": self.depart["decks"], "coeurs": depart, "main": mains[0]}}
+            r = json.loads(subprocess.run(["node", "-e", code], input=json.dumps(demande), capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+            # Les relances déjà utilisées ne se devinent pas : on compare ce que chaque manche ajoute.
+            self.assertEqual([[c, e, n] for c, e, _, _, n in r], [[c, e, n] for c, e, _, n in attendus])
+            self.assertEqual([x[2] - r[0][2] for x in r], [x[2] - attendus[0][2] for x in attendus])
+            self.assertTrue(all(x[3] == mains[0] for x in r))
+
     def test_stats_des_troupes(self):
         """Le bandeau du match : les PV au total, ce que les améliorations ont ajouté, et les bonus du Gear."""
         self.depart["decks"][0] = {"unites": ["Farmer", "Lobber", "Haymaker", "Scarecrow", "Archer", "Batter"], "gears": ["sun_dagger", "piranha"]}

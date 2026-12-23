@@ -5,6 +5,7 @@
 <div id="simu">
   <section id="reserve" aria-label="Unités à poser">
     <h2>Unités</h2>
+    <input type="search" id="trouver-unite" placeholder="Rechercher une unité" aria-label="Rechercher une unité" autocomplete="off" spellcheck="false">
     <div id="palette">
       {% for nom, u in page.unites.items() %}
       <button type="button" data-nom="{{ nom }}" aria-pressed="false" title="{{ nom }} ({{ u.cout }})">
