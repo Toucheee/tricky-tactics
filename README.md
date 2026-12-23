@@ -83,8 +83,8 @@ Il joue en deux temps, comme Stockfish :
 
 Ce qu'on peut faire :
 
-- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés
-  (page Decks) ou avec toutes les cartes. Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
+- **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés.
+  Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
 - **Garder ses matchs contre lui** : ils restent dans le navigateur. « Télécharger mes matchs » en fait un fichier à étudier.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.
