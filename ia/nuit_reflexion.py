@@ -39,9 +39,9 @@ ARENE = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
 # équipes imaginées, plans essayés, mains imaginées avant de relancer, finalistes revérifiés, adversaires malins, prévoit
 # plusieurs relances (0 ou 1), logique (0 ou 1), marge en plus (en centièmes). Voir Reglages dans moteur/src/recherche.rs.
 ACTUELLE = "16,80,4,0,0,0"
-# Le 23/12 au soir, les adversaires malins font baisser les matchs gâchés de 34 % à 18-23 % : on cherche autour.
-FACONS = ["16,80,4,6,3,1,1", "16,80,4,6,3,0,1", "16,80,4,6,3,1,0", "16,80,4,6,5,1,1", "16,80,4,6,3,1,1,7",
-          "24,80,4,6,3,1,1", "16,80,4,6,0,1", "16,80,4,6,0,0,1"]
+# Le 24/12 à 2 h 30, 24 équipes imaginées gagnent 58 % des matchs (4560 joués) : on change une seule chose à la fois autour.
+FACONS = ["24,80,4,6,3,1,1", "24,80,4,6,3,1,0", "32,80,4,6,3,1,1", "48,80,4,6,3,1,1", "24,160,4,6,3,1,1",
+          "24,80,4,12,3,1,1", "24,80,4,6,6,1,1", "24,80,8,6,3,1,1"]
 RAPIDE = "8,24,2,0,0,0"                      # il réfléchit peu, pour donner beaucoup de matchs au juge
 BLOC = int(os.environ.get("BLOC") or 240)    # matchs par rencontre. Un petit bloc laisse le processeur attendre ses derniers matchs
 FILS = int(os.environ.get("FILS") or 10)     # après minuit
