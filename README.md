@@ -106,6 +106,7 @@ Ce qu'on peut faire :
 | `ia/juger.py` | L'entraînement du juge |
 | `ia/manques.py` | Apprend au juge ce que coûtent les améliorations pas débloquées. À relancer (8 minutes) après chaque nouveau cerveau mis sur le site |
 | `ia/meta.py` | Écrit `moteur/src/meta.rs` : les cartes et les combos que Kregg s'attend à voir en face. À relancer après de nouveaux graphiques officiels ou de nouvelles données, puis refabriquer le moteur |
+| `ia/departs.py` | Écrit `moteur/src/departs.rs` : ce que vaut chaque unité au départ, d'après les matchs réfléchis des nuits. À relancer après une nouvelle nuit, puis refabriquer le moteur |
 | `ia/tous.py`, `moteur/src/tous.rs` | Le Kregg « toutes unités » : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. Double-clic sur `ia/entrainer-toutes.bat`, ou `ia/nuit.bat` pour 8 heures. Suivi : `ia/resultats/tous/journal.txt` |
 | `moteur/src/recherche.rs` | La réflexion |
 | `moteur/src/analyse.rs` | L'analyse en direct du simulateur : il cherche sans s'arrêter et garde ses meilleures idées |
@@ -279,6 +280,7 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : tous les « GO! » passent avant le reste. Seuls ceux du Haymaker, du Garden Gnome et du Beekeeper ont un délai, comme Acorn Bomb ; un Frog Charm les annule (règle du joueur, filmée).
 - 22/12/2026 : l'énergie de l'adversaire n'est plus affichée, ses deux troupes de départ le sont.
 - 22/12/2026 : Kregg peut bouger ses unités de la manche autant qu'il veut avant le combat (erreur signalée par le joueur). Avant la version 7, il ne pouvait bouger chaque unité de départ qu'une fois.
+- 24/12/2026 : Kregg choisit ses deux unités de départ d'après 55 800 matchs réfléchis, plus d'après son instinct. Haymaker et Garden Gnome au départ font perdre des matchs (remarque du joueur, confirmée).
 
 ## Images
 

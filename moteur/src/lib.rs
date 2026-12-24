@@ -4,6 +4,7 @@
 pub mod analyse;
 pub mod carnet;
 pub mod combat;
+pub mod departs;
 pub mod entrainement;
 pub mod jeu;
 pub mod meta;
@@ -323,7 +324,7 @@ pub unsafe extern "C" fn bloquer(ia: *mut Ia, bloques: *const i32) {
     (*ia).bloques = std::array::from_fn(|i| n[i] as u8);
 }
 
-/// Avec quelles deux unités Kregg préfère commencer, sur cette carte, contre des decks tirés au hasard.
+/// Avec quelles deux unités de son deck Kregg préfère commencer : voir recherche::choisir_depart.
 /// Rend premiere * 6 + seconde (leur place dans son deck), ou -1 si aucune paire ne coûte 7 ou moins.
 ///
 /// # Safety
@@ -331,28 +332,8 @@ pub unsafe extern "C" fn bloquer(ia: *mut Ia, bloques: *const i32) {
 #[no_mangle]
 pub unsafe extern "C" fn choisir_depart(ia: *const Ia, graine: i32) -> i32 {
     let (ia, mut h) = (&*ia, jeu::Hasard(graine as u64));
-    let mut mieux = (f32::MIN, -1);
-    for a in 0..6 {
-        for b in a + 1..6 {
-            let mut r = ia.regles.clone();
-            r.noms[ia.camp].swap(0, a);
-            r.noms[ia.camp].swap(1, b);
-            r.couts[ia.camp].swap(0, a);
-            r.couts[ia.camp].swap(1, b);
-            if r.couts[ia.camp][0] + r.couts[ia.camp][1] > 7 {
-                continue;
-            }
-            let mut total = 0.0;
-            for _ in 0..200 {
-                tous::deck_au_hasard(&mut r, 1 - ia.camp, &mut h);
-                total += ia.cerveau.valeur(&jeu::Partie::nouvelle(&r, &mut h), &r, ia.camp);
-            }
-            if total > mieux.0 {
-                mieux = (total, (a * 6 + b) as i32);
-            }
-        }
-    }
-    mieux.1
+    h.0 = h.suivant();
+    recherche::choisir_depart(&ia.regles, ia.camp, &mut h).map_or(-1, |(a, b)| (a * 6 + b) as i32)
 }
 
 fn lire_equipe(lire: &mut dyn FnMut() -> i32) -> jeu::Equipe {

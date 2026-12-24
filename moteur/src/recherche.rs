@@ -6,7 +6,7 @@
 //! 4. Il compare avec ce qu'il peut espérer en relançant ses cartes.
 
 use crate::jeu::*;
-use crate::meta;
+use crate::{departs, meta};
 use crate::reseau::{prefere, tirer, Cerveau};
 
 #[derive(Clone, Copy, Default)]
@@ -116,6 +116,26 @@ pub fn decks_de_la_meta(r: &mut Regles, h: &mut Hasard) {
             }
         }
     }
+}
+
+/// Deux paires de départ à moins de 2 points de % l'une de l'autre se valent : il varie entre elles.
+const DEPARTS_EGAUX: f32 = 2.0;
+
+/// Les places, dans son deck, des deux unités avec lesquelles commencer. D'après des matchs réfléchis (voir ia/departs.py), pas d'après
+/// son instinct : à l'instinct, personne ne punit un Haymaker au départ. None : aucune paire ne coûte 7 au plus.
+pub fn choisir_depart(r: &Regles, camp: usize, h: &mut Hasard) -> Option<(usize, usize)> {
+    let mut paires = Vec::new();
+    for a in 0..6 {
+        for b in a + 1..6 {
+            let (x, y) = (r.noms[camp][a] as usize, r.noms[camp][b] as usize);
+            if r.couts[camp][a] + r.couts[camp][b] <= 7 {
+                paires.push((departs::SEULES[x] + departs::SEULES[y] + departs::PAIRES[x][y], (a, b)));
+            }
+        }
+    }
+    let mieux = paires.iter().map(|p| p.0).fold(f32::MIN, f32::max);
+    paires.retain(|p| p.0 >= mieux - DEPARTS_EGAUX);
+    if paires.is_empty() { None } else { Some(paires[h.entier(paires.len())].1) }
 }
 
 /// Decks comparés pour en imaginer un, et importance des combos dans ce choix.

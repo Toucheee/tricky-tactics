@@ -1459,6 +1459,17 @@ class TestPartieContreIA(unittest.TestCase):
         self.assertEqual(j.energie, apres["energie"])
 
     @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_depart(self):
+        """Avec son deck habituel, Kregg ne commence ni avec le Haymaker ni avec le Garden Gnome (remarque du joueur, confirmée par les matchs réfléchis)."""
+        noms = ["Haymaker", "Garden Gnome", "Scarecrow", "Farmer", "Archer", "Dart Thrower"]
+        deck = {"unites": noms, "gears": ["honey_band_aid", "spicy_pepper"]}
+        ia = self.kregg()
+        ia.nouveau_match(self.tirer(random.Random(1))["carte"], [deck, deck])
+        departs = {ia.choisir_depart(graine) for graine in range(200)}
+        self.assertFalse({0, 1} & {place for paire in departs for place in paire}, departs)
+        self.assertTrue(all(sum(self.depart["couts"][noms[i]] for i in paire) <= 7 for paire in departs))
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_matchs_entiers(self):
         partie, reflexion = self.partie, self.partie.reflexion
         ia = self.kregg()
