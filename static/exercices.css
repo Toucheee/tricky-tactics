@@ -1,0 +1,46 @@
+/* Exercices : le nom des cases */
+#exercice { --cote: clamp(36px, calc((100vh - 190px) / 8), 88px); display: grid; grid-template-columns: calc(var(--cote) * 5 + 8px) minmax(280px, 460px);
+  grid-template-rows: auto 1fr; gap: 0 32px; align-items: start; }
+#damier { grid-column: 1; grid-row: 1 / 3; display: grid; grid-template-columns: repeat(5, 1fr); border: 4px solid #2f6b3a; touch-action: manipulation; }
+#damier button { position: relative; aspect-ratio: 1; padding: 0; border: 0; background: #9fbdc2; color: #14171d; font: calc(var(--cote) * .34) "Lilita One", Verdana, sans-serif; }
+#damier .foncee { background: #86a0a4; }
+#damier .milieu { box-shadow: inset 0 -4px 0 -1px var(--jaune); }
+#damier button:hover { filter: brightness(1.12); }
+#damier button:focus-visible { outline: 3px solid var(--jaune); outline-offset: -3px; }
+#damier span { visibility: hidden; }
+#damier.noms span, #damier .montree span { visibility: visible; }
+#damier .cible { background: var(--jaune); }
+#damier .juste { background: var(--vert); }
+#damier .fausse { background: #e0485f; }
+#demande, #suite { grid-column: 2; }
+#demande .barre { margin-bottom: 6px; }
+#modes [aria-pressed="true"], #durees [aria-pressed="true"], #voir[aria-pressed="true"] { background: #b98a00; }
+#question { display: flex; align-items: center; justify-content: center; min-height: 124px; margin: 8px 0 12px; padding: 8px; text-align: center;
+  font: 20px/1.3 "Lilita One", Verdana, sans-serif; background: var(--panneau); border: 1px solid var(--bord); }
+#question.grand { font-size: 72px; line-height: 1; }
+#question.bon { color: var(--vert); }
+#question.mauvais { color: #ff8396; }
+#touches { margin-bottom: 12px; }
+#touches div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-bottom: 6px; }
+#touches button { height: 52px; padding: 0; font: 24px "Lilita One", Verdana, sans-serif; }
+#lancer { padding: 8px 22px; font: 18px "Lilita One", Verdana, sans-serif; background: #2f8a45; }
+#lancer:hover { background: #3aa655; }
+#score { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0; text-align: center; }
+#score div { padding: 6px 4px; background: var(--panneau); border: 1px solid var(--bord); }
+#score dt { font-size: 12px; color: var(--discret); }
+#score dd { margin: 0; font: 26px "Lilita One", Verdana, sans-serif; font-variant-numeric: tabular-nums; }
+#suite ul { padding-left: 18px; }
+
+@media (max-width: 760px) {
+  /* Question, plateau, puis touches : tout doit tenir sur l'écran d'un téléphone. */
+  #exercice { --cote: min(calc((100vw - 28px) / 5), calc((100vh - 330px) / 8), 70px); display: flex; flex-direction: column; align-items: stretch; }
+  h1 { margin: 10px 0 6px; font-size: 22px; }
+  #damier { align-self: center; width: calc(var(--cote) * 5 + 8px); margin-bottom: 8px; }
+  #demande { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+  #demande .barre { flex-wrap: nowrap; gap: 3px; margin: 0; }
+  #demande .barre button { flex: 1; padding: 5px 2px; font-size: 11px; }
+  #question { grid-column: 1 / -1; min-height: 52px; margin: 6px 0; padding: 4px; font-size: 15px; }
+  #question.grand { font-size: 40px; }
+  #touches { margin-bottom: 6px; }
+  #touches button { height: 40px; }
+}

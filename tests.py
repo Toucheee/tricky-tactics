@@ -49,7 +49,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes",
+        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes", "/exercices",
                  "/match.py", "/vue.py", "/reflexion.py", "/revue.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:

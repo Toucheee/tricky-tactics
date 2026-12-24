@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titre %}Exercices{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='exercices.css') }}">{% endblock %}
+{% block contenu %}
+<h1>Le nom des cases</h1>
+<div id="exercice">
+  <section id="demande" aria-label="Question">
+    <div class="barre" id="modes" role="group" aria-label="Jeu">
+      <button type="button" data-mode="trouver">Trouve la case</button>
+      <button type="button" data-mode="nommer">Nomme la case</button>
+    </div>
+    <div class="barre" id="durees" role="group" aria-label="Durée">
+      <button type="button" data-duree="30">30 secondes</button>
+      <button type="button" data-duree="0">Sans chrono</button>
+    </div>
+    <div id="question" role="status"></div>
+  </section>
+  <div id="damier" class="noms"></div>
+  <section id="suite" aria-label="Réponse et score">
+    <div id="touches" hidden></div>
+    <div class="barre">
+      <button type="button" id="lancer">Commencer</button>
+      <button type="button" id="voir" aria-pressed="false">Voir les noms</button>
+    </div>
+    <dl id="score">
+      <div><dt>Justes</dt><dd id="justes">0</dd></div>
+      <div><dt>Ratées</dt><dd id="ratees">0</dd></div>
+      <div><dt id="titre-temps">Temps</dt><dd id="temps">30</dd></div>
+      <div><dt>Record</dt><dd id="record">0</dd></div>
+    </dl>
+    <p id="revoir" class="aide"></p>
+    <ul class="aide">
+      <li>Le 1 est toujours la ligne collée au milieu, le 4 est au fond.</li>
+      <li>Ton côté, en bas : la lettre d'abord, comme <b>a1</b>.</li>
+      <li>En face, en haut : le chiffre d'abord, comme <b>1a</b>.</li>
+    </ul>
+  </section>
+</div>
+<script src="{{ url_for('static', filename='cases.js') }}"></script>
+<script src="{{ url_for('static', filename='exercices.js') }}"></script>
+{% endblock %}

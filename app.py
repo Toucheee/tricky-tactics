@@ -273,6 +273,11 @@ def cartes():
                            terrains=TERRAINS)
 
 
+@app.get("/exercices")
+def exercices():
+    return render_template("exercices.html")
+
+
 @app.get("/doutes")
 def doutes():
     # On range les doutes ouverts par catégorie, dans l'ordre du fichier.
