@@ -256,15 +256,15 @@ pub struct Ia {
     plus: recherche::Reglages,
 }
 
-/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases.
+/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases, adversaire qui réfléchit, manches suivantes : essais, combien de manches, et plans essayés dedans.
 ///
 /// # Safety
 /// ia vient de « preparer ».
 #[no_mangle]
-pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32) {
+pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32, fort: i32, loin: i32, manches: i32, pense: i32) {
     (*ia).plus = recherche::Reglages {
         finalistes: finalistes as usize, malins: malins as usize, prevoit: prevoit != 0, logique: logique != 0,
-        marge: marge as f32 / 100.0, polit: polit != 0, ..Default::default()
+        marge: marge as f32 / 100.0, polit: polit != 0, fort: fort as usize, loin: loin as usize, manches: manches as usize, pense: pense as usize, ..Default::default()
     };
 }
 
@@ -414,7 +414,7 @@ pub unsafe extern "C" fn juger_manche(
 }
 
 /// Compare plusieurs façons de jouer la même manche. situation : le début de la manche, puis le nombre de joueurs et chaque
-/// joueur après ses achats. Pour chacun : ses chances de gagner le match, son écart avec le premier, et l'incertitude.
+/// joueur après ses achats. Pour chacun : ses chances de gagner le match, son écart avec le premier, l'incertitude, et la part des combats gagnés.
 /// # Safety
 /// Les pointeurs doivent venir de « reserver » ou de ctypes, avec les bonnes longueurs.
 #[no_mangle]
@@ -427,15 +427,15 @@ pub unsafe extern "C" fn comparer_plans(ia: *const Ia, situation: *const i32, lo
     let p = lire_situation(ia, &mut lire, &mut h);
     let combien = lire();
     let joueurs: Vec<jeu::Joueur> = (0..combien).map(|_| lire_joueur(&mut lire, &p.joueurs[ia.camp])).collect();
-    let reglages = recherche::Reglages { adversaires: juges as usize, ..Default::default() };
+    let reglages = recherche::Reglages { adversaires: juges as usize, malins: ia.plus.malins, fort: ia.plus.fort, ..Default::default() };
     let notes = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages).comparer(&p, ia.camp, &joueurs, &mut h);
     let n = juges as f32;
     let mut l = Vec::new();
-    for plan in &notes {
-        let ecarts: Vec<f32> = plan.iter().zip(&notes[0]).map(|(a, b)| (a - b) / 2.0).collect();
+    for (plan, gagnes) in &notes {
+        let ecarts: Vec<f32> = plan.iter().zip(&notes[0].0).map(|(a, b)| (a - b) / 2.0).collect();
         let ecart = ecarts.iter().sum::<f32>() / n;
         let hasard = (ecarts.iter().map(|e| (e - ecart).powi(2)).sum::<f32>() / n / n).sqrt();
-        l.extend([((plan.iter().sum::<f32>() / n).clamp(-1.0, 1.0) * 500.0 + 500.0) as i32, (ecart * 1e4) as i32, (hasard * 1e4) as i32]);
+        l.extend([((plan.iter().sum::<f32>() / n).clamp(-1.0, 1.0) * 500.0 + 500.0) as i32, (ecart * 1e4) as i32, (hasard * 1e4) as i32, (gagnes * 1000.0) as i32]);
     }
     let n = l.len().min(place as usize);
     std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);

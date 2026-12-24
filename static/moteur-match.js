@@ -34,6 +34,8 @@ const ORDRES = {
   // L'exercice « Tes manches perdues » (voir manches-perdues.js).
   reprendre: (d) => JSON.parse(partie.reprendre(JSON.stringify(d.question))),
   agir_exercice: (d) => JSON.parse(partie.agir_exercice(JSON.stringify(d.action))),
+  en_face: (d) => JSON.parse(partie.en_face(JSON.stringify(d.question))),
+  reponse_en_face: ({ reponse }) => JSON.parse(partie.reponse_en_face(JSON.stringify(reponse))),
   plan_fini: () => JSON.parse(partie.plan_fini()),
   plan_de_ce_jour: (d) => JSON.parse(partie.plan_de_ce_jour(JSON.stringify(d.question))),
   // Pour noter une de tes manches (voir jugement.js).

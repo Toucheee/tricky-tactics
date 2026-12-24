@@ -2,8 +2,9 @@
 // Le plateau et les achats sont ceux de jouer.js (« jeu »). Tes matchs viennent de ce navigateur, rien n'est envoyé.
 function manchesPerdues(jeu) {
   const { PAGE, creer, image, dessin } = jeu, el = (id) => document.getElementById(id), CLE = "exercice-manches", JUGES = 300;
+  const REPONSES = 20, REGLAGES = [10, 80, 3, 4, 3, 1, 1, 0, 1];       // combien de vraies réponses de Kregg, et comment il y réfléchit
   const pourcent = (v) => Math.round(v * 100) + " %", cle = (q) => `${q.match.date}#${q.n}`;
-  let faites = {};                         // { "date#manche": { avant, apres, net } } : tes chances de gagner le match, ce jour-là et maintenant
+  let faites = {};                         // { "date#manche": { avant, apres, net } } : la part de manches gagnées, ce jour-là et maintenant
   try { faites = JSON.parse(localStorage.getItem(CLE)) || {}; } catch { /* rien d'enregistré */ }
   let toutes = [], ici = null, debut = true, essai = 0;      // debut : seulement les manches 1 et 2. essai : pour ignorer les calculs d'avant
 
@@ -24,7 +25,7 @@ function manchesPerdues(jeu) {
     el("avancee").textContent = l.length ? `${combien} refaite${combien > 1 ? "s" : ""} sur ${l.length}` : "";
     el("liste-perdues").replaceChildren(...l.map((q) => {
       const f = faites[cle(q)], jour = new Date(q.match.date).toLocaleDateString("fr", { day: "numeric", month: "short" });
-      const b = creer("button", { type: "button", className: !f ? "" : f.net > 0 ? "mieux" : f.net < 0 ? "moins" : "pareil", title: `Manche ${q.n + 1}, ${q.match.carte}, ${jour}${f ? `\nTes chances : ${pourcent(f.avant)} ce jour-là, ${pourcent(f.apres)} en la refaisant` : ""}`, onclick: () => ouvrir(q) }, creer("b", {}, String(q.n + 1)), creer("small", {}, q.match.carte));
+      const b = creer("button", { type: "button", className: !f ? "" : f.net > 0 ? "mieux" : f.net < 0 ? "moins" : "pareil", title: `Manche ${q.n + 1}, ${q.match.carte}, ${jour}${f?.sur ? `\nManche gagnée : ${pourcent(f.avant)} ce jour-là, ${pourcent(f.apres)} en la refaisant` : ""}`, onclick: () => ouvrir(q) }, creer("b", {}, String(q.n + 1)), creer("small", {}, q.match.carte));
       b.setAttribute("aria-pressed", String(q === ici));
       return b;
     }));
@@ -81,20 +82,37 @@ function manchesPerdues(jeu) {
       const notes = await jeu.demanderKregg("comparer", { situation: ancien.situation, joueurs: plans.map((p) => p.nombres), juges: JUGES });
       const combats = await jeu.demanderKregg("essayer", { carte: lettres, fiches: FICHES, combats: plans.map((p) => ({ unites: nombres([...p.equipe, ...sienne]), premier: vraie.premier })) });
       if (moi !== essai) return;
-      // Un petit écart (3 points), ou plus petit que l'incertitude du calcul, ne compte pas.
-      const [, ecart, hasard] = notes[1], net = Math.abs(ecart) > Math.max(0.03, 2 * hasard) ? Math.sign(ecart) : 0, manche = { ...joue, equipes: [...fini.equipe, ...sienne], premier: vraie.premier, gagnant: combats[1][0] < 0 ? null : combats[1][0] };
-      faites[cle(q)] = { avant: notes[0][0], apres: notes[1][0], net };
-      try { localStorage.setItem(CLE, JSON.stringify(faites)); } catch { /* navigation privée */ }
-      liste();
-      const issue = ([g, reste]) => (g === 0 ? `Gagné, ${pourcent(reste)} des PV` : g === 1 ? "Perdu" : "Égalité");
-      const ligne = (nom, i) => creer("tr", { className: i === 1 ? "choisi" : "" }, creer("th", { scope: "row" }, nom), creer("td", { className: combats[i][0] === 0 ? "bonus" : "adverse" }, issue(combats[i])), creer("td", {}, pourcent(notes[i][0])),
+      const manche = { ...joue, equipes: [...fini.equipe, ...sienne], premier: vraie.premier, gagnant: combats[1][0] < 0 ? null : combats[1][0] };
+      const issue = ([g, reste]) => (g === 0 ? `Gagné, ${pourcent(reste)} des PV` : g === 1 ? "Perdu" : "Égalité"), parts = plans.map(() => creer("td", {}, "..."));
+      const ligne = (nom, i) => creer("tr", { className: i === 1 ? "choisi" : "" }, creer("th", { scope: "row" }, nom), creer("td", { className: combats[i][0] === 0 ? "bonus" : "adverse" }, issue(combats[i])), parts[i], creer("td", {}, pourcent(notes[i][0])),
         creer("td", {}, jeu.boutonIcone("lire", `Voir ce combat : ${nom}`, { onclick: () => { filmer(plans[i].equipe); el("film").scrollIntoView({ block: "nearest" }); } })));
       jeu.message("");
-      el("apres").replaceChildren(creer("p", { className: "issue " + (net > 0 ? "bonus" : net < 0 ? "adverse" : "") }, net > 0 ? "Mieux que ce jour-là !" : net < 0 ? "Moins bien que ce jour-là." : "Ça se vaut."),
-        creer("div", { className: "defile" }, creer("table", { className: "liste comparaison" }, creer("thead", {}, creer("tr", {}, creer("td"), creer("th", { scope: "col" }, "Ce combat"), creer("th", { scope: "col" }, "Gagner le match"), creer("td"))),
+      const verdict = creer("p", { className: "issue" }, "Kregg joue contre toi..."), titre = (texte) => creer("th", { scope: "col" }, texte);
+      el("apres").replaceChildren(verdict,
+        creer("div", { className: "defile" }, creer("table", { className: "liste comparaison" }, creer("thead", {}, creer("tr", {}, creer("td"), titre("Ce combat"), titre("Gagner la manche"), titre("Gagner le match"), creer("td"))),
           creer("tbody", {}, ligne("Toi, maintenant", 1), ligne("Toi, ce jour-là", 0), ligne("Kregg à ta place", 2)))),
-        creer("p", { className: "aide" }, `Les chances comptent ${JUGES} équipes que Kregg aurait pu poser : elles jugent mieux ton choix que ce seul combat.`), barre,
+        creer("p", { className: "aide" }, `La manche : contre ${REPONSES} équipes que Kregg pose vraiment dans cette situation, avec d'autres cartes. Le match : son avis sur la suite. Il se trompe parfois de beaucoup.`), barre,
         creer("h2", {}, "À ta place, Kregg aurait joué"), creer("ol", {}, ...conseil.phrases.map((t) => creer("li", {}, t))), creer("p", { className: "aide" }, "Il avait tes cartes du début. S'il relance, les suivantes sont tirées au hasard."));
+
+      // Kregg reprend sa place et rejoue cette manche, avec d'autres cartes à chaque fois.
+      const gagnees = [0, 0, 0];
+      for (let n = 1; n <= REPONSES; n++) {
+        const sait = await jeu.demander("en_face", { question: question(q) });
+        await jeu.demanderKregg("prendre", { carte: lettres, toi: numeros(q.match.toi), kregg: numeros(q.match.kregg), bloques: tiers.bloques(q.match.kregg), camp: 1 });
+        const posee = await jeu.demander("reponse_en_face", { reponse: (await jeu.demanderKregg("reflechir", { situation: sait, reglages: REGLAGES })).reponse });
+        const l = await jeu.demanderKregg("essayer", { carte: lettres, fiches: FICHES, combats: plans.flatMap((p) => [0, 1].map((premier) => ({ unites: nombres([...p.equipe, ...posee]), premier }))) });
+        if (moi !== essai) return;
+        l.forEach(([g], i) => { gagnees[i >> 1] += g === 0 ? 0.5 : 0; });
+        parts.forEach((c, i) => { c.textContent = pourcent(gagnees[i] / n); });
+      }
+      // D'abord la manche. Si elles se valent (moins de 15 points), le match : un petit écart, ou plus petit que l'incertitude, ne compte pas.
+      const [, ecart, hasard] = notes[1], manches = (gagnees[1] - gagnees[0]) / REPONSES;
+      const net = Math.abs(manches) >= 0.15 ? Math.sign(manches) : Math.abs(ecart) > Math.max(0.03, 2 * hasard) ? Math.sign(ecart) : 0;
+      verdict.textContent = net > 0 ? "Mieux que ce jour-là !" : net < 0 ? "Moins bien que ce jour-là." : "Ça se vaut.";
+      verdict.className = "issue " + (net > 0 ? "bonus" : net < 0 ? "adverse" : "");
+      faites[cle(q)] = { avant: gagnees[0] / REPONSES, apres: gagnees[1] / REPONSES, net, sur: REPONSES };
+      try { localStorage.setItem(CLE, JSON.stringify(faites)); } catch { /* navigation privée */ }
+      liste();
       const refait = { ...q.match, manches: [...q.match.manches.slice(0, q.n), manche] }, voir = (j) => { if (moi === essai) note.replaceChildren(creer("h3", {}, "Tes coups, notés par Kregg"), jugement.montrer(creer, j)); };
       await jeu.noter(refait, q.n, voir).then(voir);
     } catch (erreur) {

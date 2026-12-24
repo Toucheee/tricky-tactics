@@ -695,6 +695,11 @@ class Combat:
     def sur_plateau(self, cases):
         return [c for c in cases if 0 <= c[0] < COLONNES and 0 <= c[1] < LIGNES]
 
+    def en_l_air(self, e):
+        """Elle saute avec son Frog Charm. Les GO! qui mettent du temps à partir (chapeau, roulade, Acorn Bomb) ne la
+        touchent pas : elle part en même temps qu'eux (dit par le joueur)."""
+        return self.gear(e) == "frog_charm" and e.fin_poussee > self.t
+
     def chapeau(self, u):
         """Garden Gnome : le chapeau file tout droit jusqu'au premier ennemi.
 
@@ -712,8 +717,7 @@ class Combat:
                 rouleur = None
                 break
             e = self.cases.get((u.x, y))
-            en_l_air = e and self.gear(e) == "frog_charm" and e.fin_poussee > self.t
-            if e and e.camp != u.camp and not en_l_air:
+            if e and e.camp != u.camp and not self.en_l_air(e):
                 duree = abs(y - u.y) * 1000 / 8
                 self.noter("tir", u.id, u.x, u.y, e.x, e.y, int(duree), "chapeau")
                 self.prevoir(duree, self.chapeau_touche, u, e)
@@ -814,6 +818,8 @@ class Combat:
     def renverser(self, u, e):
         if not u.vivant or not e.vivant or not u.roulade:      # sans roulade : il a été arrêté avant
             return
+        if self.en_l_air(e):
+            return
         self.blesser(e, 5, u)
         if u.a(1):
             self.ajouter_effet(u, "degats", 1, None)
@@ -888,7 +894,7 @@ class Combat:
                 return
 
     def bombe(self, u, cases):
-        touches = [e for e in self.ennemis(u, True) if e.pos in cases]
+        touches = [e for e in self.ennemis(u, True) if e.pos in cases and not self.en_l_air(e)]
         for e in touches:
             self.blesser(e, 6, u)
         self.abimer_zone(cases, 6, u)

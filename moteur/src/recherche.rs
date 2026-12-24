@@ -30,7 +30,19 @@ pub struct Reglages {
     pub marge: f32,
     /// À la fin, il essaie toutes les cases pour chaque unité arrivée dans la manche.
     pub polit: bool,
+    /// Il se met à la place de l'adversaire : trois équipes imaginées sur quatre viennent d'un joueur qui réfléchit aussi,
+    /// avec autant d'essais (0 = un joueur qui joue d'instinct).
+    pub fort: usize,
+    /// Pour départager ses finalistes, il joue aussi les manches suivantes, autant de fois contre chaque équipe (0 = non).
+    pub loin: usize,
+    /// Combien de manches de plus il joue alors (0 = une seule, 9 = jusqu'à la fin du match).
+    pub manches: usize,
+    /// Les plans essayés par les deux joueurs dans ces manches (0 = ils jouent d'instinct).
+    pub pense: usize,
 }
+
+/// Ce que l'adversaire imaginé essaie : équipes, puis mains avant de relancer.
+const FORT: (usize, usize) = (6, 2);
 
 /// Les genres de coups d'un joueur (voir « coups_joues » dans ia/revue.py).
 pub const DEPLACE: i32 = 0;
@@ -198,6 +210,8 @@ pub struct Recherche<'a> {
     pub cerveau: &'a Cerveau,
     pub reglages: Reglages,
     pub combats: usize,
+    /// Les combats essayés par les adversaires imaginés qui réfléchissent.
+    chez_lui: std::cell::Cell<usize>,
     /// Le meilleur plan trouvé pour chaque achat différent, dans la dernière recherche.
     vus: Vec<Plan>,
     /// Les plans notés contre toutes les équipes, dans la dernière recherche.
@@ -348,7 +362,7 @@ pub fn tous_les_achats(j: &Joueur, couts: &[i32; 6]) -> Vec<Achats> {
 
 impl<'a> Recherche<'a> {
     pub fn new(r: &'a Regles, cerveau: &'a Cerveau, reglages: Reglages) -> Self {
-        Recherche { r, cerveau, reglages, combats: 0, vus: Vec::new(), solides: Vec::new() }
+        Recherche { r, cerveau, reglages, combats: 0, chez_lui: Default::default(), vus: Vec::new(), solides: Vec::new() }
     }
 
     /// Une équipe que l'adversaire pourrait poser. Une sur quatre (selon n) joue autrement que Kregg.
@@ -359,6 +373,14 @@ impl<'a> Recherche<'a> {
         let r = regles.as_ref().unwrap_or(self.r);
         let mut m = base.clone();
         m.remplir(autre, h);
+        if self.reglages.fort > 0 && n % 4 != 3 {
+            // Il voit tes unités et y répond, comme toi tu réponds aux siennes.
+            let reglages = Reglages { adversaires: FORT.0, essais: self.reglages.fort, mains: FORT.1, prevoit: true, ..Reglages::default() };
+            let mut lui = Recherche::new(r, self.cerveau, reglages);
+            lui.tour(&mut m, autre, h);
+            self.chez_lui.set(self.chez_lui.get() + lui.combats);
+            return Adverse { joueur: m.joueurs[autre], premier: (n / 2 % 2) as u8, regles };
+        }
         if n % 4 == 3 {
             let achats = tous_les_achats(&m.joueurs[autre], &r.couts[autre]);
             let choix = &achats[h.entier(achats.len())];
@@ -443,6 +465,50 @@ impl<'a> Recherche<'a> {
             plan.notes.push(suite + (0.03 + self.reglages.marge) * marge);
             self.combats += 1;
         }
+    }
+
+    /// Plus loin : la manche, puis les suivantes jouées par les deux, et seulement ensuite l'avis du juge (ou le vrai résultat).
+    /// Chacun ne sait de l'autre que ce qu'il a déjà vu : garder un Gear ou une unité en réserve peut donc payer ici.
+    /// graine : la même pour tous les plans comparés, pour qu'ils aient les mêmes cartes et la même chance.
+    fn voir_plus_loin(&mut self, base: &Partie, camp: usize, joueur: &Joueur, adversaires: &[Adverse], graine: u64) -> f32 {
+        let (mut total, fois) = (0.0, self.reglages.loin);
+        for (n, Adverse { joueur: adversaire, premier, regles }) in adversaires.iter().enumerate() {
+            let r = regles.as_ref().unwrap_or(self.r);
+            let mut m = base.clone();
+            (m.joueurs[camp], m.joueurs[1 - camp]) = (*joueur, *adversaire);
+            m.finir_manche(m.combat(r, *premier).0);
+            self.combats += 1;
+            if m.finie() {
+                total += m.note(camp) * fois as f32;
+                continue;
+            }
+            for k in 0..fois {
+                let mut h = Hasard(graine.wrapping_add((n * 64 + k) as u64 * 7919));
+                h.0 = h.suivant();
+                let mut p = m.clone();
+                for manche in 0..self.reglages.manches.max(1) {
+                    if p.finie() {
+                        break;
+                    }
+                    p.remplir(0, &mut h);
+                    p.remplir(1, &mut h);
+                    for c in 0..2 {
+                        if self.reglages.pense > 0 {
+                            let reglages = Reglages { adversaires: 4, essais: self.reglages.pense, ..Reglages::default() };
+                            let mut lui = Recherche::new(r, self.cerveau, reglages);
+                            lui.tour(&mut p, c, &mut h);
+                            self.combats += lui.combats;
+                        } else {
+                            instinct(&mut p, r, c, self.cerveau, &mut h, false, true);
+                        }
+                    }
+                    p.finir_manche(p.combat(r, ((k + manche) % 2) as u8).0);
+                    self.combats += 1;
+                }
+                total += if p.finie() { p.note(camp) } else { self.cerveau.apres_combat(&p, r, camp) };
+            }
+        }
+        total / (fois * adversaires.len()).max(1) as f32
     }
 
     /// À quoi sert chaque unité posée dans la manche : ce que le combat donne avec elle, moins ce qu'il donne sans elle.
@@ -670,13 +736,20 @@ impl<'a> Recherche<'a> {
     }
 
     /// Note plusieurs façons de jouer la même manche, contre les mêmes équipes imaginées (exercice « Tes manches perdues »).
-    pub fn comparer(&mut self, p: &Partie, camp: usize, joueurs: &[Joueur], h: &mut Hasard) -> Vec<Vec<f32>> {
+    /// Pour chacune : ses notes, puis la part de ces combats qu'elle gagne.
+    pub fn comparer(&mut self, p: &Partie, camp: usize, joueurs: &[Joueur], h: &mut Hasard) -> Vec<(Vec<f32>, f32)> {
         let base = sans_secret(p, self.r, camp);
         let equipes = self.imaginer(&base, camp, h);
         joueurs.iter().map(|&joueur| {
             let mut plan = Plan { joueur, notes: Vec::with_capacity(equipes.len()) };
             self.noter(&base, camp, &mut plan, &equipes, equipes.len());
-            plan.notes
+            let mut m = base.clone();
+            m.joueurs[camp] = joueur;
+            let gagnes = equipes.iter().filter(|a| {
+                m.joueurs[1 - camp] = a.joueur;
+                m.combat(a.regles.as_ref().unwrap_or(self.r), a.premier).0 == camp as i8
+            }).count();
+            (plan.notes, gagnes as f32 / equipes.len().max(1) as f32)
         }).collect()
     }
 
@@ -910,7 +983,7 @@ impl<'a> Recherche<'a> {
                 l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
                 l.dedup_by(|a, b| a.joueur == b.joueur);
                 l.truncate(self.reglages.finalistes);
-                let mut mieux = f32::MIN;
+                let (mut mieux, graine) = (f32::MIN, h.suivant());
                 for p in l {
                     let mut essai = Plan { joueur: p.joueur, notes: Vec::with_capacity(neufs.len()) };
                     self.noter(&base, camp, &mut essai, &neufs, neufs.len());
@@ -919,6 +992,9 @@ impl<'a> Recherche<'a> {
                         // À notes presque égales, le plan où l'unité la moins utile sert le plus.
                         let moins = self.utilites(&base, camp, &p.joueur, &neufs).iter().map(|&(_, u)| u).fold(0.3, f32::min);
                         note += 0.1 * moins.max(0.0);
+                    }
+                    if self.reglages.loin > 0 {
+                        note += 2.0 * self.voir_plus_loin(&base, camp, &p.joueur, &neufs, graine);
                     }
                     if note > mieux {
                         (mieux, vraie, meilleur) = (note, Some(essai.moyenne()), p);
@@ -999,6 +1075,7 @@ impl<'a> Recherche<'a> {
             etapes.push(Etape { avant: base, apres: choix, relance, valeur: gain, compares });
             p.joueurs[camp] = choix;
             if !relance {
+                self.combats += self.chez_lui.take();
                 return etapes;
             }
             p.relancer(camp, h);

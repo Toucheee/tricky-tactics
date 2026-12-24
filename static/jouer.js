@@ -22,12 +22,21 @@
   const demander = ouvrir("moteur-match.js"), demanderKregg = ouvrir("cerveau-match.js");
 
   let pensee = null;       // ce que Kregg prépare pour cette manche
+  // Dans son bandeau : un rond qui tourne tant qu'il réfléchit, puis une coche. vide : rien.
+  function tourDeKregg(genre) {
+    const s = document.getElementById("tour-kregg"), texte = { reflechit: "réfléchit...", fini: "a fini son tour" }[genre];
+    if (!s) return;
+    s.hidden = !texte;
+    s.className = genre || "";
+    s.textContent = texte || "";
+  }
   function penser(situation) {
-    const moi = pensee = {};
+    const moi = pensee = {}, fini = () => { if (pensee === moi) tourDeKregg("fini"); };
+    tourDeKregg("reflechit");
     // D'abord une réponse rapide. Si l'appareil est assez puissant, il reprend ensuite plus longtemps.
     moi.vite = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.vite });
-    moi.vite.then((r) => { moi.plan = r; if (r.duree < PAGE.reflexion.limite && pensee === moi) moi.longue = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.longue }).then((l) => { moi.plan = l; }); })
-      .catch((erreur) => console.error(erreur));
+    moi.vite.then((r) => { moi.plan = r; if (r.duree < PAGE.reflexion.limite && pensee === moi) return moi.longue = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.longue }).then((l) => { moi.plan = l; }); })
+      .then(fini).catch((erreur) => { if (pensee === moi) tourDeKregg(); console.error(erreur); });
     return moi;
   }
   const attendre = (secondes) => new Promise((ok) => setTimeout(ok, secondes * 1000));
@@ -223,7 +232,7 @@
     document.querySelector(".fin-manche").hidden = Boolean(relecture);
     bandeaux();
     el("info-toi").textContent = "";
-    el("info-adverse").textContent = e.manche > 1 ? "équipe du dernier combat" : "ses deux troupes de départ";
+    el("info-adverse").textContent = e.manche > 1 ? "dernier combat" : "troupes de départ";
     plateau();
 
     el("main").replaceChildren(...e.main.map((nom, place) => {
@@ -339,7 +348,8 @@
     match.gagnant = e.gagnant;
     garder();
     noterManche(match, match.manches.length - 1);
-    if (!e.fini) penser(r.situation);                       // il prépare déjà la manche suivante
+    if (e.fini) tourDeKregg();
+    else penser(r.situation);                       // il prépare déjà la manche suivante
     el("vu").hidden = true;
     el("film").hidden = false;
     await filmPret;

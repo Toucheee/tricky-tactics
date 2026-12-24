@@ -126,6 +126,7 @@ Ce qu'on peut faire :
 | `ia/revue.py`, `static/mes-matchs.js`, `static/remarques.js` | Revoir un match contre lui, et noter un coup bizarre |
 | `static/jugement.js`, `ia/noter.py` | La note qu'il donne à tes manches, sur le site et pour tous tes matchs d'un coup |
 | `ia/nuit_reflexion.py`, `ia/nuit-reflexion.bat` | Une nuit pour trouver comment mieux réfléchir et mieux juger. Résultat : `ia/resultats/reflexion/journal.txt` |
+| `ia/nuit_avance.py`, `ia/nuit-avance.bat` | Une nuit pour savoir si Kregg joue mieux en imaginant un adversaire qui réfléchit, et en jouant plusieurs manches d'avance. Résultat : `ia/resultats/avance/journal.txt` |
 | `ia/decks_faibles.py` | Essaie chaque unité avec toutes les autres et chaque Gear, pour trouver des synergies, pendant cette nuit |
 | `ia/examen.py` | Son examen : rejouer les manches de tes vrais matchs |
 | `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
@@ -280,6 +281,7 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : les essais dans le jeu se font uniquement dans le Tactics Hub, jamais pendant un match en ligne.
 - 22/12/2026 : un seul moteur, en Python, pour le site, les tests et le futur Kregg. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
 - 22/12/2026 : tous les « GO! » passent avant le reste. Seuls ceux du Haymaker, du Garden Gnome et du Beekeeper ont un délai, comme Acorn Bomb ; un Frog Charm les annule (règle du joueur, filmée).
+- 24/12/2026 : tant que l'unité au Frog Charm est en l'air, un « GO! » à délai ne la touche pas : ni les dégâts de la roulade du Haymaker, ni Acorn Bomb. Seul un effet donné directement à l'unité compte (règle du joueur). L'ancien moteur laissait passer les dégâts de la roulade.
 - 22/12/2026 : l'énergie de l'adversaire n'est plus affichée, ses deux troupes de départ le sont.
 - 22/12/2026 : Kregg peut bouger ses unités de la manche autant qu'il veut avant le combat (erreur signalée par le joueur). Avant la version 7, il ne pouvait bouger chaque unité de départ qu'une fois.
 - 24/12/2026 : Kregg choisit ses deux unités de départ d'après 55 800 matchs réfléchis, plus d'après son instinct. Haymaker et Garden Gnome au départ font perdre des matchs (remarque du joueur, confirmée).

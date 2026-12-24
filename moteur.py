@@ -108,12 +108,12 @@ class Ia:
         return self.sortie[:n]
 
     def comparer(self, situation, joueurs, juges, graine):
-        """Plusieurs façons de jouer la même manche : [(chances de gagner le match, écart avec la première, incertitude)]."""
+        """Plusieurs façons de jouer la même manche : [(chances de gagner le match, écart avec la première, incertitude, combats gagnés)]."""
         nombres = list(situation) + [len(joueurs)] + [n for j in joueurs for n in j]
         n = _lib.comparer_plans(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres), len(nombres),
                                 juges, graine, self.sortie, len(self.sortie))
         l = self.sortie[:n]
-        return [(l[i] / 1000, l[i + 1] / 1e4, l[i + 2] / 1e4) for i in range(0, n, 3)]
+        return [(l[i] / 1000, l[i + 1] / 1e4, l[i + 2] / 1e4, l[i + 3] / 1000) for i in range(0, n, 4)]
 
     def juger_coups(self, nombres, adversaires, essais, mains, juges, graine):
         """Note chaque coup d'une manche déjà jouée : voir « juger_coups » dans moteur/src/lib.rs."""
@@ -133,9 +133,9 @@ class Ia:
         finally:
             _lib.arreter(analyse)
 
-    def regler(self, finalistes=0, malins=0, prevoit=0, logique=0, marge=0, polit=0):
+    def regler(self, finalistes=0, malins=0, prevoit=0, logique=0, marge=0, polit=0, fort=0, loin=0, manches=0, pense=0):
         """Les réglages facultatifs de « reflechir » : voir Reglages dans moteur/src/recherche.rs."""
-        _lib.regler(ctypes.c_void_p(self.ici), finalistes, malins, prevoit, logique, marge, polit)
+        _lib.regler(ctypes.c_void_p(self.ici), finalistes, malins, prevoit, logique, marge, polit, fort, loin, manches, pense)
 
     def imaginer(self, situation, adversaires, graine):
         """Les équipes que Kregg imagine en face : pour chacune, ses unités (unité, case vue de son côté, arrivée cette manche)."""

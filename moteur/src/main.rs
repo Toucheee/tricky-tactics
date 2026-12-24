@@ -42,7 +42,9 @@ fn participant(texte: &str) -> Participant {
     let reglages = morceaux.get(1).map(|t| {
         let n: Vec<usize> = t.split(',').map(|v| v.parse().unwrap()).collect();
         Reglages { adversaires: n[0], essais: n[1], mains: n[2], finalistes: *n.get(3).unwrap_or(&0), malins: *n.get(4).unwrap_or(&0), prevoit: n.get(5) == Some(&1),
-                   logique: n.get(6) == Some(&1), marge: *n.get(7).unwrap_or(&0) as f32 / 100.0, polit: n.get(8) == Some(&1) }
+                   logique: n.get(6) == Some(&1), marge: *n.get(7).unwrap_or(&0) as f32 / 100.0, polit: n.get(8) == Some(&1),
+                   fort: *n.get(9).unwrap_or(&0), loin: *n.get(10).unwrap_or(&0),
+                   manches: *n.get(11).unwrap_or(&0), pense: *n.get(12).unwrap_or(&0) }
     });
     Participant { cerveau, reglages, varie, relit }
 }

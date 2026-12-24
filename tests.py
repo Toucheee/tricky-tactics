@@ -701,6 +701,22 @@ class TestCombat(unittest.TestCase):
         c = self.jouer(self.unite("Woodcarver", 0, 2, 4, gear="frog_charm"), self.unite("Farmer", 0, 2, 7), self.unite("Garden Gnome", 1, 2, 0))
         self.assertEqual(self.coups(c, 1)[0][1], 12)
 
+    def test_go_lents_sous_le_frog_charm(self):
+        """Dit par le joueur (24/12/2026) : ni la roulade du Haymaker ni l'Acorn Bomb ne touchent une unité qui saute."""
+        for y in (4, 5, 6):
+            for tiers in ([], [1], [2], [3]):
+                c = self.jouer(self.unite("Woodcarver", 0, 2, y, gear="frog_charm"), self.unite("Haymaker", 1, 2, 3, tiers))
+                self.assertEqual([k for k in self.coups(c, 0) if k[0] < 1700], [], (y, tiers))
+            c = self.jouer(self.unite("Woodcarver", 0, 2, y), self.unite("Haymaker", 1, 2, 3))
+            self.assertEqual(self.coups(c, 0)[0][1], 5)                      # sans le Frog Charm, il est touché
+        # La bombe tombe trois cases devant, là où la grenouille atterrit.
+        for gear, touche in (("frog_charm", []), (None, [6])):
+            c = self.jouer(self.unite("Woodcarver", 0, 2, 6, gear=gear), self.unite("Batter", 1, 2, 0 if gear else 3, gear="acorn_bomb"))
+            self.assertEqual([d for t, d in self.coups(c, 0) if t < 1500], touche)
+        # Enracinée, elle ne saute pas : la roulade la touche.
+        c = self.jouer(self.unite("Woodcarver", 0, 2, 4, gear="frog_charm"), self.unite("Haymaker", 1, 2, 3), self.unite("Root Wizard", 1, 2, 0))
+        self.assertIn(5, [d for t, d in self.coups(c, 0) if t < 1500])
+
     def test_chapeau_contre_un_haymaker_qui_roule(self):
         """Filmé dans les deux sens : collés, le chapeau le rate ; avec 1 ou 3 cases d'écart, il le touche."""
         for ligne, touche in ((4, False), (5, True), (7, True)):

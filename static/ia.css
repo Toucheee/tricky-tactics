@@ -391,3 +391,12 @@
 .comparaison .choisi { font-weight: bold; }
 .comparaison button { margin: 0; }
 @media (max-width: 760px) { .comparaison th, .comparaison td { padding: 6px 5px; font-size: 13px; white-space: normal; } .comparaison button { padding: 6px; } }
+
+/* Dans le bandeau de Kregg : il réfléchit, ou il a fini son tour */
+#tour-kregg { display: flex; align-items: center; gap: 7px; padding: 3px 9px; font: 14px "Lilita One", Verdana, sans-serif; white-space: nowrap; background: rgba(0, 0, 0, .3); }
+#tour-kregg[hidden] { display: none; }
+#tour-kregg::before { content: ""; width: 9px; height: 9px; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%; animation: tourne .9s linear infinite; }
+#tour-kregg.fini { color: #fff; background: #2f8a45; }
+#tour-kregg.fini::before { width: 5px; height: 10px; margin: -3px 2px 0; border: solid #fff; border-width: 0 3px 3px 0; border-radius: 0; transform: rotate(45deg); animation: none; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #tour-kregg::before { animation: none; } }

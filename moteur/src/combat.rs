@@ -1019,9 +1019,7 @@ impl<'a> Combat<'a> {
                 return;
             }
             if let Some(e) = self.occupant((x, y)) {
-                // Une unité qui saute avec le Frog Charm est en l'air : il passe dessous (dit par le joueur).
-                let en_l_air = self.gear(e) == FROG_CHARM && self.unites[e].fin_poussee > self.t;
-                if self.unites[e].camp != camp && !en_l_air {
+                if self.unites[e].camp != camp && !self.en_l_air(e) {
                     self.prevoir(cases * 1000.0 / 8.0, Suite::ChapeauTouche(u, e));
                     return;
                 }
@@ -1123,8 +1121,13 @@ impl<'a> Combat<'a> {
         self.cases[num(arret)] = u as u8;
     }
 
+    /// Elle saute avec son Frog Charm : les GO! qui mettent du temps à partir (chapeau, roulade, Acorn Bomb) ne la touchent pas.
+    fn en_l_air(&self, e: usize) -> bool {
+        self.gear(e) == FROG_CHARM && self.unites[e].fin_poussee > self.t
+    }
+
     fn renverser(&mut self, u: usize, e: usize) {
-        if !self.unites[u].vivant || !self.unites[e].vivant || self.unites[u].roulade.is_none() {
+        if !self.unites[u].vivant || !self.unites[e].vivant || self.unites[u].roulade.is_none() || self.en_l_air(e) {
             return;
         }
         self.blesser(e, 5.0, Some(u), false);
@@ -1211,7 +1214,7 @@ impl<'a> Combat<'a> {
 
     fn bombe(&mut self, u: usize, cases: [i8; 5]) {
         let mut touches = self.ennemis(u, true);
-        touches.retain(|&e| cases.contains(&(num(self.unites[e].pos()) as i8)));
+        touches.retain(|&e| cases.contains(&(num(self.unites[e].pos()) as i8)) && !self.en_l_air(e));
         for &e in &touches {
             self.blesser(e, 6.0, Some(u), false);
         }

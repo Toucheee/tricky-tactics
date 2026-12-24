@@ -35,9 +35,9 @@ const ORDRES = {
     mettre([...ordre.map((i) => kregg[i]), kregg[6], kregg[7]], ordre.map((i) => bloques[i]));
     return ordre;
   },
-  // Pour « Mes matchs » : Kregg prend ta place (camp 0), avec ton deck tel que tu l'as joué, et tes améliorations.
-  prendre({ carte, toi, kregg, bloques }) {
-    rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), 0, ...toi, ...kregg]));
+  // Pour « Mes matchs » : Kregg prend ta place (camp 0), avec ton deck tel que tu l'as joué, et tes améliorations. camp 1 : il garde la sienne.
+  prendre({ carte, toi, kregg, bloques, camp = 0 }) {
+    rust.nouveau_match(ia, ranger(Int32Array, [...[...carte].map((c) => c.charCodeAt(0)), camp, ...toi, ...kregg]));
     rust.bloquer(ia, ranger(Int32Array, bloques));
   },
   // Beaucoup de combats d'un coup. Chaque équipe : 6 nombres par unité. Rend [gagnant (-1 = égalité), part de PV restante] pour chacun.
@@ -58,12 +58,12 @@ const ORDRES = {
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },
-  // Plusieurs façons de jouer la même manche, notées contre les mêmes équipes : [chances de gagner le match, écart avec la première, incertitude].
+  // Plusieurs façons de jouer la même manche, notées contre les mêmes équipes : [chances de gagner le match, écart avec la première, incertitude, part des manches gagnées].
   comparer({ situation, joueurs, juges }) {
     const nombres = [...situation, joueurs.length, ...joueurs.flat()];
     rust.comparer_plans(ia, ranger(Int32Array, nombres), nombres.length, juges, Math.floor(Math.random() * 2 ** 31), sortie, PLACE);
-    const l = new Int32Array(rust.memory.buffer, sortie, 3 * joueurs.length);
-    return joueurs.map((_, i) => [l[3 * i] / 1000, l[3 * i + 1] / 1e4, l[3 * i + 2] / 1e4]);
+    const l = new Int32Array(rust.memory.buffer, sortie, 4 * joueurs.length);
+    return joueurs.map((_, i) => [l[4 * i] / 1000, l[4 * i + 1] / 1e4, l[4 * i + 2] / 1e4, l[4 * i + 3] / 1000]);
   },
   // Note chaque coup de cette manche.
   juger_coups({ situation, reglages: [adversaires, essais, mains, juges] }) {
@@ -93,9 +93,9 @@ const ORDRES = {
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },
-  // plus : finalistes, adversaires malins, prévoit, logique, marge, dernier regard (voir « regler » dans moteur/src/lib.rs).
+  // plus : finalistes, adversaires malins, prévoit, logique, marge, dernier regard, adversaire qui réfléchit, puis les manches d'avance (voir « regler » dans moteur/src/lib.rs).
   reflechir({ situation, reglages: [adversaires, essais, mains, ...plus] }) {
-    rust.regler(ia, ...[0, 1, 2, 3, 4, 5].map((i) => plus[i] || 0));
+    rust.regler(ia, ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => plus[i] || 0));
     const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);
     const n = rust.reflechir(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, graine, sortie, PLACE);
     if (n > PLACE) throw new Error("réponse trop longue");

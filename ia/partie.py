@@ -125,6 +125,20 @@ def agir_exercice(texte):
     return etat()
 
 
+def en_face(texte):
+    """Ce que Kregg savait à cette manche, avec d'autres cartes : pour voir ce qu'il pose vraiment dans cette situation."""
+    global m
+    d = json.loads(texte)
+    m = revue.avant_manche(d["match"], d["numero"], d["stats"], d["couts"], d["carte"], hasard)
+    return json.dumps(reflexion.situation(m, 1))
+
+
+def reponse_en_face(texte):
+    """L'équipe qu'il pose alors."""
+    reflexion.appliquer(m, 1, reflexion.lire_etapes(json.loads(texte), m.joueurs[1].deck))
+    return json.dumps(m.equipe(1))
+
+
 def plan_fini():
     """Ton équipe et ce qu'il te reste, écrits pour « comparer_plans » (moteur/src/lib.rs)."""
     return json.dumps({"equipe": m.equipe(0), "nombres": reflexion.joueur_en_nombres(m, 0)})
