@@ -44,7 +44,8 @@ fn participant(texte: &str) -> Participant {
         Reglages { adversaires: n[0], essais: n[1], mains: n[2], finalistes: *n.get(3).unwrap_or(&0), malins: *n.get(4).unwrap_or(&0), prevoit: n.get(5) == Some(&1),
                    logique: n.get(6) == Some(&1), marge: *n.get(7).unwrap_or(&0) as f32 / 100.0, polit: n.get(8) == Some(&1),
                    fort: *n.get(9).unwrap_or(&0), loin: *n.get(10).unwrap_or(&0),
-                   manches: *n.get(11).unwrap_or(&0), pense: *n.get(12).unwrap_or(&0) }
+                   manches: *n.get(11).unwrap_or(&0), pense: *n.get(12).unwrap_or(&0),
+                   idees: *n.get(13).unwrap_or(&0) != 0 }
     });
     Participant { cerveau, reglages, varie, relit }
 }

@@ -1148,7 +1148,9 @@ impl<'a> Combat<'a> {
         let c = loop {
             let c = (depart.0, depart.1 + reste * devant);
             let occupant = self.occupant(c);
-            if occupant.is_none() && !bloque_passage(self.lettre(c)) {
+            // Une grenouille en l'air garde la case qu'elle quitte, et celle où ils devaient tomber tous les deux (filmé).
+            let tenue = self.quittees[num(c)] > self.t;
+            if occupant.is_none() && !bloque_passage(self.lettre(c)) && !tenue {
                 break c;
             }
             if let Some(libre) = self.case_de_poussee(u, c) {
@@ -1161,7 +1163,12 @@ impl<'a> Combat<'a> {
                 self.deplacer_vers(u, libre, true, REBOND_FOIN as f64);
                 self.unites[u].fin_poussee = self.t + REBOND_FOIN;
                 self.unites[u].jeton += 1;
-                self.prevoir(REBOND_FOIN as f64, Suite::Agir(u, self.unites[u].jeton));
+                if tenue {
+                    self.unites[u].retour = None; // filmé : il peut revenir tout de suite sur cette case
+                }
+                // Contre une grenouille, on le voit retomber un pas avant qu'il agisse (filmé).
+                let suite = REBOND_FOIN + if tenue { ATTENTE } else { 0 };
+                self.prevoir(suite as f64, Suite::Agir(u, self.unites[u].jeton));
                 return;
             }
             if reste == 0 {
@@ -1195,15 +1202,22 @@ impl<'a> Combat<'a> {
                 continue;
             }
             let mut duree = SAUT_GRENOUILLE;
-            if !self.praticable(c.unwrap()) {
+            // Un Haymaker roule vers la même case : chacun rebondit une case devant lui, sans se pousser (filmé 2 fois).
+            let visee = c.filter(|&c| self.unites.iter().any(|e| e.vivant && e.roulade.is_some() && e.pos() == c));
+            if visee.is_some() || !self.praticable(c.unwrap()) {
                 c = if n == 3 { self.case_de_poussee(u, c.unwrap()) } else { None };
                 duree += REBOND;
             }
             if let Some(c) = c {
                 self.deplacer_vers(u, c, true, duree as f64);
-                self.unites[u].fin_poussee = self.t + duree;
+                if let Some(v) = visee {
+                    self.quittees[num(v)] = self.t + duree - ATTENTE;
+                    (self.departs[num(v)], self.pas[num(v)]) = (self.t, 0.0); // personne ne peut y entrer d'ici là
+                }
+                // Les autres la voient retomber un pas avant qu'elle agisse : ils partent les premiers (filmé 4 fois).
+                self.unites[u].fin_poussee = self.t + duree - ATTENTE;
                 if duree > SAUT_GRENOUILLE {
-                    self.unites[u].vu = self.t + duree; // filmé : tant qu'elle rebondit, les autres la croient à son départ
+                    self.unites[u].vu = self.unites[u].fin_poussee; // filmé : tant qu'elle rebondit, les autres la croient à son départ
                 }
                 self.unites[u].jeton += 1;
                 self.prevoir(duree as f64, Suite::Agir(u, self.unites[u].jeton));

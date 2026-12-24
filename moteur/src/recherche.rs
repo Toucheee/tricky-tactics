@@ -39,7 +39,13 @@ pub struct Reglages {
     pub manches: usize,
     /// Les plans essayés par les deux joueurs dans ces manches (0 = ils jouent d'instinct).
     pub pense: usize,
+    /// Il essaie aussi, à partir de son meilleur plan, les idées du joueur : garder un Gear, une unité ou de l'énergie pour
+    /// surprendre plus tard, et mettre une unité devant un Garden Gnome adverse. À utiliser avec « loin », qui voit la suite.
+    pub idees: bool,
 }
+
+/// Garden Gnome, dans la liste des unités (NOMS dans combat.rs).
+const GNOME: u8 = 23;
 
 /// Ce que l'adversaire imaginé essaie : équipes, puis mains avant de relancer.
 const FORT: (usize, usize) = (6, 2);
@@ -465,6 +471,55 @@ impl<'a> Recherche<'a> {
             plan.notes.push(suite + (0.03 + self.reglages.marge) * marge);
             self.combats += 1;
         }
+    }
+
+    /// Les idées du joueur, appliquées à ce plan (voir « idees » dans Reglages).
+    fn idees(&self, base: &Partie, camp: usize, plan: &Joueur, h: &mut Hasard) -> Vec<Joueur> {
+        let mut l = Vec::new();
+        // Garder un Gear pour plus tard.
+        for i in 0..plan.equipe.nombre {
+            if plan.equipe.pieces[i].gear > 0 && plan.equipe.pieces[i].gear_neuf {
+                let mut j = *plan;
+                (j.equipe.pieces[i].gear, j.equipe.pieces[i].gear_neuf) = (0, false);
+                l.push(j);
+            }
+        }
+        // Dépenser moins : les achats les plus proches des siens, sur les mêmes cases, avec les mêmes Gears.
+        let mut moins = Vec::new();
+        for a in tous_les_achats(&base.joueurs[camp], &self.r.couts[camp]) {
+            let mut m = base.clone();
+            self.acheter(&mut m, camp, &a, Some(plan), h);
+            let j = &mut m.joueurs[camp];
+            if j.energie <= plan.energie {
+                continue;
+            }
+            for p in j.equipe.liste_mut() {
+                if let Some(i) = plan.equipe.unite(p.nom) {
+                    let g = &plan.equipe.pieces[i];
+                    (p.case, p.gear, p.gear_neuf) = (if p.neuve { g.case } else { p.case }, g.gear, g.gear_neuf);
+                }
+            }
+            if coherent(j) {
+                moins.push(*j);
+            }
+        }
+        moins.sort_by_key(|j| j.energie);
+        l.extend(moins.into_iter().take(4));
+        // Prendre le chapeau du Garden Gnome avec une autre unité : la case la plus en avant de sa colonne. Les camps se font face.
+        let mut m = base.clone();
+        m.joueurs[camp] = *plan;
+        let libres = m.libres(camp);
+        for g in base.joueurs[1 - camp].equipe.liste().iter().filter(|p| self.r.noms[1 - camp][p.nom as usize] == GNOME) {
+            let colonne = 4 - g.case % 5;
+            if let Some(case) = (0..4).map(|ligne| ligne * 5 + colonne).find(|&c| libres >> c & 1 == 1) {
+                for i in (0..plan.equipe.nombre).filter(|&i| plan.equipe.pieces[i].neuve) {
+                    let mut j = *plan;
+                    j.equipe.pieces[i].case = case;
+                    l.push(j);
+                }
+            }
+        }
+        l
     }
 
     /// Plus loin : la manche, puis les suivantes jouées par les deux, et seulement ensuite l'avis du juge (ou le vrai résultat).
@@ -983,6 +1038,15 @@ impl<'a> Recherche<'a> {
                 l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
                 l.dedup_by(|a, b| a.joueur == b.joueur);
                 l.truncate(self.reglages.finalistes);
+                if self.reglages.idees && !l.is_empty() {
+                    for joueur in self.idees(&base, camp, &l[0].joueur, h) {
+                        if !l.iter().any(|p| p.joueur == joueur) {
+                            let mut p = Plan { joueur, notes: Vec::with_capacity(adversaires.len()) };
+                            self.noter(&base, camp, &mut p, &adversaires, adversaires.len());
+                            l.push(p);
+                        }
+                    }
+                }
                 let (mut mieux, graine) = (f32::MIN, h.suivant());
                 for p in l {
                     let mut essai = Plan { joueur: p.joueur, notes: Vec::with_capacity(neufs.len()) };

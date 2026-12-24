@@ -256,15 +256,15 @@ pub struct Ia {
     plus: recherche::Reglages,
 }
 
-/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases, adversaire qui réfléchit, manches suivantes : essais, combien de manches, et plans essayés dedans.
+/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases, adversaire qui réfléchit, manches suivantes : essais, combien de manches, plans essayés dedans, et idées du joueur (garder, bloquer un Gnome).
 ///
 /// # Safety
 /// ia vient de « preparer ».
 #[no_mangle]
-pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32, fort: i32, loin: i32, manches: i32, pense: i32) {
+pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32, fort: i32, loin: i32, manches: i32, pense: i32, idees: i32) {
     (*ia).plus = recherche::Reglages {
         finalistes: finalistes as usize, malins: malins as usize, prevoit: prevoit != 0, logique: logique != 0,
-        marge: marge as f32 / 100.0, polit: polit != 0, fort: fort as usize, loin: loin as usize, manches: manches as usize, pense: pense as usize, ..Default::default()
+        marge: marge as f32 / 100.0, polit: polit != 0, fort: fort as usize, loin: loin as usize, manches: manches as usize, pense: pense as usize, idees: idees != 0, ..Default::default()
     };
 }
 

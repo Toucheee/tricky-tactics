@@ -837,6 +837,9 @@ class Combat:
             case = chemin.pop()
             occupant = self.cases.get(case)
             obstacle = self.terrain.get(case, ".") in BLOQUE_PASSAGE
+            # Une grenouille en l'air garde la case qu'elle quitte, et celle où ils devaient tomber tous les deux (filmé).
+            tenue = self.quittees.get(case, 0) > self.t
+            obstacle = obstacle or tenue
             if not occupant and not obstacle:
                 break
             libre = self.case_de_poussee(u, case)
@@ -849,7 +852,10 @@ class Combat:
                 self.deplacer_vers(u, libre, "saut", REBOND_FOIN)
                 u.fin_poussee = self.t + REBOND_FOIN
                 u.jeton += 1
-                self.prevoir(REBOND_FOIN, self.agir, u, u.jeton)
+                if tenue:
+                    u.retour = None         # filmé : il peut revenir tout de suite sur cette case
+                # Contre une grenouille, on le voit retomber un pas avant qu'il agisse (filmé).
+                self.prevoir(REBOND_FOIN + (ATTENTE if tenue else 0), self.agir, u, u.jeton)
                 return
             if not chemin:
                 break                         # aucune place nulle part : cas presque impossible
@@ -881,12 +887,18 @@ class Combat:
             if not 0 <= c[1] < LIGNES:
                 continue
             duree = SAUT_GRENOUILLE
-            if c in self.cases or self.terrain.get(c, ".") in BLOQUE_PASSAGE:
+            # Un Haymaker roule vers la même case : chacun rebondit une case devant lui, sans se pousser (filmé 2 fois).
+            visee = c if any(e.vivant and e.roulade and e.pos == c for e in self.unites) else None
+            if visee or c in self.cases or self.terrain.get(c, ".") in BLOQUE_PASSAGE:
                 c = self.case_de_poussee(u, c) if n == 3 else None
                 duree += REBOND
             if c:
                 self.deplacer_vers(u, c, "saut", duree)
-                u.fin_poussee = self.t + duree
+                if visee:
+                    self.quittees[visee] = self.t + duree - ATTENTE
+                    self.departs[visee], self.pas[visee] = self.t, 0     # personne ne peut y entrer d'ici là
+                # Les autres la voient retomber un pas avant qu'elle agisse : ils partent les premiers (filmé 4 fois).
+                u.fin_poussee = self.t + duree - ATTENTE
                 if duree > SAUT_GRENOUILLE:
                     u.vu = u.fin_poussee  # filmé : tant qu'elle rebondit, les autres la croient à son départ
                 u.jeton += 1

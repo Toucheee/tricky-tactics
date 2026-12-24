@@ -717,6 +717,42 @@ class TestCombat(unittest.TestCase):
         c = self.jouer(self.unite("Woodcarver", 0, 2, 4, gear="frog_charm"), self.unite("Haymaker", 1, 2, 3), self.unite("Root Wizard", 1, 2, 0))
         self.assertIn(5, [d for t, d in self.coups(c, 0) if t < 1500])
 
+    def test_haymaker_et_grenouille_sur_la_meme_case(self):
+        """Filmé le 24/12/2026 : (ligne du Haymaker, ligne de la grenouille, où ils finissent, qui est touché le premier)."""
+        for foin, grenouille, fin_foin, fin_grenouille, premier in (
+                (1, 7, 5, 3, 1),         # même case d'arrivée : chacun rebondit devant lui, personne n'est poussé
+                (2, 5, 6, 2, 0),         # il finit sur la case qu'elle quitte : elle est encore prise, il rebondit
+                (2, 6, 5, 3, 1)):        # ils se croisent ; il va vers elle avant qu'elle puisse bouger
+            c = self.jouer(self.unite("Woodcarver", 0, 1, grenouille, gear="frog_charm"), self.unite("Haymaker", 1, 1, foin))
+            places = {}
+            for k in c.journal:
+                if k[1] in ("saut", "roule", "recule") and k[0] < 1500:
+                    places[k[2]] = k[4]
+            self.assertEqual(places, {0: fin_grenouille, 1: fin_foin}, (foin, grenouille))
+            coups = [(t, n) for n in (0, 1) for t, d in self.coups(c, n)]
+            self.assertGreater(min(coups)[0], 2000)                    # aucun dégât pendant la roulade
+            self.assertEqual(min(coups)[1], premier, (foin, grenouille))
+
+    def test_case_reservee_par_une_grenouille(self):
+        """Une troisième unité cherche son chemin par la case où une grenouille et un Haymaker devaient tomber (arrêtait le programme)."""
+        equipes = [{"nom": n, "camp": c, "x": x, "y": y, "tiers": t, "gear": g} for n, c, x, y, t, g in (
+            ("Farmer", 0, 0, 6, [2, 3], "frog_charm"),
+            ("Bucketeer", 0, 3, 6, [2, 3], "turtle_charm"),
+            ("Dart Thrower", 0, 3, 5, [], "turtle_charm"),
+            ("Assassin", 1, 0, 2, [], "strawman"),
+            ("Haymaker", 1, 0, 0, [1, 2], "magical_hourglass"),
+            ("Hunter", 1, 3, 0, [1], "honey_band_aid"),
+            ("Root Wizard", 1, 4, 1, [1, 2, 3], "acorn_bomb"),
+            ("Beekeeper", 1, 2, 3, [1, 2, 3], "honey_band_aid"))]
+        combat.Combat(stockage.charger()["tricksters"], equipes, ["....E", "..E..", "....H", "HE...", "HE...", "....H", "..E..", "....E"], -1, 0).jouer()
+
+    def test_haymaker_compte_chaque_ennemi_traverse(self):
+        """Filmé le 24/12/2026 : deux ennemis traversés, le bonus de T1 ou T2 compte deux fois."""
+        for tiers, degats, pv in (([1], 6, 34), ([2], 4, 50)):
+            c = self.jouer(self.unite("Haymaker", 1, 1, 2, tiers), self.unite("Farmer", 0, 1, 4), self.unite("Woodcarver", 0, 1, 5))
+            self.assertEqual([d for t, d in self.coups(c, 2)][:2], [5, degats])
+            self.assertEqual(max(k[4] for k in c.journal if k[1] == "pv" and k[2] == 0), pv)
+
     def test_chapeau_contre_un_haymaker_qui_roule(self):
         """Filmé dans les deux sens : collés, le chapeau le rate ; avec 1 ou 3 cases d'écart, il le touche."""
         for ligne, touche in ((4, False), (5, True), (7, True)):
@@ -1322,7 +1358,7 @@ class TestDonneesKregg(unittest.TestCase):
         """Les combats montrés donnent le même gagnant et la même durée avec combat.py."""
         general, stats = self.lire("general"), {n: f for n, f in stockage.charger()["tricksters"].items()}
         cartes = list(stockage.lire_json("cartes.json", {}).values())
-        for numero in range(0, 60, 6):
+        for numero in [x[0] for x in general["parties"]]:
             match = self.lire(f"match-{numero}")
             for c in match["manches"]:
                 equipes = []

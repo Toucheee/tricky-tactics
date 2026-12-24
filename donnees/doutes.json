@@ -527,8 +527,8 @@
       "Haymaker"
     ],
     "prioritaire": false,
-    "reponse": "Tu avais raison : il traverse l'eau. Filmé sur 9 cartes : s'il doit finir sur de l'eau, une haie, un rocher ou un baril, il rebondit sur la case d'après, sinon en diagonale, sinon sur le côté. L'obstacle ne bouge pas. Posé sur des ronces, il est enraciné et ne roule pas. Avec T3, il roule quand même (filmé).",
-    "resolu": false
+    "reponse": "Oui, filmé le 24/12/2026 : deux ennemis traversés donnent deux fois le bonus (T1 : coups à 6 au lieu de 4 ; T2 : +8 PV deux fois). Le simulateur faisait déjà ça.",
+    "resolu": true
   },
   {
     "id": "place-squelettes",

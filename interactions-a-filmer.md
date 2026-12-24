@@ -58,6 +58,17 @@ Petit écart restant : contre deux Scarecrows, le Batter part parfois 0,7 s trop
 | Lobber `e4` contre Juggernut `2c` ou `4d`, sur 345 Days Later | Le Juggernut gagne avec 18 puis 16 PV, tirs aux mêmes moments | juste |
 | Archer `e4` contre Juggernut `4d`, sur 345 Days Later | L'Archer tire sur le buisson `e3` tant qu'il est debout, puis meurt : le Juggernut gagne avec 31 PV | juste |
 
+## Filmées le 24/12/2026 (Frog Charm contre les « GO! » à délai)
+
+| Interaction | Ce que montre le jeu | Simulateur |
+|---|---|---|
+| Une unité au Frog Charm croise un Haymaker qui roule, ou reçoit Acorn Bomb ou un chapeau en l'air | Aucun dégât, aucune poussée, même avec un Haymaker T3 (9 films) | corrigé |
+| Elle et un Haymaker adverse arrivent sur la même case | Personne n'est poussé : chacun rebondit d'une case devant lui (4 films) | corrigé |
+| Un Haymaker finit sa roulade sur la case qu'elle vient de quitter | La case est encore prise : il rebondit une case plus loin | corrigé |
+| Elle retombe près d'un ennemi | L'ennemi la voit retomber juste avant qu'elle puisse agir : il part le premier | corrigé |
+| Un Haymaker allié roule sur la même colonne | Ils ne se gênent pas | juste |
+| Haymaker T1 ou T2 qui traverse deux ennemis | Le bonus compte deux fois | juste |
+
 ## Encore à filmer
 
 Chaque lien ouvre le combat dans le simulateur, prêt à lancer. Sans autre indication, la carte est **Training Field**.
