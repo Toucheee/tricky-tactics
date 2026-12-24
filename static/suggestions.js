@@ -9,10 +9,10 @@ const suggestions = {
     r = /^Améliorer (.+) en T([123])$/.exec(texte);
     return r && { genre: "tier", nom: r[1], tier: Number(r[2]) };
   },
-  // Une case se propose en dessous de « Meilleur », une amélioration en dessous de « Correct ».
+  // Une case se propose en dessous de « Meilleur », une amélioration en dessous de « Correct ». Jamais pour « Scolaire » et « Tricky ».
   possible(texte, note) {
     const c = suggestions.lire(texte), ordre = Object.keys(PASTILLES);
-    return Boolean(c && note) && ordre.indexOf(note) > ordre.indexOf(c.genre === "case" ? "meilleur" : "correct");
+    return Boolean(c && note) && !A_PART.includes(note) && ordre.indexOf(note) > ordre.indexOf(c.genre === "case" ? "meilleur" : "correct");
   },
   // En quelques mots, pour l'afficher à côté du coup.
   resume(s) {

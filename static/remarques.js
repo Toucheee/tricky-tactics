@@ -1,18 +1,20 @@
 // Tes remarques sur un coup de Kregg ou sur un moment du combat. Elles sont rangées dans le match, donc dans le fichier téléchargé.
 // manche.remarques : { coup: numéro du coup, texte: ce qu'il a fait, note, commentaire, suggestion (voir suggestions.js) } ou { temps: en ms, commentaire }
-// Chaque pastille : son signe (ou son icône, avec #), son nom, son sens. Du meilleur au pire.
+// Chaque pastille : son signe (ou son icône, avec #), son nom, son sens. Du meilleur au pire, puis les deux à part.
 const PASTILLES = {
   brillant: ["!!", "Brillant", "un coup extraordinaire, qui ne m'a même pas traversé l'esprit, digne des meilleurs joueurs du monde. Très rare"],
   excellent: ["!", "Très bon", "il me surprend : encore mieux que ce que je pensais être le meilleur coup"],
   meilleur: ["#b-etoile", "Meilleur", "avec le temps donné et cette situation, je n'aurais probablement pas fait mieux"],
   correct: ["✓", "Correct", "un bon coup"],
   ok: ["=", "OK", "sans plus, il y a mieux"],
-  scolaire: ["#b-livre", "Scolaire", "un coup normal, un grand principe du jeu"],
-  tricky: ["!?", "Tricky", "bon si l'autre réagit mal, mais il peut se retourner contre lui"],
   imprecision: ["?!", "Imprécision", "pas vraiment un bon coup, ou une perte évitable de tempo, de mana ou de Gear"],
   blunder: ["??", "Blunder", "il fait perdre la partie, ou donne un désavantage majeur"],
   poubelle: ["#b-corbeille", "Poubelle", "si mauvais qu'il faudrait bannir ce coup dès maintenant. Très rare"],
+  scolaire: ["#b-livre", "Scolaire", "un coup normal, un grand principe du jeu"],
+  tricky: ["!?", "Tricky", "bon si l'autre réagit mal, mais il peut se retourner contre lui"],
 };
+// Ces deux-là décrivent un genre de coup : elles ne sont ni au-dessus ni en dessous des autres. Affichées à part, à droite.
+const A_PART = ["scolaire", "tricky"];
 // Ces coups-là sont « Scolaire » tant que tu n'as rien choisi d'autre. Ce n'est pas écrit dans le fichier : ce n'est pas ton avis.
 const PAR_DEFAUT = { "Relancer les cartes": "scolaire", "Prêt": "scolaire" };
 const remarques = {

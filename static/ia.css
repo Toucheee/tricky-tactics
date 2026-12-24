@@ -291,6 +291,9 @@
 .p-imprecision, .p-imprecision:hover { color: #000; background: #f0bf2c; }
 .p-blunder, .p-blunder:hover { color: #000; background: #ff7a2e; }
 .p-poubelle, .p-poubelle:hover { background: #c2182f; }
+/* Scolaire et Tricky : un petit groupe à part */
+.pastilles .p-scolaire:not(:first-child) { margin-left: 14px; }
+.legende-pastilles li:has(.p-scolaire) { margin-top: 14px; }
 .legende-pastilles ul { margin: 6px 0; padding: 0; list-style: none; }
 .legende-pastilles li { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
 .coup-kregg { margin-bottom: 5px; }
