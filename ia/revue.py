@@ -54,6 +54,14 @@ def rejouer_gestes(m, manche, photos=None):
     return debut
 
 
+def mains_de_la_manche(manche):
+    """Tes cartes au début de la manche, puis celles que chaque relance t'a données ([] si le fichier ne le dit pas)."""
+    gestes = manche["gestes"]
+    premiere = manche.get("main") or (gestes[0][0] if gestes else manche.get("fin")) or []
+    suites = [g[0] for g in gestes[1:]] + [manche.get("fin") or []]
+    return list(premiere), [list(suite) for g, suite in zip(gestes, suites) if g[2][0] == "relancer"]
+
+
 def coups_joues(photos, gestes, noms_gears):
     """Tes coups de la manche, sans les hésitations : une unité promenée trois fois ne fait qu'un coup, à sa place finale.
 

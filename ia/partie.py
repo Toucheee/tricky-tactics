@@ -93,6 +93,53 @@ def conseil(texte):
                        "chances": etapes[-1]["chances"], "equipe": m.equipe(0)})
 
 
+mains = []              # l'exercice « Tes manches perdues » : les cartes que tes relances avaient données ce jour-là
+
+
+def reprendre(texte):
+    """Reprend une manche déjà jouée, au début, avec tes vraies cartes."""
+    global m, noms_gears, mains
+    d = json.loads(texte)
+    manche = d["match"]["manches"][d["numero"]]
+    noms_gears = d["noms_gears"]
+    m = revue.avant_manche(d["match"], d["numero"], d["stats"], d["couts"], d["carte"], hasard)
+    m.remplir(m.joueurs[0])                          # au cas où une carte ne serait pas notée
+    premiere, mains = revue.mains_de_la_manche(manche)
+    distribuer(premiere)
+    return etat()
+
+
+def distribuer(cartes):
+    """Donne ces cartes. Une carte pas notée reste celle tirée au hasard."""
+    for i, nom in enumerate(cartes):
+        if nom:
+            m.joueurs[0].main[i] = nom
+
+
+def agir_exercice(texte):
+    """Comme « agir », mais une relance redonne les cartes de ce jour-là, dans le même ordre. Après la dernière : au hasard."""
+    etat_apres = agir(texte)
+    if json.loads(texte)[0] != "relancer" or not mains:
+        return etat_apres
+    distribuer(mains.pop(0))
+    return etat()
+
+
+def plan_fini():
+    """Ton équipe et ce qu'il te reste, écrits pour « comparer_plans » (moteur/src/lib.rs)."""
+    return json.dumps({"equipe": m.equipe(0), "nombres": reflexion.joueur_en_nombres(m, 0)})
+
+
+def plan_de_ce_jour(texte):
+    """Le début de la manche, et ce que tu avais vraiment joué."""
+    global m
+    d = json.loads(texte)
+    m = revue.avant_manche(d["match"], d["numero"], d["stats"], d["couts"], d["carte"], hasard)
+    situation = reflexion.situation(m, 0)
+    revue.rejouer_gestes(m, d["match"]["manches"][d["numero"]])
+    return json.dumps({"situation": situation, "equipe": m.equipe(0), "nombres": reflexion.joueur_en_nombres(m, 0)})
+
+
 def a_noter(texte):
     """Pour noter ta manche : ce que tu savais après ta dernière relance, puis ce que tu as joué."""
     global m

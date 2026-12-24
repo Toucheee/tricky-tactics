@@ -61,6 +61,7 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 | `static/moteur.js` | Fait tourner `combat.py` dans le navigateur, avec MicroPython |
 | `static/bulles.js` | Les bulles des mots-clés |
 | `static/exercices.js`, `static/cases.js` | La page « Exercices » : apprendre le nom des cases |
+| `static/manches-perdues.js` | L'exercice qui te fait refaire les manches perdues contre Kregg, avec les mêmes cartes |
 | `interactions-a-filmer.md` | Les combats rares que le simulateur devine encore, à filmer dans le Tactics Hub |
 | `exporter.py` | Fabrique la version web dans `site/` |
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |

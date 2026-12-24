@@ -413,6 +413,35 @@ pub unsafe extern "C" fn juger_manche(
     l.len() as i32
 }
 
+/// Compare plusieurs façons de jouer la même manche. situation : le début de la manche, puis le nombre de joueurs et chaque
+/// joueur après ses achats. Pour chacun : ses chances de gagner le match, son écart avec le premier, et l'incertitude.
+/// # Safety
+/// Les pointeurs doivent venir de « reserver » ou de ctypes, avec les bonnes longueurs.
+#[no_mangle]
+pub unsafe extern "C" fn comparer_plans(ia: *const Ia, situation: *const i32, longueur: i32, juges: i32, graine: i32, sortie: *mut i32, place: i32) -> i32 {
+    let ia = &*ia;
+    let mut s = std::slice::from_raw_parts(situation, longueur as usize).iter().copied();
+    let mut lire = || s.next().unwrap_or(0);
+    let mut h = jeu::Hasard(graine as u64);
+    h.0 = h.suivant();
+    let p = lire_situation(ia, &mut lire, &mut h);
+    let combien = lire();
+    let joueurs: Vec<jeu::Joueur> = (0..combien).map(|_| lire_joueur(&mut lire, &p.joueurs[ia.camp])).collect();
+    let reglages = recherche::Reglages { adversaires: juges as usize, ..Default::default() };
+    let notes = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages).comparer(&p, ia.camp, &joueurs, &mut h);
+    let n = juges as f32;
+    let mut l = Vec::new();
+    for plan in &notes {
+        let ecarts: Vec<f32> = plan.iter().zip(&notes[0]).map(|(a, b)| (a - b) / 2.0).collect();
+        let ecart = ecarts.iter().sum::<f32>() / n;
+        let hasard = (ecarts.iter().map(|e| (e - ecart).powi(2)).sum::<f32>() / n / n).sqrt();
+        l.extend([((plan.iter().sum::<f32>() / n).clamp(-1.0, 1.0) * 500.0 + 500.0) as i32, (ecart * 1e4) as i32, (hasard * 1e4) as i32]);
+    }
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
+}
+
 fn lire_joueur(lire: &mut dyn FnMut() -> i32, modele: &jeu::Joueur) -> jeu::Joueur {
     let mut j = *modele;
     (j.energie, j.relances) = (lire(), lire());

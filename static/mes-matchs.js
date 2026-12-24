@@ -194,8 +194,7 @@
   // La page garde les mêmes matchs que le navigateur : tes remarques en cours ne se perdent pas.
   function telecharger(l) { mesMatchs.telecharger(creer, l); liste(); }
   const boutonNeufs = creer("button", { type: "button", onclick: () => { const dates = mesMatchs.nouveaux().map((m) => m.date); telecharger(matchs.filter((m) => dates.includes(m.date))); } });
-  const correct = (m) => m && typeof m.date === "string" && PAGE.cartes[m.carte] && [m.toi, m.kregg].every((d) => d && Array.isArray(d.unites) && d.unites.every((u) => PAGE.noms.includes(u)) && Array.isArray(d.gears) && d.gears.every((g) => PAGE.gears[g]))
-    && Array.isArray(m.manches) && m.manches.length && m.manches.every((x) => Array.isArray(x.equipes) && Array.isArray(x.gestes) && x.equipes.every((u) => PAGE.noms.includes(u.nom) && Array.isArray(u.tiers)));
+  const correct = (m) => mesMatchs.correct(PAGE, m);
   function charger(texte) {
     matchs = mesMatchs.lire().filter(correct).sort((a, b) => a.date.localeCompare(b.date));
     choisi = matchs.find((m) => choisi && m.date === choisi.date) || matchs[matchs.length - 1] || null;

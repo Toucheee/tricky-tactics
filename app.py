@@ -278,6 +278,12 @@ def exercices():
     return render_template("exercices.html")
 
 
+@app.get("/manches-perdues")
+def manches_perdues():
+    """L'exercice qui te fait rejouer les manches perdues contre Kregg (voir static/manches-perdues.js)."""
+    return render_template("manches-perdues.html", page=page_match())
+
+
 @app.get("/doutes")
 def doutes():
     # On range les doutes ouverts par catégorie, dans l'ordre du fichier.

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titre %}Tes manches perdues{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
+{% block contenu %}
+{% include "exercices_menu.html" %}
+<div class="partie">
+<div class="titre-partie"><h1>Tes manches perdues</h1><p class="aide">Refais-les avec les mêmes cartes, contre la même équipe de Kregg. Tes matchs restent sur cet appareil.</p></div>
+<div id="choix-perdues">
+  <div class="barre"><div id="filtre-manches" class="barre" role="group" aria-label="Quelles manches"></div><span id="avancee" role="status"></span><div id="fichiers" class="barre"></div></div>
+  <div id="liste-perdues"></div>
+</div>
+<p id="vide" hidden>Aucune manche perdue sur cet appareil. <a href="{{ url_for('jouer_contre_ia') }}">Joue contre Kregg</a>, ou ouvre un fichier de matchs téléchargé.</p>
+<div id="partie" hidden>
+  <section aria-label="Plateau">
+    <div class="bandeau rouge"><b>Kregg</b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
+    <div id="scene">
+      <table id="vu" class="grille" aria-label="Plateau"><tbody></tbody></table>
+      <iframe id="film" title="Le combat" hidden></iframe>
+    </div>
+    <div class="bandeau"><b>Toi</b><span id="coeurs-toi" class="coeurs"></span><span class="energie" id="energie-toi" title="Ton énergie"></span><span id="info-toi"></span></div>
+    <div id="legende-portees" class="legende-portees"></div>
+  </section>
+  <section id="commandes" aria-label="Tes choix">
+    <ol id="manches" aria-label="Manches"></ol>
+    <p id="message" role="status">Chargement...</p>
+    <div id="achats" hidden>
+      <div id="choix-manche">
+        <h2>Tes cartes</h2>
+        <div id="main" class="main-ia"></div>
+        <div id="ameliorer"></div>
+        <h2>Tes Gears</h2>
+        <div id="tes-gears" class="barre"></div>
+      </div>
+      <div id="troupes" aria-label="Tes troupes"></div>
+      <div class="barre fin-manche">
+        <button type="button" id="pret" title="Combat !" aria-label="Combat !"><svg class="ico" aria-hidden="true"><use href="#b-combat"/></svg></button>
+        <button type="button" id="relancer"></button>
+      </div>
+    </div>
+    <div id="apres" hidden></div>
+    <div id="historique"></div>
+  </section>
+  <section id="ta-note" aria-label="Tes coups, notés par Kregg" hidden></section>
+</div>
+</div>
+<script type="application/json" id="donnees">{{ page|tojson }}</script>
+{% for nom in ("cases", "portees", "suggestions", "remarques", "tiers", "avant-match", "jugement", "manches-perdues", "jouer") %}
+<script src="{{ url_for('static', filename=nom ~ '.js') }}"></script>
+{% endfor %}
+{% endblock %}

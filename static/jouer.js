@@ -60,7 +60,7 @@
     occupe = true;
     // Après un déplacement, l'unité reste prise : on peut la bouger autant qu'on veut.
     const avant = [e.main, e.energie];
-    try { e = await demander("agir", { action }); gestes.push([...avant, action]); if (action[0] === "acheter") {
+    try { e = await demander(window.manchesPerdues ? "agir_exercice" : "agir", { action }); gestes.push([...avant, action]); if (action[0] === "acheter") {
       geste = { genre: "unite", nom: e.unites[e.unites.length - 1].nom };      // on voit tout de suite ce qu'elle atteint
     } else if (action[0] === "ameliorer") geste = { genre: "unite", nom: avant[0][action[1]] };      // et ses nouvelles stats
     else if (action[0] !== "deplacer") geste = null; }
@@ -427,6 +427,16 @@
   const python = Object.fromEntries(Object.entries(PAGE.python).map(([n, a]) => [n, adresse(a)]));
   const pret = Promise.all([demander("charger", { python }), demanderKregg("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles })]);
   pret.catch((erreur) => console.error(erreur));      // dit au joueur quand il lance un match
+  // L'exercice « Tes manches perdues » se sert du même plateau (voir manches-perdues.js). Sinon, un vrai match commence.
+  if (window.manchesPerdues) {
+    manchesPerdues({ PAGE, creer, image, dessin, boutonIcone, message, demander, demanderKregg, noter, pret, occupe: () => occupe,
+      attendre(texte) { occupe = true; el("achats").hidden = true; message(texte); },
+      montrer(etat, m) { [e, match, gestes, mainDepart, geste, occupe] = [etat, m, [], etat.main, null, false]; montrer(); },
+      manche: () => ({ main: mainDepart, fin: e.main, gestes }),
+      async filmer(carte, equipes, premier) { el("vu").hidden = true; el("film").hidden = false; await filmPret; el("film").contentWindow.postMessage({ carte, equipes, premier }, location.origin); },
+    });
+    return;
+  }
   const preparer = avantMatch(PAGE, creer, image, commencer);
   preparer();
 })();

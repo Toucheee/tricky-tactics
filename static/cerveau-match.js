@@ -58,6 +58,13 @@ const ORDRES = {
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },
+  // Plusieurs façons de jouer la même manche, notées contre les mêmes équipes : [chances de gagner le match, écart avec la première, incertitude].
+  comparer({ situation, joueurs, juges }) {
+    const nombres = [...situation, joueurs.length, ...joueurs.flat()];
+    rust.comparer_plans(ia, ranger(Int32Array, nombres), nombres.length, juges, Math.floor(Math.random() * 2 ** 31), sortie, PLACE);
+    const l = new Int32Array(rust.memory.buffer, sortie, 3 * joueurs.length);
+    return joueurs.map((_, i) => [l[3 * i] / 1000, l[3 * i + 1] / 1e4, l[3 * i + 2] / 1e4]);
+  },
   // Note chaque coup de cette manche.
   juger_coups({ situation, reglages: [adversaires, essais, mains, juges] }) {
     const n = rust.juger_coups(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, juges, Math.floor(Math.random() * 2 ** 31), sortie, PLACE);

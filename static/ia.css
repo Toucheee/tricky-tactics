@@ -372,3 +372,22 @@
 .tes-coups li { display: grid; grid-template-columns: 24px auto 1fr; gap: 0 8px; align-items: center; padding: 3px 0; }
 .tes-coups small { color: var(--discret); }
 .tes-coups em { grid-column: 2 / -1; font-style: normal; color: var(--discret); }
+
+/* L'exercice « Tes manches perdues » */
+#choix-perdues { margin-bottom: 14px; }
+#choix-perdues .barre { align-items: center; margin: 0; }
+#filtre-manches [aria-pressed="true"] { background: #b98a00; }
+#avancee { margin: 0 10px; color: var(--discret); }
+#liste-perdues { display: flex; gap: 4px; margin-top: 8px; padding-bottom: 4px; overflow-x: auto; }
+#liste-perdues button { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 62px; margin: 0; padding: 4px 8px; background: var(--panneau); border: 2px solid var(--bord); border-bottom-width: 5px; }
+#liste-perdues button:hover { background: #34405a; }
+#liste-perdues b { font: 18px "Lilita One", Verdana, sans-serif; }
+#liste-perdues small { max-width: 92px; overflow: hidden; font-size: 10px; white-space: nowrap; text-overflow: ellipsis; color: var(--discret); }
+#liste-perdues .mieux { border-bottom-color: #2f8a45; }
+#liste-perdues .moins { border-bottom-color: #c22747; }
+#liste-perdues .pareil { border-bottom-color: #a3adbb; }
+#liste-perdues [aria-pressed="true"] { background: #34405a; border-top-color: #fff; border-left-color: #fff; border-right-color: #fff; }
+.comparaison th, .comparaison td { text-align: left; vertical-align: middle; }
+.comparaison .choisi { font-weight: bold; }
+.comparaison button { margin: 0; }
+@media (max-width: 760px) { .comparaison th, .comparaison td { padding: 6px 5px; font-size: 13px; white-space: normal; } .comparaison button { padding: 6px; } }

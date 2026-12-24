@@ -669,6 +669,17 @@ impl<'a> Recherche<'a> {
         }).collect()
     }
 
+    /// Note plusieurs façons de jouer la même manche, contre les mêmes équipes imaginées (exercice « Tes manches perdues »).
+    pub fn comparer(&mut self, p: &Partie, camp: usize, joueurs: &[Joueur], h: &mut Hasard) -> Vec<Vec<f32>> {
+        let base = sans_secret(p, self.r, camp);
+        let equipes = self.imaginer(&base, camp, h);
+        joueurs.iter().map(|&joueur| {
+            let mut plan = Plan { joueur, notes: Vec::with_capacity(equipes.len()) };
+            self.noter(&base, camp, &mut plan, &equipes, equipes.len());
+            plan.notes
+        }).collect()
+    }
+
     /// Tout ce qu'une seule carte permet : poser l'unité sur une de ces cases, ou l'améliorer.
     fn utiliser(&self, base: &Partie, camp: usize, j: &Joueur, cartes: &[u8; 3], cases: &[u8], derniere: bool) -> Vec<Joueur> {
         let mut l = Vec::new();

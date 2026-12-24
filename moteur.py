@@ -107,6 +107,14 @@ class Ia:
                               adversaires, essais, juges, graine, self.sortie, len(self.sortie))
         return self.sortie[:n]
 
+    def comparer(self, situation, joueurs, juges, graine):
+        """Plusieurs façons de jouer la même manche : [(chances de gagner le match, écart avec la première, incertitude)]."""
+        nombres = list(situation) + [len(joueurs)] + [n for j in joueurs for n in j]
+        n = _lib.comparer_plans(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres), len(nombres),
+                                juges, graine, self.sortie, len(self.sortie))
+        l = self.sortie[:n]
+        return [(l[i] / 1000, l[i + 1] / 1e4, l[i + 2] / 1e4) for i in range(0, n, 3)]
+
     def juger_coups(self, nombres, adversaires, essais, mains, juges, graine):
         """Note chaque coup d'une manche déjà jouée : voir « juger_coups » dans moteur/src/lib.rs."""
         n = _lib.juger_coups(ctypes.c_void_p(self.ici), (ctypes.c_int32 * len(nombres))(*nombres), len(nombres),

@@ -12,6 +12,9 @@ const mesMatchs = {
     }
     return l;
   },
+  // Ce match est-il complet et lisible ?
+  correct: (PAGE, m) => Boolean(m && typeof m.date === "string" && PAGE.cartes[m.carte] && [m.toi, m.kregg].every((d) => d && Array.isArray(d.unites) && d.unites.every((u) => PAGE.noms.includes(u)) && Array.isArray(d.gears) && d.gears.every((g) => PAGE.gears[g]))
+    && Array.isArray(m.manches) && m.manches.length && m.manches.every((x) => Array.isArray(x.equipes) && Array.isArray(x.gestes) && x.equipes.every((u) => PAGE.noms.includes(u.nom) && Array.isArray(u.tiers)))),
   // Garde le match, ou le remplace s'il y est déjà : il est enregistré après chaque manche et chaque remarque.
   // Un match qui change redevient « nouveau » pour le prochain téléchargement.
   garder(match, nouveau = true) {

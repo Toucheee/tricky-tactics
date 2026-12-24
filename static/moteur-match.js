@@ -31,6 +31,11 @@ const ORDRES = {
   // Pour « Mes matchs » : ce que tu savais au début d'une manche, puis la réponse de Kregg jouée à ta place.
   avant: (d) => JSON.parse(partie.a_ta_place(JSON.stringify(d.question))),
   conseil: ({ reponse }) => JSON.parse(partie.conseil(JSON.stringify(reponse))),
+  // L'exercice « Tes manches perdues » (voir manches-perdues.js).
+  reprendre: (d) => JSON.parse(partie.reprendre(JSON.stringify(d.question))),
+  agir_exercice: (d) => JSON.parse(partie.agir_exercice(JSON.stringify(d.action))),
+  plan_fini: () => JSON.parse(partie.plan_fini()),
+  plan_de_ce_jour: (d) => JSON.parse(partie.plan_de_ce_jour(JSON.stringify(d.question))),
   // Pour noter une de tes manches (voir jugement.js).
   a_noter: (d) => JSON.parse(partie.a_noter(JSON.stringify(d.question))),
   jugement: ({ reponse }) => JSON.parse(partie.jugement(JSON.stringify(reponse))),

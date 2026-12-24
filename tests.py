@@ -49,7 +49,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes", "/exercices",
+        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes", "/exercices", "/manches-perdues",
                  "/match.py", "/vue.py", "/reflexion.py", "/revue.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
@@ -1775,6 +1775,44 @@ class TestPartieContreIA(unittest.TestCase):
         for plan in (place, trouve):
             cases = [(u["x"], u["y"]) for u in plan["equipe"]]
             self.assertTrue(len(set(cases)) == len(cases) and all(y >= 4 for _, y in cases))
+
+    @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
+    def test_refaire_une_manche_perdue(self):
+        """L'exercice redonne tes cartes, relances comprises, et la même équipe reçoit la même note."""
+        partie, ia = self.partie, self.kregg()
+        etat, gestes = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": 7}))), []
+
+        def faire(*action):
+            nonlocal etat
+            gestes.append([etat["main"], etat["energie"], list(action)])
+            etat = json.loads(partie.agir(json.dumps(action)))
+        faire("relancer")
+        faire("deplacer", etat["unites"][0]["nom"], *etat["libres"][-1])
+        for place, carte in enumerate(etat["main"]):
+            if carte not in [u["nom"] for u in etat["unites"]] and self.depart["couts"][carte] <= etat["energie"]:
+                faire("acheter", place, *etat["libres"][0])
+                break
+        equipe = partie.m.equipe(0)
+        manche = {"main": gestes[0][0], "gestes": gestes, "fin": etat["main"], "equipes": equipe + partie.m.equipe(1), "premier": 0, "gagnant": 1}
+        toi, lui = self.depart["decks"]
+        question = json.dumps({"match": {"toi": toi, "kregg": lui, "manches": [manche]}, "numero": 0, **{cle: self.depart[cle] for cle in ("stats", "couts", "carte", "noms_gears")}})
+        etat = json.loads(partie.reprendre(question))
+        for main, energie, action in gestes:
+            self.assertEqual((etat["main"], etat["energie"]), (main, energie))
+            etat = json.loads(partie.agir_exercice(json.dumps(action)))
+        refait = json.loads(partie.plan_fini())
+        json.loads(partie.agir_exercice(json.dumps(["relancer"])))          # une relance de plus : des cartes au hasard
+        self.assertTrue(all(partie.m.joueurs[0].main))
+        ancien = json.loads(partie.plan_de_ce_jour(question))
+        self.assertEqual((refait["equipe"], ancien["equipe"]), (equipe, equipe))
+        self.assertEqual(refait["nombres"], ancien["nombres"])
+        # Sans aucun achat, le même joueur doit avoir moins de chances. Et deux plans pareils, exactement les mêmes.
+        partie.reprendre(question)
+        rien = json.loads(partie.plan_fini())["nombres"]
+        ia.nouveau_match(self.depart["carte"], self.depart["decks"], camp=0)
+        a, b, c = ia.comparer(ancien["situation"], [ancien["nombres"], refait["nombres"], rien], 200, 3)
+        self.assertEqual((a[0], b[1], b[2]), (b[0], 0, 0))
+        self.assertLess(c[1], 0)
 
     @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_kregg_note_chaque_coup(self):
