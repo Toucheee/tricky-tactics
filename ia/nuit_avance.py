@@ -40,7 +40,7 @@ FACONS = {
 LEGERE, FORTE, DOUBLE = "10,80,3,4,", "20,160,4,6,", "20,160,3,4,"
 BLOC = int(os.environ.get("BLOC") or 180)
 PART = float(os.environ.get("PART") or 0.6)          # la part du tournoi. PART=0 : seulement la finale et l'examen, pour les répéter
-EXAMEN = float(os.environ.get("EXAMEN") or 20)       # les minutes gardées pour l'examen
+EXAMEN = float(os.environ.get("EXAMEN") or 25)       # les minutes gardées pour l'examen
 
 
 def reglages(nom, debut):
