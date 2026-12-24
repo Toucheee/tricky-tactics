@@ -235,9 +235,9 @@ impl Partie {
     pub fn combat(&self, r: &Regles, premier: u8) -> (i8, f32) {
         let mut c = Combat::new(&r.fiches, &self.pions(r), &r.carte, 1, premier);
         let Some(g) = c.jouer() else { return (-1, 0.0) };
-        let (mut pv, mut total) = (0, 0);
+        let (mut pv, mut total) = (0.0, 0);
         for u in c.unites.iter().filter(|u| u.camp == g) {
-            pv += u.pv.max(0);
+            pv += u.pv.max(0.0);
             total += u.pv_max;
         }
         (g as i8, pv as f32 / total.max(1) as f32)

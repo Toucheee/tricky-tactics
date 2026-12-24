@@ -429,8 +429,8 @@
     "verifier": "Rien à faire de ton côté pour l'instant : je continue à filmer dans le Hub.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Filmé dans le Hub le 25/12/2026 : tous les tireurs sont mesurés. Le tir du Dart Thrower avance à 10 cases par seconde, le Slinger à 8,2, le Root Wizard à 6 et le Garden Gnome à 5,5 (je supposais 9 pour les quatre). Le Dart Thrower et le Slinger tirent 0,7 s après leur décision, le Root Wizard 0,8 s, le Garden Gnome 0,5 s. Squelettes et Strawman : coups au même moment que dans le simulateur.",
+    "resolu": true
   },
   {
     "id": "ordre-action",
@@ -441,8 +441,8 @@
     "verifier": "Rien d'urgent : ce doute ne change presque jamais le résultat.",
     "unites": [],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Filmé 8 fois : à égalité parfaite, personne ne passe avant. Deux coups qui partent au même instant comptent tous les deux, et les deux unités peuvent mourir ensemble, même si l'une est plus proche du centre. Les soins passent après les dégâts : deux Farmers à 2 PV meurent ensemble, même si ce coup-là devait les soigner.",
+    "resolu": true
   },
   {
     "id": "casser-obstacle",
@@ -460,7 +460,7 @@
     "id": "trajets-foule",
     "categorie": "Simulateur",
     "titre": "Chemin des unités quand il y a du monde",
-    "constat": "J'ai tiré au hasard 9 nouveaux combats de 8 unités et noté le résultat du simulateur avant de filmer : 7 gagnants justes sur 9. Les deux faux m'ont servi à corriger le simulateur. En tout, 25 combats de 5 à 8 unités sont filmés et donnent maintenant le bon gagnant, mais je m'en suis servi pour le réglage. Dans plusieurs d'entre eux, une ou plusieurs unités ne meurent pas encore au bon moment. Le 23/12/2026, avec le simulateur corrigé, 9 nouveaux combats au hasard à 4 contre 4 : 9 gagnants justes sur 9, et les mêmes survivants 8 fois sur 9.",
+    "constat": "J'ai tiré au hasard 9 nouveaux combats de 8 unités et noté le résultat du simulateur avant de filmer : 7 gagnants justes sur 9. Les deux faux m'ont servi à corriger le simulateur. En tout, 25 combats de 5 à 8 unités sont filmés et donnent maintenant le bon gagnant, mais je m'en suis servi pour le réglage. Dans plusieurs d'entre eux, une ou plusieurs unités ne meurent pas encore au bon moment. Le 23/12/2026, avec le simulateur corrigé, 9 nouveaux combats au hasard à 4 contre 4 : 9 gagnants justes sur 9, et les mêmes survivants 8 fois sur 9. Le 24/12/2026, 8 autres combats au hasard, prévus avant de filmer : 8 gagnants justes sur 8.",
     "supposition": "Une unité de contact va vers l'ennemi qu'elle peut atteindre en le moins de pas, obstacles compris. Si une unité immobile la bloque, elle fait le tour, même s'il faut casser une haie, et elle évite de revenir sur ses pas. Elle frappe l'obstacle de son chemin dès qu'il est à portée, même en diagonale. Au contact de plusieurs ennemis, elle frappe d'abord le plus en avant.",
     "verifier": "Des combats de 3 ou 4 unités serrées, filmés depuis le début, m'aideront à trouver la règle.",
     "unites": [],
@@ -471,15 +471,13 @@
   {
     "id": "cas-rates",
     "categorie": "Simulateur",
-    "titre": "Quatre petits cas filmés que le simulateur rate encore",
-    "constat": "Filmés le 23/12/2026. 1) Woodcarver en 2a derrière un Batter en 1a, avec un Bucketeer en 1c et un Farmer en 3a : il fait un pas de côté en 2b, puis revient ; le simulateur le fait avancer. 2) Garden Gnome en 4e contre un Juggernut et un Forest Spirit avec Frog Charm : il part 0,45 s plus tard que dans le simulateur. 3) Hexcaster en a3 à égale distance d'un Woodcarver en 4d et d'un Mossy Elk en 3e : il vise le Mossy Elk, le simulateur vise le Woodcarver. 4) Frog Witch T1 T3 avec Sun Dagger, dans un combat à 4 : son 3e sort part 1,1 s trop tard dans le simulateur.",
+    "titre": "Deux petits cas filmés que le simulateur rate encore",
+    "constat": "Il y en avait quatre. Le 3e est réglé : à distance égale, un tireur garde l'ennemi vers qui il marchait. Le 4e aussi, pour ce que j'ai pu revoir : les deux premiers sorts de la Frog Witch partent au bon moment. Il reste : 1) Woodcarver en 2a derrière un Batter en 1a, avec un Bucketeer en 1c et un Farmer en 3a : dans le combat complet à 5, il fait un pas de côté en 2b, puis revient. Avec une unité de moins, le simulateur est juste (3 essais). 2) Garden Gnome en 4e contre un Juggernut et un Forest Spirit avec Frog Charm : il part 0,35 s plus tard que dans le simulateur. Le Batter et le Slinger aussi, mais de 0,15 s environ : trop peu et trop variable pour en tirer une règle.",
     "supposition": "Je n'ai pas trouvé de règle qui explique ces cas sans fausser d'autres films. Je n'ai donc rien changé pour eux.",
     "verifier": "D'autres films des mêmes situations, avec une seule unité différente à chaque fois.",
     "unites": [
       "Woodcarver",
-      "Garden Gnome",
-      "Hexcaster",
-      "Frog Witch"
+      "Garden Gnome"
     ],
     "prioritaire": false,
     "reponse": "",
@@ -499,8 +497,8 @@
       "Frog Witch"
     ],
     "prioritaire": false,
-    "reponse": "",
-    "resolu": false
+    "reponse": "Filmé dans le Hub le 25/12/2026. Les PV ont des virgules : un coup de 3 sur 50 % de Defense retire 1,5 PV, même si le jeu affiche 1. Un coup fait au moins 1 dégât et un soin rend au moins 1 PV. Une unité enracinée tape la haie la plus en avant (à égalité, celle de droite devant elle, de gauche derrière). L'Assassin arrive dans le dos de sa cible, en diagonale, à gauche d'abord ; si elle est contre le bord, à sa droite. Le Spicy Pepper ajoute 8 % des dégâts de base, plus 1,06 fois la part de PV perdue. Magical Hourglass et le Strawman étaient justes.",
+    "resolu": true
   },
   {
     "id": "zone-juggernut",
@@ -548,7 +546,7 @@
     "id": "cinq-contre-cinq",
     "categorie": "Simulateur",
     "titre": "L'exemple 5 contre 5 : bon gagnant, mais un survivant manque",
-    "constat": "Joué 4 fois dans le vrai jeu, ce combat finit toujours pareil : ton Archer et ton Herbalist survivent. Le simulateur donne le bon gagnant et l'Archer survit, mais l'Herbalist meurt à la toute fin. Je l'ai refilmé : après 11 s, il reste 1 ou 2 PV d'écart sur le Bucketeer, et tout le reste du combat en dépend.",
+    "constat": "Joué 5 fois dans le vrai jeu, ce combat finit toujours pareil : ton Archer et ton Herbalist survivent. Le simulateur donne le bon gagnant et l'Archer survit, mais l'Herbalist meurt vers la fin. Avec les PV à virgule, les morts tombent à moins de 0,5 s du film jusqu'à 15 s, puis le Slinger adverse vit un peu trop longtemps.",
     "supposition": "Dans un combat aussi serré, 0,1 s ou 1 PV suffit à changer les survivants : le simulateur peut donc encore se tromper sur la fin.",
     "verifier": "Joue l'exemple sur ton téléphone et dis-moi qui survit.",
     "unites": [],

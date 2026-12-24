@@ -13,7 +13,7 @@ pub mod relecture;
 pub mod reseau;
 pub mod tous;
 
-use combat::{Combat, Fiche, Pion, CASES, NOMS};
+use combat::{affiche, Combat, Fiche, Pion, CASES, NOMS};
 
 /// Nombres par unité dans le tableau des fiches et dans celui des équipes.
 pub const PAR_FICHE: usize = 8;
@@ -53,8 +53,8 @@ pub unsafe extern "C" fn combattre(
     let gagnant = c.jouer().map_or(-1, |g| g as i32);
     let mut lignes = vec![gagnant, c.t as i32, c.ordre as i32, c.unites.len() as i32];
     for u in &c.unites {
-        lignes.extend([u.camp as i32, u.pv.max(0) as i32, u.pv_max as i32, u.inflige as i32,
-                       u.recu as i32, u.soigne as i32, u.eliminations as i32]);
+        lignes.extend([u.camp as i32, affiche(u.pv.max(0.0)) as i32, u.pv_max as i32, affiche(u.inflige) as i32,
+                       affiche(u.recu) as i32, affiche(u.soigne) as i32, u.eliminations as i32]);
     }
     let bilan = std::slice::from_raw_parts_mut(bilan, place as usize);
     for (case, valeur) in bilan.iter_mut().zip(lignes) {

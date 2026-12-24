@@ -27,10 +27,10 @@ ATTENTE = 50          # estimé : une unité bloquée réessaie à chaque pas du
 # Temps entre la décision d'attaquer et le coup (ms), mesuré dans le Tactics Hub en se calant sur
 # le chrono, puis arrondi au pas de 0,05 s du jeu. Pour un tir, c'est le départ du projectile.
 ELAN = {"Farmer": 450, "Batter": 750, "Bucketeer": 600, "Hunter": 1100, "Lobber": 800,
-        "Woodcarver": 800, "Haymaker": 750, "Archer": 800, "Dart Thrower": 800, "Slinger": 750,
+        "Woodcarver": 800, "Haymaker": 750, "Archer": 800, "Dart Thrower": 700, "Slinger": 700,
         "Herbalist": 750, "Leafblower": 500, "Mossy Elk": 950, "Seedling": 600, "Vagabond": 800,
         "Juggernut": 750, "Beekeeper": 400, "Forest Spirit": 450, "Hexcaster": 600,
-        "Frog Witch": 550, "Root Wizard": 850, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 550,
+        "Frog Witch": 550, "Root Wizard": 800, "Scarecrow": 800, "Assassin": 850, "Garden Gnome": 500,
         "Skeleton": 400}      # mesuré 3 fois : 1,1 à 1,2 s entre les trous et le premier coup
 ELAN_ESTIME = 0.6     # estimé pour Strawman : 60 % du temps entre deux attaques
 # Le jeu avance par pas de 0,05 s : une attaque dure le temps affiché, arrondi au pas du dessus,
@@ -41,8 +41,9 @@ PAS = 50
 # Mesurée en comparant le même tir à 1 case et à 5 ou 6 cases.
 VOL = {"Hunter": 15, "Archer": 9, "Forest Spirit": 9, "Leafblower": 9, "Hexcaster": 8,
        "Herbalist": 7, "Frog Witch": 7,
-       "Lobber": 5}   # mesuré à 1, 2, 4 et 5 cases : de 0,2 à 1 s
-VOL_ESTIME = 9        # estimé pour les autres tireurs
+       "Lobber": 5,   # mesuré à 1, 2, 4 et 5 cases : de 0,2 à 1 s
+       # Mesurés le 24/12/2026 avec deux tireurs sur la même cible, l'un collé, l'autre plus loin (12 films).
+       "Dart Thrower": 10, "Slinger": 8.2, "Root Wizard": 6, "Garden Gnome": 5.5}
 
 JAMAIS = 10 ** 9      # « jusqu'à la fin de la manche »
 
@@ -93,6 +94,16 @@ INVOCATIONS = {
     "Strawman": {"vie": 16, "amelioration_vie": 0, "degats": 2, "intervalle_attaque": 1,
                  "portee": 1, "mana_depart": 0, "mana_max": 0, "intervalle_deplacement": 0.7},
 }
+
+
+def millieme(valeur):
+    """Les PV ont des virgules. On les garde au millième, pour que 0 soit exactement 0."""
+    return int(valeur * 1000 + 0.5) / 1000
+
+
+def affiche(valeur):
+    """Le nombre de PV que montre la barre : filmé, 24,5 se voit comme 25 et 27,4 comme 27."""
+    return int(valeur + 0.5)
 
 
 def arrondi(valeur):
@@ -211,6 +222,8 @@ class Unite:
         self.geste = None       # l'attaque en cours (voir Geste)
         self.jeton = 0            # change quand un geste est interrompu
         self.vivant = True
+        self.suivi = None       # l'ennemi vers qui elle marche
+        self.mort_a = None      # l'instant de sa mort
         self.blesse = False       # WOUNDED! ne se déclenche qu'une fois
         self.attaques = 0
         self.patience = 0         # essais passés à attendre qu'une case se libère
@@ -326,7 +339,8 @@ class Combat:
                 pas = min([chemins[c] for c in chemins if c != (x, y) and self.touche_case(u, c, (x, y))]
                           + [pas + 100])          # + 100 : inaccessible, derrière l'eau
             return (pas if u.portee == 1 else vol_d_oiseau,
-                    loin_du_centre((x, y)) if centre else 0,
+                    # Filmé : à égalité, un tireur garde l'ennemi vers qui il marchait.
+                    loin_du_centre((x, y)) if centre else u.portee > 1 and e is not u.suivi,
                     vol_d_oiseau, -u.devant * y, -self.droite(u) * x)
         return sorted(liste, key=ordre)
 
@@ -442,7 +456,8 @@ class Combat:
     # --- PV, soins, mana --------------------------------------------------------
 
     def noter_pv(self, u, difference, source=None):
-        self.noter("pv", u.id, u.pv, u.pv_max, u.bouclier, difference,
+        # Une unité à un demi-PV est encore en vie (filmé) : sa barre montre 1.
+        self.noter("pv", u.id, max(affiche(u.pv), 1 if u.pv > 0 else 0), u.pv_max, affiche(u.bouclier), int(difference),
                    source.id if source else -1)
 
     def blesser(self, u, montant, source=None, direct=False):
@@ -452,14 +467,15 @@ class Combat:
         if not direct:
             defense = self.somme(u, "defense")
             # Vu en vidéo : tant que la Defense n'est pas totale, un coup fait au moins 1 dégât.
-            montant = max(1, arrondi(montant * (1 - defense))) if montant and defense < 1 else 0
+            # Filmé : un coup de 3 sur 50 % de Defense retire 1,5 PV. Le jeu affiche « 1 ».
+            montant = max(1, millieme(montant * (1 - defense))) if montant and defense < 1 else 0
             # Mossy Elk et Juggernut gagnent 1 mana par coup reçu.
             if u.nom in ("Mossy Elk", "Juggernut"):
                 self.gagner_mana(u, 1)
         absorbe = min(u.bouclier, montant)
-        u.bouclier -= absorbe
+        u.bouclier = millieme(u.bouclier - absorbe)
         perte = min(u.pv, montant - absorbe)
-        u.pv -= perte
+        u.pv = millieme(u.pv - perte)
         u.recu += perte + absorbe
         if source:
             source.inflige += perte + absorbe
@@ -477,16 +493,17 @@ class Combat:
             return
         if u.brule and self.gear(u) == "sun_dagger":
             montant *= 0.4
-        # Filmé : chaque soin est arrondi tout seul (3 % de 20 PV donnent 1 à chaque attaque).
-        # Filmé : ceux de l'Herbalist, chaque seconde, sont arrondis au-dessus (7,4 donne 8).
-        montant = int(montant - 0.001) + 1 if au_dessus else arrondi(montant)
-        gagne = min(montant, u.pv_max - u.pv)
+        # Filmé avec le Farmer T1 : 16 % de 34 PV rendent 5,44 PV, sans arrondi.
+        # Mais un soin rend au moins 1 PV (filmé : 3 % de 15 PV donnent 1 à chaque attaque).
         if montant <= 0:
             return
-        u.pv += gagne
+        montant = max(1, millieme(montant))
+        gagne = min(montant, u.pv_max - u.pv)
+        u.pv = millieme(u.pv + gagne)
         if source:
             source.soigne += gagne
-        self.noter_pv(u, montant, source)
+        # Filmé : le soin de l'Herbalist, chaque seconde, est affiché au-dessus (« +8 » pour 7,4).
+        self.noter_pv(u, int(montant - 0.001) + 1 if au_dessus else montant, source)
 
     def plus_de_pv_max(self, u, montant):
         u.pv_max += montant
@@ -545,7 +562,7 @@ class Combat:
                 self.ajouter_effet(u, "vitesse_attaque", 0.5, 4000)
                 self.ajouter_effet(u, "degats", 1, 4000)
             if not saute:
-                self.prevoir(ELAN[u.nom], self.chapeau, u)     # le même élan qu'une attaque (filmé)
+                self.prevoir(550, self.chapeau, u)     # filmé
         elif u.nom == "Haymaker":
             pass                  # voir « roulades » : tous les Haymakers partent ensemble
         elif u.nom == "Beekeeper" and saute:
@@ -659,6 +676,7 @@ class Combat:
 
     def mourir(self, u, tueur=None):
         u.vivant = False
+        u.mort_a = self.t
         u.jeton += 1
         if self.cases.get(u.pos) is u:
             del self.cases[u.pos]
@@ -1140,6 +1158,7 @@ class Combat:
         La case renvoyée peut être occupée : l'unité attend alors qu'elle se libère.
         """
         buts = self.par_distance(u, self.ennemis(u), True)
+        u.suivi = buts[0] if buts else None
         attire = self.provocateur(u)
         if attire:
             buts = [attire]
@@ -1257,11 +1276,16 @@ class Combat:
 
     def obstacle_voisin(self, u):
         """Filmé : une unité enracinée, sans ennemi à portée, tape l'obstacle cassable à côté d'elle.
-        S'il y en a plusieurs, elle prend celui qui est le plus en face (estimé)."""
+        Filmé 8 fois : le plus en avant d'abord. S'il y en a deux, celui de droite devant elle, celui de
+        gauche derrière elle. (Pile en face avant la diagonale : estimé.)"""
         cases = [c for c in carre(u.x, u.y) if c in self.pv_terrain and c in self.terrain]
         if not cases:
             return None
-        return min(cases, key=lambda c: (-u.devant * (c[1] - u.y), abs(c[0] - u.x), c))
+
+        def ordre(c):
+            avance, droite = u.devant * (c[1] - u.y), -u.devant * (c[0] - u.x)
+            return -avance, abs(droite), -droite if avance > 0 else droite
+        return min(cases, key=ordre)
 
     def deuxieme_cible(self, u, cible):
         """Lobber T2 : choisie dès le début du geste, comme la première (filmé)."""
@@ -1319,7 +1343,9 @@ class Combat:
         if u.nom == "Vagabond" and self.isole(u):
             degats *= 2
         if self.gear(u) == "spicy_pepper":
-            degats *= 1 + (u.pv_max - u.pv) / u.pv_max      # estimé
+            # Mesuré coup par coup dans 5 films (27 valeurs justes sur 27). Le bonus s'ajoute à part :
+            # le Vagabond isolé ne le double pas.
+            degats += u.degats * (0.08 + 1.06 * (u.pv_max - u.pv) / u.pv_max)
         return degats
 
     def bonus_contre(self, u, e, degats):
@@ -1337,7 +1363,10 @@ class Combat:
 
     def frapper(self, u, cible, case, jeton):
         """Le coup part. Pour un tir, il touche un peu plus tard."""
-        if not u.vivant or jeton != u.jeton or self.temps_ecoule:
+        # Filmé : deux Batters qui se tuent au même instant meurent tous les deux. Le coup prévu à
+        # l'instant même de sa mort part donc quand même.
+        meurt = not u.vivant and u.mort_a == self.t and jeton == u.jeton - 1
+        if not (u.vivant and jeton == u.jeton or meurt) or self.temps_ecoule:
             return
         if cible:
             cible = u.vise                # elle a pu changer de cible pendant son élan
@@ -1383,7 +1412,7 @@ class Combat:
                 self.prevoir(duree, self.toucher, u, e, degats)
         elif u.portee > 1:
             distance = ((u.x - cible.x) ** 2 + (u.y - cible.y) ** 2) ** 0.5
-            duree = distance * 1000 / VOL.get(u.nom, VOL_ESTIME)
+            duree = distance * 1000 / VOL[u.nom]
             self.noter("tir", u.id, u.x, u.y, cible.x, cible.y, int(duree), "tir")
             self.prevoir(duree, self.toucher, u, cible, degats)
         else:
@@ -1426,27 +1455,34 @@ class Combat:
 
     def apres_attaque(self, u, cible):
         """Ce que rapporte chaque attaque : mana, bonus cumulés, soins."""
+        if not u.vivant:
+            return
         self.gagner_mana(u, 1)
         if u.nom == "Batter":
             self.ajouter_effet(u, "vitesse", 0.14, None, "cumul", None if u.a(2) else 12)
         elif u.nom == "Slinger":
             self.ajouter_effet(u, "vitesse", 0.10 if u.a(1) else 0.07, None, "cumul")
         elif u.nom == "Farmer" and u.attaques % 4 == 0:
-            if u.a(3):
-                self.plus_de_pv_max(u, 2)
-            self.soigner(u, u.pv_max * (0.16 if u.a(1) else 0.10), u)
+            self.prevoir(0, self.soin_du_coup, u, 0.16 if u.a(1) else 0.10, u.a(3))
         elif u.nom == "Beekeeper" and u.a(3) and u.zone and u.zone["fin"] > self.t:
             u.zone["fin"] += 1000
             self.noter("miel", self.zones.index(u.zone), [list(c) for c in u.zone["cases"]],
                        u.zone["fin"])
         gear = self.gear(u)
         if gear == "honey_band_aid":
-            self.soigner(u, u.pv_max * 0.03, u)
+            self.prevoir(0, self.soin_du_coup, u, 0.03, False)
         elif gear == "turtle_charm":
             for e in u.effets:
                 if e[3] == "tortue":
                     e[1] = max(0, e[1] - 0.35)
                     self.noter("effet", u.id, "defense", e[2] if e[1] else self.t, e[1])
+
+    def soin_du_coup(self, u, part, plus):
+        """Farmer et Honey Band Aid. Filmé : deux Farmers à 2 PV se tuent, même si ce coup-là les soigne.
+        Les dégâts de tout le monde passent donc d'abord, puis les soins, au même instant."""
+        if u.vivant and plus:
+            self.plus_de_pv_max(u, 2)
+        self.soigner(u, u.pv_max * part, u)
 
     # --- SPECIAL! ---------------------------------------------------------------------
 
@@ -1641,16 +1677,15 @@ class Combat:
 
     def choisir_case(self, u, ennemis):
         """Où l'Assassin réapparaît, et contre qui."""
-        # Filmé 5 fois : il arrive toujours en diagonale de l'ennemi, dans son dos si possible, à
-        # gauche d'abord. Si aucune diagonale n'est libre, il prend l'ennemi suivant. S'il n'y a
-        # de diagonale libre nulle part : n'importe quelle case voisine (estimé).
-        for diagonale in (True, False):
-            for e in reversed(ennemis):
-                libres = [c for c in self.cases_libres_autour(e.x, e.y)
-                          if not diagonale or (c[0] != e.x and c[1] != e.y)]
-                if not libres:
-                    continue
-                return e, max(libres, key=lambda c: (u.devant * (c[1] - e.y), -self.droite(u) * c[0]))
+        # Filmé 18 fois : d'abord dans le dos de l'ennemi, en diagonale, à gauche puis à droite. S'il est
+        # contre le bord : à côté de lui, à droite puis à gauche. Sinon devant lui, en diagonale.
+        for e in reversed(ennemis):
+            def note(c):
+                dos, droite = u.devant * (c[1] - e.y), self.droite(u) * (c[0] - e.x)
+                return dos, abs(droite), -droite if dos > 0 else droite
+            libres = self.cases_libres_autour(e.x, e.y)
+            if libres:
+                return e, max(libres, key=note)
         return None
 
     def squelettes(self, u, attente):
@@ -1792,7 +1827,7 @@ class Combat:
         for u in list(self.unites):
             if u.vivant:
                 u.pv -= 1
-                if u.pv % 5 == 0:
+                if affiche(u.pv) % 5 == 0:
                     self.noter_pv(u, 0)
                 if u.pv <= 0:
                     self.mourir(u)
@@ -1821,8 +1856,8 @@ class Combat:
         return vivants[0] if len(vivants) == 1 else None
 
     def bilan(self):
-        return [{"id": u.id, "nom": u.nom, "camp": u.camp, "pv": max(0, u.pv), "pv_max": u.pv_max,
-                 "inflige": u.inflige, "recu": u.recu, "soigne": u.soigne,
+        return [{"id": u.id, "nom": u.nom, "camp": u.camp, "pv": affiche(max(0, u.pv)), "pv_max": u.pv_max,
+                 "inflige": affiche(u.inflige), "recu": affiche(u.recu), "soigne": affiche(u.soigne),
                  "eliminations": u.eliminations} for u in self.unites]
 
 

@@ -276,13 +276,15 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 22/12/2026 : chaque amélioration donne le même nombre de PV, que ce soit T1, T2 ou T3 (vu dans un match).
 - 22/12/2026 : Nugget n'est pas une unité, il est retiré du site.
 - 22/12/2026 : vitesses notées en secondes par case, mesurées en vidéo à 60 images par seconde.
-- 22/12/2026 : bonus de vitesse additionnés, puis temps = base ÷ (1 + bonus). Dégâts et soins arrondis au plus proche.
+- 22/12/2026 : bonus de vitesse additionnés, puis temps = base ÷ (1 + bonus). Dégâts et soins arrondis au plus proche (faux : corrigé le 25/12/2026).
 - 22/12/2026 : casser un obstacle compte comme 2 cases de marche par coup nécessaire (mesuré dans le Hub).
 - 22/12/2026 : les essais dans le jeu se font uniquement dans le Tactics Hub, jamais pendant un match en ligne.
 - 22/12/2026 : un seul moteur, en Python, pour le site, les tests et le futur Kregg. Le navigateur le lit avec MicroPython 1.26, chargé depuis cdn.jsdelivr.net.
 - 22/12/2026 : tous les « GO! » passent avant le reste. Seuls ceux du Haymaker, du Garden Gnome et du Beekeeper ont un délai, comme Acorn Bomb ; un Frog Charm les annule (règle du joueur, filmée).
 - 24/12/2026 : tant que l'unité au Frog Charm est en l'air, un « GO! » à délai ne la touche pas : ni les dégâts de la roulade du Haymaker, ni Acorn Bomb. Seul un effet donné directement à l'unité compte (règle du joueur). L'ancien moteur laissait passer les dégâts de la roulade.
 - 24/12/2026, filmé : si l'unité au Frog Charm et un Haymaker adverse arrivent sur la même case, chacun rebondit d'une case devant lui, sans se pousser. La case qu'elle quitte reste prise tant qu'elle est en l'air.
+- 25/12/2026, filmé : les PV ont des virgules. Seuls les chiffres affichés sont arrondis. Un coup fait au moins 1 dégât, un soin rend au moins 1 PV.
+- 25/12/2026, filmé : deux coups au même instant comptent tous les deux, puis viennent les soins. Le Spicy Pepper ajoute 8 % des dégâts de base, plus 1,06 fois la part de PV perdue (mesuré sur 5 unités).
 - 22/12/2026 : l'énergie de l'adversaire n'est plus affichée, ses deux troupes de départ le sont.
 - 22/12/2026 : Kregg peut bouger ses unités de la manche autant qu'il veut avant le combat (erreur signalée par le joueur). Avant la version 7, il ne pouvait bouger chaque unité de départ qu'une fois.
 - 24/12/2026 : Kregg choisit ses deux unités de départ d'après 55 800 matchs réfléchis, plus d'après son instinct. Haymaker et Garden Gnome au départ font perdre des matchs (remarque du joueur, confirmée).

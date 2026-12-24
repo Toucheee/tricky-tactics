@@ -5,7 +5,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use crate::combat::{Combat, GEARS, NOMS};
+use crate::combat::{affiche, Combat, GEARS, NOMS};
 use crate::jeu::*;
 use crate::recherche::regles_du_match;
 use crate::reseau::{tirer, Cerveau};
@@ -103,13 +103,13 @@ fn combattre<'a>(p: &Partie, r: &'a Regles, premier: u8) -> (i8, Combat<'a>) {
 }
 
 /// Les dégâts et les éliminations de ses squelettes (Frog Witch) ou de son épouvantail (Gear Strawman).
-fn par_invocations(c: &Combat, posees: usize, camp: usize, nom: u8, gear: u8) -> (i64, i64) {
+fn par_invocations(c: &Combat, posees: usize, camp: usize, nom: u8, gear: u8) -> (f64, i64) {
     c.unites[posees..].iter()
         .filter(|i| i.camp as usize == camp && match NOMS[i.nom as usize] {
             "Skeleton" => NOMS[nom as usize] == "Frog Witch",
             _ => GEARS[gear as usize] == "strawman",
         })
-        .fold((0, 0), |(d, e), i| (d + i.inflige, e + i.eliminations))
+        .fold((0.0, 0), |(d, e), i| (d + i.inflige, e + i.eliminations))
 }
 
 /// Et si une seule unité neuve avait été ailleurs ? Rend : essais, essais gagnés, puis l'unité et la
@@ -211,7 +211,7 @@ fn un_match(base: &Regles, cerveau: &Cerveau, n: usize, avec_coups: bool, avec_r
                 ajouter(poses, [manche, camp as u8, r.noms[camp][q.nom as usize], q.case, q.tiers >> 1,
                                 gear,
                                 q.neuve as u8, q.offerte as u8, u.vivant as u8, (u.eliminations + eliminations) as u8]);
-                for v in [u.inflige + degats, u.recu, u.soigne, u.pv.max(0), u.pv_max, u.mort_a] {
+                for v in [affiche(u.inflige + degats), affiche(u.recu), affiche(u.soigne), affiche(u.pv.max(0.0)), u.pv_max, u.mort_a] {
                     ajouter(poses, (v.clamp(0, 65535) as u16).to_le_bytes());
                 }
             }

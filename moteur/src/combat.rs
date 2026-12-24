@@ -68,8 +68,8 @@ const STRAWMAN: u8 = 25;
 
 /// Dans l'ordre de NOMS. 0 = pas mesuré : on prend 60 % du temps entre deux attaques.
 const ELAN: [f64; 26] = [
-    450., 750., 600., 1100., 800., 800., 750., 800., 800., 750., 750., 500., 950., 600., 800.,
-    750., 400., 450., 600., 550., 850., 800., 850., 550., 400., 0.,
+    450., 750., 600., 1100., 800., 800., 750., 800., 700., 700., 750., 500., 950., 600., 800.,
+    750., 400., 450., 600., 550., 800., 800., 850., 500., 400., 0.,
 ];
 
 /// 0 = pas de Gear.
@@ -129,6 +129,16 @@ fn case(n: usize) -> Case {
 #[inline]
 fn dedans(c: Case) -> bool {
     c.0 >= 0 && c.0 < COLONNES && c.1 >= 0 && c.1 < LIGNES
+}
+/// Les PV ont des virgules. On les garde au millième, pour que 0 soit exactement 0.
+#[inline]
+fn millieme(v: f64) -> f64 {
+    (v * 1000.0 + 0.5) as i64 as f64 / 1000.0
+}
+/// Le nombre de PV que montre la barre.
+#[inline]
+pub fn affiche(v: f64) -> i64 {
+    (v + 0.5) as i64
 }
 #[inline]
 fn arrondi(v: f64) -> i64 {
@@ -258,7 +268,7 @@ pub struct Unite {
     pub y: i32,
     tiers: u8,
     gear: u8,
-    pub pv: i64,
+    pub pv: f64,
     pub pv_max: i64,
     degats: f64,
     attaque: f64,
@@ -266,7 +276,7 @@ pub struct Unite {
     portee: i32,
     mana: i64,
     mana_max: i64,
-    bouclier: i64,
+    bouclier: f64,
     effets: Vec<Effet>,
     cible: Option<usize>,
     depart: Option<Case>,
@@ -284,6 +294,7 @@ pub struct Unite {
     fin_marche: f64,
     vu: i64,
     vise: Option<usize>,
+    suivi: Option<usize>,
     heure_coup: i64,
     geste: Option<Geste>,
     jeton: u32,
@@ -297,9 +308,9 @@ pub struct Unite {
     disparu: i64,
     epouvantails: u32,
     zone: Option<usize>,
-    pub inflige: i64,
-    pub recu: i64,
-    pub soigne: i64,
+    pub inflige: f64,
+    pub recu: f64,
+    pub soigne: f64,
     pub eliminations: i64,
     /// L'instant de sa mort (0 = encore en vie). Seulement pour les statistiques.
     pub mort_a: i64,
@@ -309,19 +320,19 @@ impl Unite {
     fn new(p: Pion, f: &Fiche) -> Unite {
         let mut u = Unite {
             nom: p.nom, camp: p.camp, x: p.x, y: p.y, tiers: p.tiers, gear: p.gear,
-            pv: 0,
+            pv: 0.0,
             pv_max: f.vie + f.amelioration_vie * p.tiers.count_ones() as i64,
             degats: f.degats,
             attaque: f.intervalle_attaque * 1000.0,
             marche: f.intervalle_deplacement * 1000.0,
             portee: f.portee, mana: f.mana_depart, mana_max: f.mana_max,
-            bouclier: 0, effets: Vec::new(), cible: None, depart: None, retour: None, arrivee: 0,
+            bouclier: 0.0, effets: Vec::new(), cible: None, depart: None, retour: None, arrivee: 0,
             brule: p.gear == SUN_DAGGER,
             feu: 0, fin_poussee: 0, roulade: None, disparu: -1, cible_2: None, a_frappe: false, elan_court: false,
             bonus_mana: 0, fin_marche: 0.0, vu: 0,
-            vise: None, heure_coup: 0, geste: None, jeton: 0, vivant: true, blesse: false,
+            vise: None, suivi: None, heure_coup: 0, geste: None, jeton: 0, vivant: true, blesse: false,
             attaques: 0, patience: 0, piranha: true, coup_double: false, epouvantails: 0,
-            zone: None, inflige: 0, recu: 0, soigne: 0, eliminations: 0, mort_a: 0,
+            zone: None, inflige: 0.0, recu: 0.0, soigne: 0.0, eliminations: 0, mort_a: 0,
         };
         if u.nom == BATTER && u.a(1) {
             u.degats += 1.0;
@@ -335,7 +346,7 @@ impl Unite {
         if u.nom == HERBALIST && u.a(1) {
             u.mana_max = 4;
         }
-        u.pv = u.pv_max;
+        u.pv = u.pv_max as f64;
         u
     }
     #[inline]
@@ -352,7 +363,7 @@ impl Unite {
     }
     #[inline]
     fn en_forme(&self) -> bool {
-        self.pv * 2 >= self.pv_max
+        self.pv * 2.0 >= self.pv_max as f64
     }
 }
 
@@ -404,6 +415,7 @@ enum Suite {
     Lancer(usize, usize, u8, u32),
     Special(usize, usize, u8),
     Soigner(usize, f64, usize),
+    SoinDuCoup(usize, f64, bool),
     CoupDeBois(usize, usize, u32),
     Souffler(usize, u32),
     Secousse(usize, u32),
@@ -568,7 +580,8 @@ impl<'a> Combat<'a> {
             }
             (
                 if moi.portee == 1 { pas } else { vol },
-                if centre { loin_du_centre(c) } else { 0 },
+                // Filmé : à égalité, un tireur garde l'ennemi vers qui il marchait.
+                if centre { loin_du_centre(c) } else { (moi.portee > 1 && moi.suivi != Some(e)) as i32 },
                 vol,
                 -devant * c.1,
                 -droite * c.0,
@@ -727,21 +740,21 @@ impl<'a> Combat<'a> {
         if !self.unites[u].vivant || self.temps_ecoule {
             return;
         }
-        let mut perdu = montant as i64;
+        let mut perdu = montant;
         if !direct {
             let defense = self.somme(u, DEFENSE);
-            perdu = if montant != 0.0 && defense < 1.0 { arrondi(montant * (1.0 - defense)).max(1) } else { 0 };
+            perdu = if montant != 0.0 && defense < 1.0 { millieme(montant * (1.0 - defense)).max(1.0) } else { 0.0 };
             if self.unites[u].nom == MOSSY_ELK || self.unites[u].nom == JUGGERNUT {
                 self.gagner_mana(u, 1);
             }
         }
         let v = &mut self.unites[u];
         let absorbe = v.bouclier.min(perdu);
-        v.bouclier -= absorbe;
+        v.bouclier = millieme(v.bouclier - absorbe);
         let perte = v.pv.min(perdu - absorbe);
-        v.pv -= perte;
+        v.pv = millieme(v.pv - perte);
         v.recu += perte + absorbe;
-        let (mort, touche) = (v.pv <= 0, !v.en_forme() && !v.blesse);
+        let (mort, touche) = (v.pv <= 0.0, !v.en_forme() && !v.blesse);
         if let Some(s) = source {
             self.unites[s].inflige += perte + absorbe;
         }
@@ -753,7 +766,7 @@ impl<'a> Combat<'a> {
         }
     }
 
-    fn soigner(&mut self, u: usize, montant: f64, source: Option<usize>, au_dessus: bool) {
+    fn soigner(&mut self, u: usize, montant: f64, source: Option<usize>) {
         if !self.unites[u].vivant || self.temps_ecoule || self.a_effet(u, SANS_SOIN) {
             return;
         }
@@ -761,13 +774,13 @@ impl<'a> Combat<'a> {
         if self.unites[u].brule && self.gear(u) == SUN_DAGGER {
             montant *= 0.4;
         }
-        let montant = if au_dessus { (montant - 0.001) as i64 + 1 } else { arrondi(montant) };
-        let v = &mut self.unites[u];
-        let gagne = montant.min(v.pv_max - v.pv);
-        if montant <= 0 {
+        if montant <= 0.0 {
             return;
         }
-        v.pv += gagne;
+        let montant = millieme(montant).max(1.0);
+        let v = &mut self.unites[u];
+        let gagne = montant.min(v.pv_max as f64 - v.pv);
+        v.pv = millieme(v.pv + gagne);
         if let Some(s) = source {
             self.unites[s].soigne += gagne;
         }
@@ -775,12 +788,12 @@ impl<'a> Combat<'a> {
 
     fn plus_de_pv_max(&mut self, u: usize, montant: i64) {
         self.unites[u].pv_max += montant;
-        self.unites[u].pv += montant;
+        self.unites[u].pv += montant as f64;
     }
 
     fn proteger(&mut self, u: usize, montant: i64) {
         if self.unites[u].vivant {
-            self.unites[u].bouclier += montant;
+            self.unites[u].bouclier += montant as f64;
         }
     }
 
@@ -830,7 +843,7 @@ impl<'a> Combat<'a> {
                     self.effet(u, DEGATS, 1.0, 4000.0);
                 }
                 if !saute {
-                    self.prevoir(ELAN[nom as usize], Suite::Chapeau(u));
+                    self.prevoir(550.0, Suite::Chapeau(u));
                 }
             }
             SCARECROW => {
@@ -920,7 +933,7 @@ impl<'a> Combat<'a> {
             DART_THROWER if t2 => {
                 self.effet(u, DEGATS, 1.0, 8000.0);
             }
-            WOODCARVER if t2 => self.soigner(u, self.unites[u].pv_max as f64 * 0.15, Some(u), false),
+            WOODCARVER if t2 => self.soigner(u, self.unites[u].pv_max as f64 * 0.15, Some(u)),
             HUNTER if t2 => {
                 self.ajouter_effet(u, VITESSE_ATTAQUE, 0.5, Some(4000.0), CHASSE, 3);
             }
@@ -1243,7 +1256,7 @@ impl<'a> Combat<'a> {
     }
 
     fn pousser_bouclier(&mut self, u: usize, donnes: i32) {
-        if self.unites[u].vivant && self.unites[u].bouclier > 0 && donnes < 28 && self.gear(u) == SHELL_SPROUT {
+        if self.unites[u].vivant && self.unites[u].bouclier > 0.0 && donnes < 28 && self.gear(u) == SHELL_SPROUT {
             self.proteger(u, 1);
             self.prevoir(1000.0, Suite::PousserBouclier(u, donnes + 1));
         }
@@ -1291,7 +1304,7 @@ impl<'a> Combat<'a> {
         for u in 0..self.unites.len() {
             let v = &self.unites[u];
             if v.vivant && cases >> num(v.pos()) & 1 == 1 && (camp.is_none() || camp == Some(v.camp)) {
-                self.soigner(u, soin, source, false);
+                self.soigner(u, soin, source);
             }
         }
         self.prevoir(1000.0, Suite::SoinMiel(z));
@@ -1559,9 +1572,10 @@ impl<'a> Combat<'a> {
     }
 
     fn prochain_pas(&mut self, u: usize) -> Option<usize> {
+        let buts = self.par_distance(u, self.ennemis(u, false), true);
+        self.unites[u].suivi = buts.first().copied();
+        let buts = self.provocateur(u).map(|q| vec![q]).unwrap_or(buts);
         let moi = &self.unites[u];
-        let buts = self.provocateur(u).map(|q| vec![q]);
-        let buts = buts.unwrap_or_else(|| self.par_distance(u, self.ennemis(u, false), true));
         let degats = self.force(u);
         let ici = num(moi.pos());
         // Si tout est pris autour du premier ennemi, on essaie les suivants, puis on revient au premier.
@@ -1697,7 +1711,10 @@ impl<'a> Combat<'a> {
         let moi = &self.unites[u];
         dans(carre(moi.pos()))
             .filter(|&n| self.pv_terrain[n] != 0)
-            .min_by_key(|&n| (-moi.devant() * (case(n).1 - moi.y), (case(n).0 - moi.x).abs(), n))
+            .min_by_key(|&n| {
+                let (avance, droite) = (moi.devant() * (case(n).1 - moi.y), -moi.devant() * (case(n).0 - moi.x));
+                (-avance, droite.abs(), if avance > 0 { -droite } else { droite })
+            })
     }
 
     fn deuxieme_cible(&mut self, u: usize, cible: usize) -> Option<usize> {
@@ -1772,7 +1789,7 @@ impl<'a> Combat<'a> {
             degats *= 2.0;
         }
         if self.gear(u) == SPICY_PEPPER {
-            degats *= 1.0 + (moi.pv_max - moi.pv) as f64 / moi.pv_max as f64;
+            degats += moi.degats * (0.08 + 1.06 * (moi.pv_max as f64 - moi.pv) / moi.pv_max as f64);
         }
         degats
     }
@@ -1782,7 +1799,7 @@ impl<'a> Combat<'a> {
         if moi.nom == ARCHER && autour(moi.pos(), lui.pos()) > 1 {
             degats += if moi.a(1) { 3.0 } else { 2.0 };
         }
-        if moi.nom == SLINGER && moi.a(3) && (lui.bouclier != 0 || self.somme(e, DEFENSE) > 0.0) {
+        if moi.nom == SLINGER && moi.a(3) && (lui.bouclier != 0.0 || self.somme(e, DEFENSE) > 0.0) {
             degats += 2.0 * self.puissance(u);      // x3, sans tripler les +5 du Piranha
         }
         if moi.nom == LOBBER && moi.a(3) && self.a_effet(e, ETOURDI) {
@@ -1795,7 +1812,11 @@ impl<'a> Combat<'a> {
     }
 
     fn frapper(&mut self, u: usize, cible: Option<usize>, obstacle: Option<usize>, jeton: u32) {
-        if !self.unites[u].vivant || jeton != self.unites[u].jeton || self.temps_ecoule {
+        // Filmé : deux Batters qui se tuent au même instant meurent tous les deux. Le coup prévu à
+        // l'instant même de sa mort part donc quand même.
+        let v = &self.unites[u];
+        let part = if v.vivant { jeton == v.jeton } else { v.mort_a == self.t && jeton + 1 == v.jeton };
+        if !part || self.temps_ecoule {
             return;
         }
         let pos = self.unites[u].pos();
@@ -1857,6 +1878,10 @@ impl<'a> Combat<'a> {
                     let vol = match nom {
                         HEXCASTER => 8.0,
                         HERBALIST | FROG_WITCH => 7.0,
+                        DART_THROWER => 10.0,
+                        SLINGER => 8.2,
+                        ROOT_WIZARD => 6.0,
+                        GARDEN_GNOME => 5.5,
                         _ => VOL_ESTIME,
                     };
                     let d = (vol_d_oiseau(pos, self.unites[c].pos()) as f64).sqrt() * 1000.0 / vol;
@@ -1912,6 +1937,9 @@ impl<'a> Combat<'a> {
     }
 
     fn apres_attaque(&mut self, u: usize) {
+        if !self.unites[u].vivant {
+            return;
+        }
         self.gagner_mana(u, 1);
         let v = &self.unites[u];
         let (t1, t2, t3) = (v.a(1), v.a(2), v.a(3));
@@ -1923,10 +1951,7 @@ impl<'a> Combat<'a> {
                 self.ajouter_effet(u, VITESSE, if t1 { 0.10 } else { 0.07 }, None, CUMUL, 0);
             }
             FARMER if v.attaques % 4 == 0 => {
-                if t3 {
-                    self.plus_de_pv_max(u, 2);
-                }
-                self.soigner(u, self.unites[u].pv_max as f64 * if t1 { 0.16 } else { 0.10 }, Some(u), false);
+                self.prevoir(0.0, Suite::SoinDuCoup(u, if t1 { 0.16 } else { 0.10 }, t3));
             }
             BEEKEEPER if t3 => {
                 if let Some(z) = v.zone {
@@ -1938,7 +1963,7 @@ impl<'a> Combat<'a> {
             _ => {}
         }
         match self.gear(u) {
-            HONEY_BAND_AID => self.soigner(u, self.unites[u].pv_max as f64 * 0.03, Some(u), false),
+            HONEY_BAND_AID => self.prevoir(0.0, Suite::SoinDuCoup(u, 0.03, false)),
             TURTLE_CHARM => {
                 for e in &mut self.unites[u].effets {
                     if e.source == TORTUE {
@@ -1965,7 +1990,7 @@ impl<'a> Combat<'a> {
                 let mut note = (f64::INFINITY, 0);
                 for a in self.allies(u) {
                     let v = &self.unites[a];
-                    let n = (v.pv as f64 / v.pv_max as f64, ecart(pos, v.pos()));
+                    let n = (v.pv / v.pv_max as f64, ecart(pos, v.pos()));
                     if n < note {
                         (blesse, note) = (a, n);
                     }
@@ -2093,7 +2118,7 @@ impl<'a> Combat<'a> {
                 self.unites[a].brule = false;
                 self.unites[a].feu += 1;
             }
-            self.soigner(a, self.unites[a].pv_max as f64 * 0.10, Some(u), false);
+            self.soigner(a, self.unites[a].pv_max as f64 * 0.10, Some(u));
             for n in [1.0, 2.0] {
                 self.prevoir(1000.0 * n, Suite::Soigner(a, self.unites[a].pv_max as f64 * 0.10, u));
             }
@@ -2112,7 +2137,7 @@ impl<'a> Combat<'a> {
             return;
         }
         if self.unites[u].a(3) {
-            self.soigner(u, self.unites[u].pv_max as f64 * 0.10, Some(u), false);
+            self.soigner(u, self.unites[u].pv_max as f64 * 0.10, Some(u));
         }
         let t1 = self.unites[u].a(1);
         self.pousser(u, e, if t1 { 4 } else { 2 });
@@ -2206,16 +2231,14 @@ impl<'a> Combat<'a> {
     fn choisir_case(&self, u: usize, vus: Vec<usize>) -> Option<(usize, Case)> {
         let ennemis = self.par_distance(u, vus, false);
         let (devant, droite) = (self.unites[u].devant(), self.droite(u));
-        for diagonale in [true, false] {
-            for &e in ennemis.iter().rev() {
-                let p = self.unites[e].pos();
-                let choix = dans(self.cases_libres_autour(p))
-                    .map(case)
-                    .filter(|c| !diagonale || (c.0 != p.0 && c.1 != p.1))
-                    .max_by_key(|c| (devant * (c.1 - p.1), -droite * c.0));
-                if let Some(c) = choix {
-                    return Some((e, c));
-                }
+        for &e in ennemis.iter().rev() {
+            let p = self.unites[e].pos();
+            let choix = dans(self.cases_libres_autour(p)).map(case).max_by_key(|c| {
+                let (dos, cote) = (devant * (c.1 - p.1), droite * (c.0 - p.0));
+                (dos, cote.abs(), if dos > 0 { -cote } else { cote })
+            });
+            if let Some(c) = choix {
+                return Some((e, c));
             }
         }
         None
@@ -2304,7 +2327,7 @@ impl<'a> Combat<'a> {
     fn invoquer(&mut self, nom: u8, camp: u8, c: Case, pv: Option<i64>, attente: f64) {
         let mut u = Unite::new(Pion { nom, camp, x: c.0, y: c.1, tiers: 0, gear: 0 }, &self.fiches[nom as usize]);
         if let Some(pv) = pv {
-            (u.pv, u.pv_max) = (pv, pv);
+            (u.pv, u.pv_max) = (pv as f64, pv);
         }
         self.poser(u);
         self.prevoir(attente, Suite::Agir(self.unites.len() - 1, 0));
@@ -2327,7 +2350,7 @@ impl<'a> Combat<'a> {
         if v.vivant && !self.temps_ecoule && v.effets.iter().any(|f| f.nom == MAUDIT && f.fin == fin) {
             let pv = v.pv;
             v.recu += pv;
-            v.pv = 0;
+            v.pv = 0.0;
             self.unites[u].inflige += pv;
             self.mourir(e, None);
         }
@@ -2396,8 +2419,8 @@ impl<'a> Combat<'a> {
     fn perdre_un_pv(&mut self) {
         for u in 0..self.unites.len() {
             if self.unites[u].vivant {
-                self.unites[u].pv -= 1;
-                if self.unites[u].pv <= 0 {
+                self.unites[u].pv -= 1.0;
+                if self.unites[u].pv <= 0.0 {
                     self.mourir(u, None);
                 }
             }
@@ -2450,7 +2473,14 @@ impl<'a> Combat<'a> {
                 HEXCASTER => self.maudire(u, e),
                 _ => self.feuille(u, e),
             },
-            Suite::Soigner(a, m, u) => self.soigner(a, m, Some(u), true),
+            Suite::Soigner(a, m, u) => self.soigner(a, m, Some(u)),
+            Suite::SoinDuCoup(u, part, plus) => {
+                // Filmé : les dégâts de tout le monde passent d'abord, puis les soins, au même instant.
+                if plus && self.unites[u].vivant {
+                    self.plus_de_pv_max(u, 2);
+                }
+                self.soigner(u, self.unites[u].pv_max as f64 * part, Some(u));
+            }
             Suite::CoupDeBois(u, e, j) => self.coup_de_bois(u, e, j),
             Suite::Souffler(u, j) => self.souffler(u, j),
             Suite::Secousse(u, j) => self.secousse(u, j),

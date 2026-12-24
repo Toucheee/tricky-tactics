@@ -69,6 +69,23 @@ Petit écart restant : contre deux Scarecrows, le Batter part parfois 0,7 s trop
 | Un Haymaker allié roule sur la même colonne | Ils ne se gênent pas | juste |
 | Haymaker T1 ou T2 qui traverse deux ennemis | Le bonus compte deux fois | juste |
 
+## Filmées le 25/12/2026 (les 8 doutes : 95 combats dans le Hub)
+
+| Interaction | Ce que montre le jeu | Simulateur |
+|---|---|---|
+| Deux coups au même instant (8 films) | Les deux comptent, les deux unités peuvent mourir ensemble | corrigé |
+| Farmer soigné par le coup qui le tue | Les dégâts de tout le monde passent d'abord : il meurt | corrigé |
+| Coup de 3 sur 50 % de Defense | 1,5 PV en moins, même si le jeu affiche 1. Une unité à un demi-PV est encore en vie | corrigé |
+| Soins | Avec des virgules aussi (Farmer T1 : 5,44 PV), au moins 1 PV (Honey Band Aid) | corrigé |
+| Coup sur 75 % de Defense | Au moins 1 dégât | juste |
+| Spicy Pepper (5 unités, coup par coup) | Dégâts de base x (8 % + 1,06 x la part de PV perdue) en plus ; le Vagabond isolé ne double pas ce bonus | corrigé |
+| Tirs du Slinger, du Dart Thrower, du Root Wizard et du Garden Gnome (12 films) | 8,2, 10, 6 et 5,5 cases par seconde | corrigé |
+| Tireur à égale distance de deux ennemis | Il garde celui vers qui il marchait | corrigé |
+| Unité enracinée entre plusieurs haies (8 films) | La plus en avant ; à égalité, à droite devant elle, à gauche derrière | corrigé |
+| Assassin : cible contre un bord (12 films) | Il arrive à sa droite, ou à sa gauche dans le coin. Ailleurs : dans son dos, en diagonale | corrigé |
+| Squelettes, Strawman, Magical Hourglass | Mêmes moments, mêmes dégâts | juste |
+| 8 combats au hasard à 4 contre 4, prévus avant de filmer | Même gagnant 8 fois sur 8 | juste |
+
 ## Encore à filmer
 
 Chaque lien ouvre le combat dans le simulateur, prêt à lancer. Sans autre indication, la carte est **Training Field**.

@@ -286,15 +286,16 @@ class TestCombat(unittest.TestCase):
             self.assertEqual(vus, sauts, unites)
 
     def test_soins_arrondis(self):
-        """Filmé : chaque soin est arrondi tout seul. Honey Band Aid : 3 % de 20 PV, soit 1 par attaque."""
+        """Filmé : un soin rend au moins 1 PV (Honey Band Aid : 3 % de 15 PV, soit 1 par attaque).
+        Au-dessus, il garde ses virgules : le Farmer T1 rend 5,44 PV."""
         c = self.jouer(self.unite("Bucketeer", 0, 2, 4), self.unite("Lobber", 1, 2, 0))
         u = c.unites[0]
         c.temps_ecoule, u.vivant, u.pv, soins = False, True, 1, []
         for soin in (0.6, 0.6, 0.6, 4.2, 4.6):
             avant = u.pv
             c.soigner(u, soin)
-            soins.append(u.pv - avant)
-        self.assertEqual(soins, [1, 1, 1, 4, 5])
+            soins.append(round(u.pv - avant, 3))
+        self.assertEqual(soins, [1, 1, 1, 4.2, 4.6])
 
     def test_gears_filmes(self):
         """Les Gears filmés dans le Hub (22/12/2026) : PV lus sur les barres de vie."""
@@ -580,6 +581,16 @@ class TestCombat(unittest.TestCase):
                            carte=stockage.lire_json("cartes.json", {})["Classic"])
             self.assertEqual([tuple(l[3:5]) for l in c.journal if l[1] == "teleporte"][0], case)
 
+    def test_teleportation_contre_le_bord(self):
+        """Filmé 11 fois : dans le dos de l'ennemi, en diagonale. S'il est contre le bord : à côté de lui,
+        à droite, et à gauche seulement dans le coin."""
+        for camp, ennemi, case in ((0, (0, 0), (1, 0)), (0, (1, 0), (2, 0)), (0, (2, 0), (3, 0)), (0, (3, 0), (4, 0)),
+                                   (0, (4, 0), (3, 0)), (0, (0, 1), (1, 0)), (0, (2, 1), (1, 0)), (0, (4, 1), (3, 0)),
+                                   (1, (2, 7), (1, 7)), (1, (3, 6), (4, 7)), (1, (0, 7), (1, 7))):
+            c = self.jouer(self.unite("Assassin", camp, 2, 4 - camp, [2, 3]), self.unite("Farmer", 1 - camp, 2, 3 + camp),
+                           self.unite("Herbalist", 1 - camp, *ennemi))
+            self.assertEqual([tuple(l[3:5]) for l in c.journal if l[1] == "teleporte"][0], case, ennemi)
+
     def test_demi_degats(self):
         """Filmé : 3 dégâts divisés par 2 donnent 1, et un coup fait toujours au moins 1."""
         c = self.jouer(self.unite("Juggernut", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3))
@@ -602,6 +613,89 @@ class TestCombat(unittest.TestCase):
                            carte=stockage.lire_json("cartes.json", {})[carte])
             poussees = [tuple(ligne[3:5]) for ligne in c.journal if ligne[1] == "recule"]
             self.assertEqual(poussees[0], (x, arrivee), carte)
+
+    def test_deux_coups_au_meme_instant(self):
+        """Filmé 7 fois le 24/12/2026 : au même instant, les deux coups comptent et les deux unités meurent,
+        même si l'une est plus proche du centre, et même si ce coup-là devait soigner le Farmer."""
+        for nom, x, autre in (("Batter", 2, 2), ("Batter", 1, 2), ("Batter", 2, 3), ("Vagabond", 1, 2),
+                              ("Farmer", 2, 2), ("Slinger", 2, 3)):
+            c = self.jouer(self.unite(nom, 0, x, 4), self.unite(nom, 1, autre, 3))
+            morts = [ligne[0] for ligne in c.journal if ligne[1] == "mort"]
+            self.assertEqual(len(morts), 2, nom)
+            self.assertEqual(morts[0], morts[1], nom)
+            self.assertIsNone(c.gagnant, nom)
+
+    def test_vitesse_des_tirs(self):
+        """Filmé (12 combats) : deux tireurs visent la même unité, l'un collé, l'autre plus loin.
+        On compare l'heure du premier coup et l'écart entre les deux."""
+        for nom, x, y, premier, ecart in (("Slinger", 2, 6, 2.30, 0.25), ("Slinger", 2, 7, 2.30, 0.355),
+                                          ("Slinger", 1, 7, 2.32, 0.385), ("Dart Thrower", 2, 6, 2.29, 0.21),
+                                          ("Dart Thrower", 2, 7, 2.29, 0.29), ("Root Wizard", 2, 6, 2.45, 0.34),
+                                          ("Root Wizard", 2, 7, 2.45, 0.48), ("Garden Gnome", 2, 6, 2.15, 0.36),
+                                          ("Garden Gnome", 0, 4, 2.15, 0.27)):
+            c = self.jouer(self.unite(nom, 0, 2, 4), self.unite(nom, 0, x, y), self.unite("Juggernut", 1, 2, 3))
+            temps = [ligne[0] / 1000 for ligne in c.journal
+                     if ligne[1:3] == ["pv", 2] and ligne[6] < 0 and ligne[0] > 1500]
+            self.assertAlmostEqual(temps[0], premier, delta=0.051, msg=nom)
+            self.assertAlmostEqual(temps[1] - temps[0], ecart, delta=0.051, msg=nom)
+
+    def test_un_tireur_garde_sa_cible_a_egalite(self):
+        """Filmé deux fois : l'Hexcaster marche vers le Mossy Elk. Arrivé à portée, le Woodcarver est aussi
+        proche, mais il vise le Mossy Elk. Si on échange les deux ennemis, il vise le Woodcarver."""
+        for gauche, droite in (("Woodcarver", "Mossy Elk"), ("Mossy Elk", "Woodcarver"), ("Farmer", "Farmer")):
+            c = self.jouer(self.unite("Hexcaster", 0, 0, 6), self.unite(gauche, 1, 3, 0),
+                           self.unite(droite, 1, 4, 1))
+            coup = [ligne for ligne in c.journal if ligne[1] == "pv" and ligne[7] == 0][0]
+            self.assertEqual(coup[2], 2, droite)
+            self.assertAlmostEqual(coup[0] / 1000, 3.82, delta=0.06)
+
+    def test_strawman_filme(self):
+        """Filmé : le Strawman part aussitôt, saute toutes les 0,7 s et frappe comme prévu."""
+        c = self.jouer(self.unite("Batter", 0, 2, 4, gear="strawman"), self.unite("Archer", 1, 2, 3),
+                       self.unite("Hexcaster", 1, 0, 0))
+        self.assertEqual(self.trajet(c, 3)[:2], [(1, 3), (1, 2)])
+        coup = [ligne for ligne in c.journal if ligne[1] == "pv" and ligne[7] == 3][0]
+        self.assertAlmostEqual(coup[0] / 1000, 7.6, delta=0.06)
+
+    def test_enracine_tape_la_haie_la_plus_en_avant(self):
+        """Filmé 8 fois : un Farmer enraciné par le Root Wizard T3, avec plusieurs haies autour de lui."""
+        cartes = stockage.lire_json("cartes.json", {})
+        for carte, moi, wizard, lobber, haie in (
+                ("Funnel", (0, 1, 4), (2, 4), (2, 0), [0, 3]), ("Hoops", (0, 0, 4), (1, 4), (2, 0), [0, 5]),
+                ("Overgrowth", (0, 2, 7), (3, 7), (2, 0), [3, 6]), ("Overgrowth", (0, 2, 5), (1, 5), (2, 0), [1, 6]),
+                ("Funnel", (0, 3, 4), (2, 4), (0, 0), [4, 3]), ("Beaver Hideout", (0, 2, 4), (1, 4), (2, 0), [3, 3]),
+                ("Beaver Hideout", (1, 2, 3), (1, 3), (2, 7), [3, 4]),
+                ("Beaver Hideout", (1, 4, 3), (3, 2), (2, 7), [3, 4])):
+            camp, x, y = moi
+            c = self.jouer(self.unite("Farmer", camp, x, y), self.unite("Root Wizard", camp, *wizard, [3]),
+                           self.unite("Lobber", 1 - camp, *lobber), carte=cartes[carte])
+            touchees = [ligne[2:4] for ligne in c.journal if ligne[1] == "terrain"]
+            self.assertEqual([t for t in touchees if cartes[carte][t[1]][t[0]] == "H"][0], haie, carte)
+
+    def test_les_pv_ont_des_virgules(self):
+        """Filmé : un coup de 3 sur 50 % de Defense retire 1,5 PV. La barre montre 25, 23, 22 puis 20."""
+        def barre(camp, *unites):
+            c = self.jouer(*unites)
+            n = [u.camp for u in c.unites].index(camp)
+            return [ligne[3] for ligne in c.journal if ligne[1:3] == ["pv", n]]
+        vus = barre(0, self.unite("Bucketeer", 0, 2, 4, gear="magical_hourglass"), self.unite("Juggernut", 1, 2, 3))
+        self.assertEqual(vus[:5], [25, 23, 22, 20, 18])
+        # Le Bucketeer tombe à un demi-PV : il est encore en vie, il faut un coup de plus.
+        vus = barre(1, self.unite("Batter", 0, 2, 4, gear="honey_band_aid"), self.unite("Bucketeer", 1, 2, 3))
+        self.assertEqual(vus, [25, 23, 22, 19, 16, 13, 10, 7, 4, 1, 0])
+        # Farmer T1 : 5,44 PV par soin, sans arrondi.
+        vus = barre(0, self.unite("Farmer", 0, 2, 4, [1]), self.unite("Bucketeer", 1, 2, 3, [1]))
+        self.assertEqual(vus[:15], [32, 30, 28, 33, 31, 29, 27, 25, 31, 29, 27, 25, 30, 28, 26])
+
+    def test_spicy_pepper_coup_par_coup(self):
+        """Filmé avec cinq unités : les PV de l'ennemi après chaque coup."""
+        for nom, ennemi, tiers, film in (
+                ("Farmer", "Juggernut", [], [32, 29, 27, 23, 21, 17]), ("Batter", "Juggernut", [], [31, 27, 22, 17, 12, 6]),
+                ("Vagabond", "Farmer", [1], [25, 16, 12, 1]), ("Bucketeer", "Mossy Elk", [], [34, 32, 29, 27, 24, 21])):
+            c = self.jouer(self.unite(nom, 0, 2, 4, gear="spicy_pepper"), self.unite(ennemi, 1, 2, 3, tiers))
+            vus = [ligne[3] for ligne in c.journal if ligne[1:3] == ["pv", 1] and ligne[6] < 0]
+            for ici, vu in zip(vus, film):
+                self.assertAlmostEqual(ici, vu, delta=1, msg=nom)
 
     def test_assassin_prend_son_elan(self):
         """Filmé : tué juste après avoir lancé son SPECIAL!, il ne s'est pas téléporté."""
