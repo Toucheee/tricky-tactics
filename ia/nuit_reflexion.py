@@ -39,15 +39,17 @@ ARENE = Path(os.environ.get("ARENE") or moteur.FICHIER.parent / "arene.exe")
 # équipes imaginées, plans essayés, mains imaginées avant de relancer, finalistes revérifiés, adversaires malins, prévoit
 # plusieurs relances (0 ou 1), logique (0 ou 1), marge en plus (en centièmes). Voir Reglages dans moteur/src/recherche.rs.
 ACTUELLE = "16,80,4,0,0,0"
-# Le 24/12 à 2 h 30, 24 équipes imaginées gagnent 58 % des matchs (4560 joués) : on change une seule chose à la fois autour.
-FACONS = ["24,80,4,6,3,1,1", "24,80,4,6,3,1,0", "32,80,4,6,3,1,1", "48,80,4,6,3,1,1", "24,160,4,6,3,1,1",
-          "24,80,4,12,3,1,1", "24,80,4,6,6,1,1", "24,80,8,6,3,1,1"]
+# Le 24/12 à 5 h, essayer 160 plans au lieu de 80 gagne 62 % des matchs : on cherche autour.
+# « 40,160,4,0,0,0 » est l'ancienne façon avec plus de calcul : elle dit si le progrès vient de la logique ou de la force brute.
+FACONS = ["24,160,4,6,3,1,1", "24,160,4,6,3,1,0", "24,320,4,6,3,1,0", "40,160,4,6,3,1,0", "40,160,4,0,0,0"]
 RAPIDE = "8,24,2,0,0,0"                      # il réfléchit peu, pour donner beaucoup de matchs au juge
 BLOC = int(os.environ.get("BLOC") or 240)    # matchs par rencontre. Un petit bloc laisse le processeur attendre ses derniers matchs
 FILS = int(os.environ.get("FILS") or 10)     # après minuit
 FILS_SOIR = min(FILS, 4)                     # de midi à minuit
 JEU = "VALORANT-Win64-Shipping.exe"
 TOUR = 40 * 60                               # la durée d'un tournoi avant que le juge réapprenne
+JUGE = os.environ.get("JUGE") != "0"         # JUGE=0 : le juge n'apprend plus, tout le temps va aux façons de réfléchir
+FINALE = 60 * int(os.environ.get("FINALE") or 0)      # les minutes gardées au moins pour la finale
 arret = float("inf")                         # l'heure où tout doit être fini
 bloc_dure = 0.0                              # la durée du dernier bloc
 
@@ -305,9 +307,11 @@ def main(minutes):
     dire(f"=== nuit de réflexion, {minutes:.0f} minutes")
     vivier = decks_faibles.Vivier(DOSSIER / "decks-faibles.json", {n: monde.COUTS[nom] for n, nom in enumerate(tous.UNITES)})
     cerveau = DOSSIER / "juge.bin" if (DOSSIER / "juge.bin").exists() else SITE
-    fin_tours, numero = arret - min(0.25 * duree, 130 * 60), 0          # le reste pour la finale
+    fin_tours, numero = arret - min(max(0.25 * duree, FINALE), 130 * 60), 0          # le reste pour la finale
     while time.time() < fin_tours:
         tournoi(min(time.time() + min(TOUR, 0.2 * duree), fin_tours), resultats, garder, cerveau, vivier)
+        if not JUGE:
+            continue
         matchs_rapides(min(12, 0.04 * minutes), cerveau, vivier)
         noyau.SetPriorityClass(ctypes.c_void_p(-1), priorite()[0])
         numero += 1
