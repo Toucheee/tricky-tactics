@@ -1,26 +1,34 @@
 // Tes remarques sur un coup de Kregg ou sur un moment du combat. Elles sont rangées dans le match, donc dans le fichier téléchargé.
 // manche.remarques : { coup: numéro du coup, texte: ce qu'il a fait, note, commentaire } ou { temps: en ms, commentaire }
+// Chaque pastille : son signe (ou son icône, avec #), son nom, son sens. Du meilleur au pire.
 const PASTILLES = {
-  brillant: ["!!", "Brillant", "je ne m'y attendais pas, et il gagne la partie ou met l'autre en très grande difficulté"],
-  excellent: ["!", "Excellent", "un très bon coup, qui assure un avantage"],
+  brillant: ["!!", "Brillant", "un coup extraordinaire, qui ne m'a même pas traversé l'esprit, digne des meilleurs joueurs du monde. Très rare"],
+  excellent: ["!", "Très bon", "il me surprend : encore mieux que ce que je pensais être le meilleur coup"],
+  meilleur: ["#b-etoile", "Meilleur", "avec le temps donné et cette situation, je n'aurais probablement pas fait mieux"],
   correct: ["✓", "Correct", "un bon coup"],
   ok: ["=", "OK", "sans plus, il y a mieux"],
-  scolaire: ["", "Scolaire", "un coup normal, un grand principe du jeu"],
+  scolaire: ["#b-livre", "Scolaire", "un coup normal, un grand principe du jeu"],
   tricky: ["!?", "Tricky", "bon si l'autre réagit mal, mais il peut se retourner contre lui"],
   imprecision: ["?!", "Imprécision", "pas vraiment un bon coup, ou une perte évitable de tempo, de mana ou de Gear"],
   blunder: ["??", "Blunder", "il fait perdre la partie, ou donne un désavantage majeur"],
+  poubelle: ["#b-corbeille", "Poubelle", "si mauvais qu'il faudrait bannir ce coup dès maintenant. Très rare"],
 };
 // Ces coups-là sont « Scolaire » tant que tu n'as rien choisi d'autre. Ce n'est pas écrit dans le fichier : ce n'est pas ton avis.
 const PAR_DEFAUT = { "Relancer les cartes": "scolaire", "Prêt": "scolaire" };
 const remarques = {
+  // Met le signe ou l'icône dans la pastille.
+  signer(boite, note) {
+    const signe = PASTILLES[note][0];
+    if (signe[0] === "#") boite.innerHTML = `<svg aria-hidden="true"><use href="${signe}"/></svg>`; else boite.textContent = signe;
+  },
   pastille(creer, note, options) {
-    const [signe, nom, sens] = PASTILLES[note];
+    const [, nom, sens] = PASTILLES[note];
     const b = creer("button", { type: "button", className: `pastille p-${note}`, title: `${nom} : ${sens}`, ...options });
-    if (signe) b.append(signe); else b.innerHTML = '<svg aria-hidden="true"><use href="#b-livre"/></svg>';
+    remarques.signer(b, note);
     b.setAttribute("aria-label", nom);
     return b;
   },
-  // Les huit pastilles et leur sens, à déplier.
+  // Toutes les pastilles et leur sens, à déplier.
   legende: (creer) => creer("details", { className: "legende-pastilles" }, creer("summary", {}, "Les pastilles"),
     creer("ul", {}, ...Object.entries(PASTILLES).map(([note, [, nom, sens]]) => creer("li", {}, remarques.pastille(creer, note, { disabled: true }), creer("span", {}, creer("b", {}, nom), ` : ${sens}`))))),
   lire: (manche, coup) => (manche.remarques || []).find((r) => r.coup === coup),

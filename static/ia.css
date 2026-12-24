@@ -283,12 +283,14 @@
 .pastille svg { width: 15px; height: 15px; }
 .p-brillant, .p-brillant:hover { background: #0f8f8a; }
 .p-excellent, .p-excellent:hover { background: #3576c4; }
+.p-meilleur, .p-meilleur:hover { background: #6ba32d; }
 .p-correct, .p-correct:hover { background: #3b8a2e; }
 .p-ok, .p-ok:hover { background: #66707f; }
 .p-scolaire, .p-scolaire:hover { background: #92683a; }
 .p-tricky, .p-tricky:hover { background: #8a4fd0; }
 .p-imprecision, .p-imprecision:hover { color: #000; background: #f0bf2c; }
 .p-blunder, .p-blunder:hover { color: #000; background: #ff7a2e; }
+.p-poubelle, .p-poubelle:hover { background: #c2182f; }
 .legende-pastilles ul { margin: 6px 0; padding: 0; list-style: none; }
 .legende-pastilles li { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
 .coup-kregg { margin-bottom: 5px; }

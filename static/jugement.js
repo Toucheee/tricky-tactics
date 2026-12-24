@@ -1,17 +1,24 @@
 // Kregg note ta manche, comme un moteur d'échecs. Il compare ce que tu as joué au meilleur plan qu'il trouve avec les mêmes cartes,
 // contre beaucoup d'équipes adverses imaginées : il juge ta décision, pas le résultat du combat. Voir ia/noter.py et recherche.rs (juger).
 const jugement = {
-  // Chances de gagner le match laissées passer, jusqu'à cette limite.
-  ECHELLE: [[0.02, "excellent"], [0.05, "correct"], [0.10, "ok"], [0.20, "imprecision"], [2, "blunder"]],
+  // Chances de gagner le match laissées passer, jusqu'à cette limite. Sur 68 vraies manches, 2 seulement dépassent 0.35.
+  ECHELLE: [[0.02, "meilleur"], [0.05, "correct"], [0.10, "ok"], [0.20, "imprecision"], [0.35, "blunder"], [2, "poubelle"]],
+
+  // Les notes d'avant le 24/12 : « Très bon » voulait dire « rien de mieux trouvé » (l'étoile, maintenant), et « Brillant » était plus facile à avoir.
+  convertir(j) {
+    if (!j || j.echelle === 2) return;
+    for (const n of [j, ...(j.coups || [])]) n.note = n.perte > 0.35 ? "poubelle" : { excellent: "meilleur", brillant: "excellent" }[n.note] || n.note;
+    j.echelle = 2;
+  },
 
   // La pastille d'un seul coup. gain : ce que la meilleure autre idée ajoutait à tes chances ; négatif, ton coup était le meilleur.
   // genre 4 = relancer, 5 = prêt (voir ia/revue.py). apport : ce qu'il vaut de plus qu'un autre coup pris au hasard.
   pastille({ genre, gain, hasard, apport }) {
     const sur = Math.abs(gain) > 2 * hasard ? gain : 0;
     if (sur > 0.02) return jugement.ECHELLE.find(([limite]) => sur <= limite)[1];
-    if (genre === 4) return sur < -0.15 ? "excellent" : "scolaire";
+    if (genre === 4) return sur < -0.15 ? "meilleur" : "scolaire";
     if (genre === 5) return "scolaire";
-    return sur < -0.15 ? "brillant" : sur < -0.05 ? "excellent" : apport < 0.03 ? "scolaire" : "correct";
+    return sur < -0.30 ? "brillant" : sur < -0.15 ? "excellent" : sur < -0.05 ? "meilleur" : apport < 0.03 ? "scolaire" : "correct";
   },
 
   // Prépare le calcul, à côté de la page. Rend une fonction : (match, numéro de la manche, voir) -> le jugement, rangé dans la manche.
@@ -39,9 +46,10 @@ const jugement = {
       const plans = await regles("jugement", { reponse: await kregg("juger", { situation, reglages: PAGE.reflexion.juger }) });
       // Un écart plus petit que l'incertitude du calcul ne compte pas.
       const gain = ({ gain, hasard }) => (gain > 2 * hasard ? gain : 0), [joue, place, trouve] = plans, perte = Math.max(gain(place), gain(trouve));
-      const brillant = !perte && trouve.gain < -0.03 && trouve.gain < -3 * trouve.hasard;
+      // Ton plan bat nettement le sien : « Très bon », ou « Brillant » si l'écart est énorme.
+      const surprise = !perte && trouve.gain < -0.03 && trouve.gain < -3 * trouve.hasard ? (trouve.gain < -0.15 ? "brillant" : "excellent") : null;
       const mieux = perte ? (gain(place) >= gain(trouve) ? place : trouve) : null;
-      const note = { cerveau: PAGE.version, moteur: PAGE.version_moteur, note: brillant ? "brillant" : jugement.ECHELLE.find(([limite]) => perte <= limite)[1],
+      const note = { cerveau: PAGE.version, moteur: PAGE.version_moteur, echelle: 2, note: surprise || jugement.ECHELLE.find(([limite]) => perte <= limite)[1],
         perte: Math.round(perte * 1000) / 1000, placement: Math.round(gain(place) * 1000) / 1000, equipe: mieux && mieux.equipe,
         conseils: mieux ? jugement.ecarts(joue.equipe, mieux.equipe, PAGE) : [] };
       voir?.(note);
@@ -71,15 +79,15 @@ const jugement = {
   },
 
   rond(creer, note) {
-    const r = creer("span", { className: `pastille p-${note}`, title: PASTILLES[note][1] }, PASTILLES[note][0]);
-    if (!PASTILLES[note][0]) r.innerHTML = '<svg aria-hidden="true"><use href="#b-livre"/></svg>';
+    const r = creer("span", { className: `pastille p-${note}`, title: PASTILLES[note][1] });
+    remarques.signer(r, note);
     r.setAttribute("role", "img");
     r.setAttribute("aria-label", PASTILLES[note][1]);
     return r;
   },
   // Le bloc à afficher. voir : montre le combat avec l'équipe conseillée (facultatif).
   montrer(creer, j, voir) {
-    const p = (v) => Math.round(v * 100) + " %", gros = j.perte > 0.02, texte = j.note === "brillant" ? "Kregg n'a rien trouvé d'aussi bon." : !gros ? "Kregg n'a pas trouvé nettement mieux."
+    const p = (v) => Math.round(v * 100) + " %", gros = j.perte > 0.02, texte = ["brillant", "excellent"].includes(j.note) ? "Kregg n'a rien trouvé d'aussi bon." : !gros ? "Kregg n'a pas trouvé nettement mieux."
       : `Tu laisses passer ${p(j.perte)} de chances de gagner le match. ` + (j.placement >= j.perte - 0.02 ? "Tes achats étaient bons : c'est le placement." : j.placement > 0.02 ? `Le placement compte pour ${p(j.placement)}, le reste vient des achats.` : "Le placement allait : ce sont les achats.");
     return creer("div", { className: "jugement" }, creer("p", {}, jugement.rond(creer, j.note), creer("b", {}, PASTILLES[j.note][1]), creer("span", {}, texte)),
       ...(gros ? [creer("ul", {}, ...j.conseils.map((t) => creer("li", {}, t)))] : []), ...(gros && voir ? [voir(j.equipe)] : []),

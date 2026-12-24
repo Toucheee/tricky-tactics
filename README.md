@@ -88,10 +88,10 @@ Ce qu'on peut faire :
 
 - **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés. On peut y dire quelles améliorations sont débloquées, pour soi et pour lui (`static/tiers.js`, partagé avec le laboratoire).
   Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
-- **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, huit pastilles (de Brillant à Blunder) et un drapeau pour un commentaire.
+- **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, dix pastilles (de Brillant à Poubelle) et un drapeau pour un commentaire.
 - **Se faire noter par lui** : après chaque manche, et dans « Mes matchs », il compare ce que tu as joué au meilleur plan qu'il trouve avec
-  tes cartes, contre 200 équipes adverses imaginées. La pastille dit combien de chances de gagner le match tu as laissé passer : jusqu'à 2 % Excellent,
-  5 % Correct, 10 % OK, 20 % Imprécision, au-delà Blunder. Brillant : il n'a rien trouvé d'aussi bon. Il met aussi une pastille sur chacun de tes coups : ce qu'une autre idée aurait donné à la place,
+  tes cartes, contre 200 équipes adverses imaginées. La pastille dit combien de chances de gagner le match tu as laissé passer : jusqu'à 2 % Meilleur (l'étoile),
+  5 % Correct, 10 % OK, 20 % Imprécision, 35 % Blunder, au-delà Poubelle. Très bon : il n'a rien trouvé d'aussi bon. Brillant : et de très loin. Il met aussi une pastille sur chacun de tes coups : ce qu'une autre idée aurait donné à la place,
   le reste de ta manche ne changeant pas. Pour une relance, il imagine 10 mains : c'est sa note la moins sûre.
 - **Revoir ses matchs**, ses habitudes et ses progrès : même page.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.

@@ -6,7 +6,10 @@ const mesMatchs = {
     try { l = JSON.parse(localStorage.getItem("mes-matchs")); } catch { /* illisible */ }
     if (!Array.isArray(l)) return [];
     // L'ancienne pastille « Perte de tempo » (la croix) est maintenant une « Imprécision ».
-    for (const m of l) for (const manche of m?.manches || []) for (const r of manche.remarques || []) if (r.note === "tempo") r.note = "imprecision";
+    for (const m of l) for (const manche of m?.manches || []) {
+      for (const r of manche.remarques || []) if (r.note === "tempo") r.note = "imprecision";
+      jugement.convertir(manche.jugement);
+    }
     return l;
   },
   // Garde le match, ou le remplace s'il y est déjà : il est enregistré après chaque manche et chaque remarque.
