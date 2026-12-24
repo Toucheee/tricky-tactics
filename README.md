@@ -171,6 +171,9 @@ cherche l'unité qui sert le moins, et essaie toutes les cases avant de finir.
 | Réponse longue | 60 % (± 7) | 240 |
 
 Il perd aussi moins de matchs qu'il croyait gagnés (23 % contre 36 %), et moins d'unités sont mal placées (1 % contre 9 %).
+Son juge a aussi réappris sur les matchs de la nuit : 53 % (± 2) contre l'ancien juge, sur 2 880 matchs.
+Pour savoir ce qu'il lui reste à apprendre, `REJEU=40` dans l'arène rejoue 40 fois la suite d'une même situation : ses avis
+s'écartent encore d'environ 16 points des vraies chances.
 
 Essais du 23/12/2026, chacun mesuré contre la version 143 à l'instinct (12 000 matchs par façon de jouer) :
 
