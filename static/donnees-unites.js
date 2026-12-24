@@ -5,7 +5,7 @@ const tagsDe = (u) => [...Object.entries(u.capacites).map(([t, ou]) => el("span"
   ...u.comportement.map(([t, aide]) => el("span", { class: "tag", style: "border-color:var(--jaune)", "data-aide": `${t}\n${aide}\nTiré de ses matchs, pas des textes du jeu` }, t))];
 
 PAGES.unites = async () => {
-  const unites = await charger("unites.json"), zone = el("div"), f = filtresUnites;
+  const [unites, essais] = await Promise.all([charger("unites.json"), charger("essais-gears.json")]), zone = el("div"), f = filtresUnites;
   const max = Math.max(...unites.map((u) => Math.abs(u.victoires - 0.5)));
   const meilleur = (valeurs) => classer(valeurs)[0];
   const vues = {
@@ -15,7 +15,7 @@ PAGES.unites = async () => {
       { titre: "Améliorée si vue", n: true, valeur: (u) => u.ameliore_si_proposee, case: (u) => pourcent(u.ameliore_si_proposee), aide: "Quand l'unité est déjà posée et que sa carte revient" },
       { titre: "Dégâts", n: true, valeur: (u) => u.part_degats, case: (u) => pourcent(u.part_degats), aide: "Sa part des dégâts de l'équipe" }, { titre: "Par énergie", n: true, valeur: (u) => u.degats_par_energie, case: (u) => virgule(u.degats_par_energie), aide: "Dégâts par combat et par énergie dépensée sur elle" },
       { titre: "Survie", n: true, valeur: (u) => u.vivante, case: (u) => pourcent(u.vivante), aide: "Part des combats qu'elle finit en vie" }, { titre: "Ligne", n: true, valeur: (u) => u.ligne, case: (u) => virgule(u.ligne), aide: "Place moyenne : 1 = devant, 4 = au fond" },
-      { titre: "Mieux avec", case: (u) => { const g = meilleur(u.gears_effet), t = meilleur(u.tiers_effet), d = meilleur(u.duos.map((v, i) => (G.noms[i] === u.nom ? null : v))); return [t ? el("span", { "data-aide": `T${t[0] + 1} en premier\n${points(t[1])} points` }, imageTier(u.nom, t[0] + 1)) : null, g ? el("span", { "data-aide": `${NOM_GEAR(G.gears[g[0] - 1])}\n${points(g[1])} points` }, imageGear(G.gears[g[0] - 1])) : null, d ? el("span", { "data-aide": `${G.noms[d[0]]}\n${points(d[1])} points ensemble` }, portrait(G.noms[d[0]])) : null]; }, aide: "Sa meilleure première amélioration, son meilleur Gear et sa meilleure partenaire" }], l, { tri: 3 }),
+      { titre: "Mieux avec", case: (u) => { const g = meilleur(essais.unites[G.noms.indexOf(u.nom)].map((x) => x.effet)), t = meilleur(u.tiers_effet), d = meilleur(u.duos.map((v, i) => (G.noms[i] === u.nom ? null : v))); return [t ? el("span", { "data-aide": `T${t[0] + 1} en premier\n${points(t[1])} points` }, imageTier(u.nom, t[0] + 1)) : null, g ? el("span", { "data-aide": `${NOM_GEAR(G.gears[g[0]])}\n${points(g[1])} points` }, imageGear(G.gears[g[0]])) : null, d ? el("span", { "data-aide": `${G.noms[d[0]]}\n${points(d[1])} points ensemble` }, portrait(G.noms[d[0]])) : null]; }, aide: "Sa meilleure première amélioration, son meilleur Gear et sa meilleure partenaire" }], l, { tri: 3 }),
     cartes: (l) => classement(l),
     zones: () => zones({ points: unites.map((u) => ({ nom: u.nom, image: D.images[u.nom], lien: "unite/" + encodeURIComponent(u.nom), usage: u.usage, ecart: u.combat_ecart, officiel: D.officiel.unites?.[u.nom] })), visible: (p) => garder(unites.find((u) => u.nom === p.nom)) }),
   };
@@ -33,7 +33,7 @@ PAGES.unites = async () => {
 };
 
 PAGES.unite = async (nom) => {
-  const [unites, cartes, pensees] = await Promise.all([charger("unites.json"), charger("cartes.json"), charger("pensees.json")]);
+  const [unites, cartes, pensees, essais] = await Promise.all([charger("unites.json"), charger("cartes.json"), charger("pensees.json"), charger("essais-gears.json")]);
   const u = unites.find((x) => x.nom === nom);
   if (!u) return PAGES.unites();
   const moi = G.noms.indexOf(nom), rang = [...unites].sort((a, b) => b.victoires - a.victoires).indexOf(u) + 1;
@@ -52,7 +52,7 @@ PAGES.unite = async (nom) => {
         [1, 2, 3].map((t) => el("div", { class: "ligne-barre", "data-aide": `T${t}\n${D.textes[nom][t - 1]}\n${cas(u.tiers_n[t - 1])} en premier` }, el("span", {}, imageTier(nom, t), ` T${t} · ${pourcent(u.tiers[t - 1])}`), barreEcart(u.tiers_effet[t - 1], 0.12), el("span", {}, points(u.tiers_effet[t - 1])))),
         u.paires_effet.every((v) => v === null) ? null : el("h3", { style: "margin-top:14px" }, "Quand elle en a deux"), u.paires_effet.every((v) => v === null) ? null : paires.map((p, i) => ligneEcart(p, u.paires_effet[i], 0.12, `${p}\n${cas(u.paires_n[i])}`))),
       bloc("Manche par manche", "La part des matchs où elle est sur le plateau, quand elle est dans le deck.", manches.map((m, i) => el("div", { class: "ligne-barre", "data-aide": `Manche ${m}\nPosée à cette manche : ${pourcent(u.arrivee[i])} des fois\n${pourcent(u.gagne_par_manche[i], 1)} de combats gagnés avec elle` }, "Manche " + m, barre(u.presence[i]), el("span", {}, pourcent(u.presence[i]))))),
-      bloc("Ses Gears", `Elle porte un Gear dans ${pourcent(1 - u.gears[0])} de ses combats. L'écart compare chaque Gear aux autres.`, classer(u.gears_effet).map(([i, v]) => ligneEcart(lienGear(G.gears[i - 1]), v, 0.12, `${NOM_GEAR(G.gears[i - 1])}\nPorté dans ${pourcent(u.gears[i], 1)} de ses combats`))),
+      bloc("Ses Gears", "Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? Clique sur un Gear pour le détail.", classer(essais.unites[moi].map((x) => x.effet)).map(([i, v]) => ligneEcart(versEssai(moi, i, imageGear(G.gears[i]), NOM_GEAR(G.gears[i])), v, 0.25, `${NOM_GEAR(G.gears[i])}\n${aideEssai(essais.unites[moi][i])}\nKregg le lui donne dans ${pourcent(u.gears[i + 1], 1)} de ses combats`))),
       bloc("Avec qui la jouer", "En haut ses meilleures partenaires, en bas celles qui la gênent.", extremes(u.duos, 5, (i) => lienUnite(G.noms[i]), 0.05, (i) => `Avec ${G.noms[i]}\n${pourcent(u.duos_v[i], 1)} de victoires, ${cas(u.duos_n[i])}`)),
       bloc("Contre qui la jouer", "En haut ses proies, en bas ses pires adversaires.", extremes(u.duels, 5, (i) => lienUnite(G.noms[i]), 0.05, (i) => `Contre ${G.noms[i]}\n${pourcent(u.duels_v[i], 1)} de victoires, ${cas(u.duels_n[i])}`)),
       bloc("Pourquoi Kregg la pose", "On lui cache une unité adverse : a-t-il encore envie de poser la sienne ? +50 % = cette ennemie augmente son envie de moitié.", raisons.length ? [...raisons.slice(0, 5), ...raisons.slice(-3)].map(([i, v]) => el("div", { class: "ligne-barre" }, lienUnite(G.noms[i]), barreEcart(v, 0.8), el("span", {}, (v >= 0 ? "+" : "−") + Math.round(Math.abs(v) * 100) + " %"))) : el("p", { class: "aide" }, "Pas assez de cas notés."),

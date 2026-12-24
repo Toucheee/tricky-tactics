@@ -116,6 +116,7 @@ Ce qu'on peut faire :
 | `ia/pourquoi.py`, `static/donnees-pourquoi.js` | Explique un choix : ce qui change dans les combats avec et sans lui |
 | `moteur/src/relecture.rs` | Avant un combat, relit la place de ses unités neuves contre des équipes imaginées |
 | `donnees/officiel.json` | Les chiffres de vrais joueurs publiés par l'équipe du jeu (18 au 22 décembre 2026, et ceux d'avant). Kregg s'en sert pour imaginer un deck qu'il ne connaît pas |
+| `ia/essais_gears.py`, `moteur/src/essais.rs` | Met chacun des 11 Gears sur chacune des 24 unités dans de vrais combats de Kregg, et compte les combats gagnés en plus. À relancer si une règle du combat change |
 | `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Données » qui les montrent |
 | `donnees/tags.json`, `ia/etiquettes.py` | Le rôle et les tags de chaque unité |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |

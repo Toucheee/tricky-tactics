@@ -105,12 +105,13 @@ function tableau(colonnes, lignes, options = {}) {
 }
 
 // Une grille de couleurs : lignes x colonnes. valeur(i, j) rend l'écart, aide(i, j) le texte de la bulle. Le chiffre, en points, est écrit dans la case.
-function matrice({ lignes, colonnes, enTete, valeur, max, aide, clic, titre }) {
+// tout : écrit aussi les écarts presque nuls.
+function matrice({ lignes, colonnes, enTete, valeur, max, aide, clic, titre, tout }) {
   const table = el("table", { class: "matrice", "aria-label": titre });
   table.append(el("tr", {}, el("th", {}), colonnes.map((c) => el("th", { class: "col" }, enTete(c)))));
   lignes.forEach((l, i) => table.append(el("tr", {}, el("th", {}, enTete(l)), colonnes.map((c, j) => {
     const v = valeur(i, j);
-    return el("td", { style: peindre(teinte(v, max)), class: v === null || v === undefined ? "vide" : clic ? "cliquable" : null, "data-aide": aide(i, j), onclick: clic && v !== null ? () => clic(i, j) : null }, v === null || v === undefined || Math.abs(v) < max / 10 ? null : points(v, 0));
+    return el("td", { style: peindre(teinte(v, max)), class: v === null || v === undefined ? "vide" : clic ? "cliquable" : null, "data-aide": aide(i, j), onclick: clic && v !== null ? () => clic(i, j) : null }, v === null || v === undefined || (!tout && Math.abs(v) < max / 10) ? null : points(v, 0));
   }))));
   return el("div", { class: "defile" }, table);
 }

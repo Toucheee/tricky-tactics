@@ -32,7 +32,7 @@ const classer = (valeurs) => valeurs.map((v, i) => [i, v]).filter(([, v]) => v !
 async function afficher() {
   const [page, ...reste] = decodeURIComponent(location.hash.slice(1) || "accueil").split("/");
   const nom = PAGES[page] ? page : "accueil", boite = document.getElementById("donnees-page");
-  const onglet = { unite: "unites", gear: "gears" }[nom] ?? nom;
+  const onglet = { unite: "unites", gear: "gears", essai: "gears" }[nom] ?? nom;
   document.getElementById("menu-donnees").replaceChildren(...MENU.map(([cle, texte]) => el("a", { href: "#" + cle, class: cle === onglet ? "ici" : null, "aria-current": cle === onglet ? "page" : null }, texte)));
   document.querySelector("#menu-donnees .ici")?.scrollIntoView({ block: "nearest", inline: "center" });
   const demande = (afficher.numero = (afficher.numero || 0) + 1);
@@ -42,7 +42,7 @@ async function afficher() {
     if (demande !== afficher.numero || contenu === null) return;
     boite.replaceChildren(...[contenu].flat(9).filter(Boolean));
     boite.dataset.page = nom;
-    if (!reste.length || nom === "unite" || nom === "gear") scrollTo(0, 0);
+    if (!reste.length || nom === "unite" || nom === "gear" || nom === "essai") scrollTo(0, 0);
   } catch (e) {
     console.error(e);
     boite.replaceChildren(el("p", { class: "erreur" }, "Ces données n'ont pas pu être chargées. Recharge la page."));
@@ -100,7 +100,7 @@ PAGES.accueil = async () => {
 // --- Combos et duels ----------------------------------------------------------------------------
 
 PAGES.combos = async (mode = "duos") => {
-  const [unites, combos] = await Promise.all([charger("unites.json"), charger("combos.json")]);
+  const [unites, combos, essais] = await Promise.all([charger("unites.json"), charger("combos.json"), charger("essais-gears.json")]);
   const noms = G.noms, ordre = [...unites].map((u, i) => [u, i]).sort((a, b) => b[0].victoires - a[0].victoires).map(([, i]) => i), zone = el("div");
   const enTete = (i) => el("a", { href: "#unite/" + encodeURIComponent(noms[i]), "data-aide": noms[i] }, portrait(noms[i], ""));
   const modes = {
@@ -123,10 +123,12 @@ PAGES.combos = async (mode = "duos") => {
         colonnes(bloc("Ils se renforcent", null, table(combos.trios.slice(0, 25), -1)), bloc("Ils se gênent", null, table(combos.trios.slice(-20), 1)))];
     },
     gears: () => {
-      const cles = G.gears;
-      return [el("p", { class: "aide" }, "L'effet de chaque Gear sur chaque unité, comparé aux autres Gears qu'elle porte, à la même manche. Une case vide : Kregg ne l'a pas assez essayé pour conclure. Une prochaine nuit d'essais lui fera essayer chaque Gear sur chaque unité."),
-        matrice({ titre: "Chaque Gear sur chaque unité", lignes: ordre, colonnes: cles, enTete: (x) => (typeof x === "number" ? enTete(x) : el("a", { href: "#gear/" + x, "data-aide": NOM_GEAR(x) }, imageGear(x, ""))), max: 0.1, valeur: (i, j) => unites[ordre[i]].gears_effet[j + 1],
-          aide: (i, j) => `${NOM_GEAR(cles[j])} sur ${noms[ordre[i]]}\nÉcart : ${points(unites[ordre[i]].gears_effet[j + 1])} points\nPorté dans ${pourcent(unites[ordre[i]].gears[j + 1], 1)} de ses combats` }), echelle(0.1)];
+      const cles = G.gears, combosGears = essais.unites.flatMap((l, u) => l.map((x, g) => ({ ...x, u, g }))).sort((a, b) => b.effet - a.effet);
+      const table = (l, sens) => tableau([{ titre: "Combo", case: (x) => versEssai(x.u, x.g, portrait(noms[x.u]), imageGear(cles[x.g]), `${NOM_GEAR(cles[x.g])} sur ${noms[x.u]}`) }, { titre: "Effet", aide: "Les combats gagnés en plus, sur 100", n: true, valeur: (x) => x.effet, case: (x) => points(x.effet) },
+        { titre: "Sauvés", aide: "Combats perdus sans lui, gagnés avec", n: true, valeur: (x) => x.sauves, case: (x) => pourcent(x.sauves, 1) }, { titre: "Gâchés", aide: "Combats gagnés sans lui, perdus avec", n: true, valeur: (x) => x.gaches, case: (x) => pourcent(x.gaches, 1) }], l, { tri: 1, sens });
+      return [el("p", { class: "aide" }, "Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? " + nombre(essais.essais) + " essais, faits exprès sur toutes les unités. Clique sur une case pour le détail."),
+        el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes: ordre, colonnes: cles, enTete: (x) => (typeof x === "number" ? enTete(x) : el("a", { href: "#gear/" + x, "data-aide": NOM_GEAR(x) }, imageGear(x, ""))), max: 0.2, valeur: (i, j) => essais.unites[ordre[i]][j].effet, clic: (i, j) => { location.hash = lienEssai(ordre[i], j); },
+          aide: (i, j) => `${NOM_GEAR(cles[j])} sur ${noms[ordre[i]]}\n${aideEssai(essais.unites[ordre[i]][j])}` }), echelle(0.2)), colonnes(bloc("Les meilleurs combos", null, table(combosGears.slice(0, 15), -1)), bloc("Les combos à éviter", null, table(combosGears.slice(-15), 1))))];
     } };
   const montrer = (m) => { history.replaceState(null, "", "#combos/" + m); zone.replaceChildren(...[modes[m]()].flat().filter(Boolean)); };
   mode = modes[mode] ? mode : "duos";

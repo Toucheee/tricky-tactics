@@ -1291,6 +1291,17 @@ class TestDonneesKregg(unittest.TestCase):
                 if i != j and u["duels"][j] is not None:
                     self.assertAlmostEqual(u["duels"][j], -autre["duels"][i], delta=0.02)   # ce que l'une gagne, l'autre le perd
 
+    def test_chaque_gear_sur_chaque_unite(self):
+        """Les 264 combos ont tous été essayés, assez pour être sûrs à 1 point près (demande du joueur)."""
+        essais, details = self.lire("essais-gears"), self.lire("essais-details")
+        self.assertEqual([len(l) for l in essais["unites"]], [11] * 24)
+        self.assertEqual([len(l) for l in details], [11] * 24)
+        for x in (x for ligne in essais["unites"] for x in ligne):
+            self.assertGreater(x["n"], 10_000)
+            self.assertLess(x["marge"], 0.01)
+            self.assertAlmostEqual(x["effet"], x["sauves"] - x["gaches"], delta=0.02)       # le reste : les égalités
+            self.assertTrue(0 <= x["sans"] + x["effet"] <= 1)
+
     def test_les_matchs_commentes_se_rejouent(self):
         """Les combats montrés donnent le même gagnant et la même durée avec combat.py."""
         general, stats = self.lire("general"), {n: f for n, f in stockage.charger()["tricksters"].items()}

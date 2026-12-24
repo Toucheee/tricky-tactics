@@ -11,6 +11,10 @@ crate-type = ["cdylib", "rlib"]
 name = "arene"
 path = "src/main.rs"
 
+[[bin]]
+name = "essais"
+path = "src/essais.rs"
+
 [profile.release]
 opt-level = 3
 lto = true
