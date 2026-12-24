@@ -28,6 +28,8 @@ pub struct Reglages {
     pub logique: bool,
     /// Ce qu'il donne en plus à la marge des combats (les PV qui restent) : un combat perdu de peu vaut mieux qu'écrasé.
     pub marge: f32,
+    /// À la fin, il essaie toutes les cases pour chaque unité arrivée dans la manche.
+    pub polit: bool,
 }
 
 /// Les genres de coups d'un joueur (voir « coups_joues » dans ia/revue.py).
@@ -82,6 +84,7 @@ impl Plan {
 }
 
 /// Un adversaire imaginé : ce qu'il a posé, qui agit en premier, et son deck s'il a fallu le deviner.
+#[derive(Clone)]
 pub struct Adverse {
     pub joueur: Joueur,
     pub premier: u8,
@@ -436,6 +439,60 @@ impl<'a> Recherche<'a> {
             self.combats += l.len() + 1;
         }
         l
+    }
+
+    /// Essaie toutes les autres cases pour une unité (en échangeant avec une unité de la manche si la case est prise).
+    /// Les quatre qui promettent le plus sont vérifiées contre toutes les équipes de « preuve ».
+    /// Rend la meilleure, et ce qu'elle ajoute à la note du plan (négatif : l'unité était déjà bien placée).
+    fn mieux_case(&mut self, base: &Partie, camp: usize, joueur: &Joueur, place: usize, tri: &[Adverse], preuve: &[Adverse], ici: f32) -> Option<(Joueur, f32)> {
+        let mut m = base.clone();
+        m.joueurs[camp] = *joueur;
+        let (libres, case) = (m.libres(camp), joueur.equipe.pieces[place].case);
+        let mut idees = Vec::new();
+        for c in 0..20u8 {
+            let mut j = *joueur;
+            if let Some(i) = (0..j.equipe.nombre).find(|&i| i != place && j.equipe.pieces[i].case == c) {
+                if !j.equipe.pieces[i].neuve || i < place {
+                    continue;
+                }
+                j.equipe.pieces[i].case = case;
+            } else if libres >> c & 1 == 0 {
+                continue;
+            }
+            j.equipe.pieces[place].case = c;
+            let mut p = Plan { joueur: j, notes: Vec::with_capacity(tri.len()) };
+            self.noter(base, camp, &mut p, tri, tri.len());
+            idees.push(p);
+        }
+        idees.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+        idees.truncate(4);
+        let mut mieux: Option<(Joueur, f32)> = None;
+        for p in idees {
+            let mut p = Plan { joueur: p.joueur, notes: Vec::with_capacity(preuve.len()) };
+            self.noter(base, camp, &mut p, preuve, preuve.len());
+            if mieux.is_none_or(|(_, g)| p.moyenne() - ici > g) {
+                mieux = Some((p.joueur, p.moyenne() - ici));
+            }
+        }
+        mieux
+    }
+
+    /// Pour mesurer : ce que chaque unité posée dans la manche gagnerait sur la meilleure autre case (0 si elle est bien placée).
+    /// Les équipes en face sont neuves et malines, et la case trouvée est vérifiée contre d'autres équipes que celles qui l'ont choisie.
+    pub fn mal_placees(r: &Regles, cerveau: &Cerveau, base: &Partie, camp: usize, joueur: &Joueur, h: &mut Hasard) -> Vec<(u8, f32)> {
+        let mut c = Recherche::new(r, cerveau, Reglages { adversaires: 160, malins: 3, ..Reglages::default() });
+        let equipes = c.imaginer(base, camp, h);
+        let (tri, reste) = equipes.split_at(48);
+        let (choix, preuve) = reste.split_at(48);
+        (0..joueur.equipe.nombre).filter(|&i| joueur.equipe.pieces[i].neuve).map(|i| {
+            let gain = c.mieux_case(base, camp, joueur, i, tri, choix, 0.0).map_or(0.0, |(j, _)| {
+                let (mut a, mut b) = (Plan { joueur: j, notes: Vec::new() }, Plan { joueur: *joueur, notes: Vec::new() });
+                c.noter(base, camp, &mut a, preuve, preuve.len());
+                c.noter(base, camp, &mut b, preuve, preuve.len());
+                a.moyenne() - b.moyenne()
+            });
+            (joueur.equipe.pieces[i].nom, gain)
+        }).collect()
     }
 
     /// La meilleure façon trouvée de jouer les cartes en main.
@@ -805,6 +862,11 @@ impl<'a> Recherche<'a> {
         let mut etapes = Vec::new();
         let depart = sans_secret(p, self.r, camp);
         let adversaires = self.imaginer(&depart, camp, h);
+        // D'autres équipes, pour revérifier ses choix : les mêmes pour toute la manche.
+        let neufs = if self.reglages.finalistes > 0 { self.imaginer(&depart, camp, h) } else { Vec::new() };
+        if self.reglages.malins > 1 {
+            self.combats += (adversaires.len() + neufs.len()) * self.reglages.malins * 8;     // pour trier les équipes imaginées
+        }
         loop {
             let mut base = sans_secret(p, self.r, camp);
             base.deplacements = [0; 2];
@@ -813,7 +875,6 @@ impl<'a> Recherche<'a> {
             let mut vraie = None;
             if self.reglages.finalistes > 0 {
                 // Le plan qui a eu de la chance pendant la recherche n'est pas toujours le meilleur : on revérifie.
-                let neufs = self.imaginer(&depart, camp, h);
                 let mut l = std::mem::take(&mut self.solides);
                 l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
                 l.dedup_by(|a, b| a.joueur == b.joueur);
@@ -886,6 +947,24 @@ impl<'a> Recherche<'a> {
                     }
                 }
             }
+            if self.reglages.polit && !relance {
+                // Dernier regard : chaque unité de la manche serait-elle mieux ailleurs ?
+                let mut toutes = self.imaginer(&depart, camp, h);
+                self.combats += toutes.len() * if self.reglages.malins > 1 { self.reglages.malins * 8 } else { 0 };
+                toutes.extend_from_slice(&neufs);
+                let mut ici = Plan { joueur: choix, notes: Vec::with_capacity(toutes.len()) };
+                self.noter(&base, camp, &mut ici, &toutes, toutes.len());
+                let (mut joueur, mut note) = (choix, ici.moyenne());
+                for i in (0..joueur.equipe.nombre).filter(|&i| choix.equipe.pieces[i].neuve) {
+                    if let Some((j, gain)) = self.mieux_case(&base, camp, &joueur, i, &toutes[..(self.reglages.adversaires / 2).max(1)], &toutes, note) {
+                        if gain > 0.0 {
+                            (joueur, note) = (j, note + gain);
+                        }
+                    }
+                }
+                choix = joueur;
+            }
+            compares[0].0 = if relance { compares[0].0 } else { choix };
             etapes.push(Etape { avant: base, apres: choix, relance, valeur: gain, compares });
             p.joueurs[camp] = choix;
             if !relance {

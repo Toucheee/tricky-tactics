@@ -42,9 +42,31 @@ fn participant(texte: &str) -> Participant {
     let reglages = morceaux.get(1).map(|t| {
         let n: Vec<usize> = t.split(',').map(|v| v.parse().unwrap()).collect();
         Reglages { adversaires: n[0], essais: n[1], mains: n[2], finalistes: *n.get(3).unwrap_or(&0), malins: *n.get(4).unwrap_or(&0), prevoit: n.get(5) == Some(&1),
-                   logique: n.get(6) == Some(&1), marge: *n.get(7).unwrap_or(&0) as f32 / 100.0 }
+                   logique: n.get(6) == Some(&1), marge: *n.get(7).unwrap_or(&0) as f32 / 100.0, polit: n.get(8) == Some(&1) }
     });
     Participant { cerveau, reglages, varie, relit }
+}
+
+/// Joue la suite d'un match à partir d'une situation d'après combat, en réfléchissant ou à l'instinct. Rend la note du premier camp.
+fn suite(depart: &Partie, r: &Regles, j: &Participant, instinctif: bool, h: &mut Hasard) -> f32 {
+    let mut p = depart.clone();
+    loop {
+        p.remplir(0, h);
+        p.remplir(1, h);
+        for camp in 0..2 {
+            if let Some(reglages) = j.reglages.filter(|_| !instinctif) {
+                Recherche::new(r, &j.cerveau, reglages).tour(&mut p, camp, h);
+            } else {
+                instinct(&mut p, r, camp, &j.cerveau, h, false, true);
+            }
+        }
+        let premier = h.entier(2) as u8;
+        let (gagnant, _) = p.combat(r, premier);
+        p.finir_manche(gagnant);
+        if p.finie() {
+            return p.note(0);
+        }
+    }
 }
 
 /// Une leçon : ce que Kregg voyait, ce qui était permis, sa décision, le résultat du match.
@@ -82,6 +104,10 @@ fn main() {
     let relus = Mutex::new([0usize; 4]);
     // Pour A, quand il réfléchit : manches, chances annoncées, matchs vraiment gagnés, et combats essayés.
     let confiance = Mutex::new([0.0f64; 4]);
+    // Avec la variable REJEU : combien de fois rejouer la suite d'une situation de chaque match (à la façon du joueur B).
+    let rejeu: usize = std::env::var("REJEU").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    // Avec la variable PLACES : pour A et B, unités posées, points de chances perdus, unités qui perdent 4 points ou plus. Et par unité.
+    let places = std::env::var("PLACES").is_ok().then(|| Mutex::new(([[0.0f64; 3]; 2], [[0.0f64; 3]; 24])));
     std::thread::scope(|s| {
         for _ in 0..fils {
             s.spawn(|| loop {
@@ -142,6 +168,23 @@ fn main() {
                             }
                         }
                     }
+                    if let Some(places) = &places {
+                        for camp in 0..2 {
+                            let qui = (camp != camp_a) as usize;
+                            let Some(e) = etapes[camp].last() else { continue };
+                            let mut h = Hasard(graine.wrapping_mul(2311) + (n * 40 + p.manche as usize * 2 + camp) as u64);
+                            h.0 = h.suivant();
+                            for (nom, gain) in Recherche::mal_placees(&r, &joueurs[0].cerveau, &e.avant, camp, &e.apres, &mut h) {
+                                let mut t = places.lock().unwrap();
+                                for (k, v) in [1.0, gain as f64 * 50.0, (gain >= 0.08) as u8 as f64].into_iter().enumerate() {
+                                    t.0[qui][k] += v;
+                                    if qui == 0 {
+                                        t.1[r.noms[camp][nom as usize] as usize][k] += v;
+                                    }
+                                }
+                            }
+                        }
+                    }
                     let premier = h.entier(2) as u8;
                     let (gagnant, _) = p.combat(&r, premier);
                     for camp in 0..2 {
@@ -166,7 +209,7 @@ fn main() {
                         t[if a { 3 } else { 1 }] += (a != b) as usize;
                     }
                     p.finir_manche(gagnant);
-                    if apres.is_some() && !p.finie() {
+                    if (apres.is_some() || rejeu > 0) && !p.finie() {
                         vues.push(p.clone());
                     }
                     p.remplir(0, &mut h);
@@ -180,6 +223,16 @@ fn main() {
                             *t += v;
                         }
                     }
+                }
+                if rejeu > 0 && !vues.is_empty() {
+                    // Une situation du match, rejouée beaucoup de fois : ses vraies chances, à côté de l'avis du juge de chaque joueur.
+                    let v = &vues[h.entier(vues.len())];
+                    let points: f32 = (0..rejeu).map(|_| suite(v, &r, &joueurs[1], false, &mut h)).sum();
+                    let debut = Instant::now();
+                    let vite: Vec<f32> = (0..64).map(|_| suite(v, &r, &joueurs[1], true, &mut h)).collect();
+                    let avis = |j: &Participant| (j.cerveau.apres_combat(v, &r, 0) - j.cerveau.apres_combat(v, &r, 1)) / 2.0;
+                    eprintln!("{} {:.4} {:.4} {:.4} {:.4} {:.4} {:.5}", v.manche, avis(&joueurs[0]), avis(&joueurs[1]), points / rejeu as f32,
+                              vite[..8].iter().sum::<f32>() / 8.0, vite.iter().sum::<f32>() / 64.0, debut.elapsed().as_secs_f32() / 64.0);
                 }
                 if let Some(f) = &joues {
                     let mut l: Vec<u8> = (0..2).flat_map(|c| r.noms[c].into_iter().chain(r.gears[c])).collect();
@@ -222,6 +275,9 @@ fn main() {
     });
     let t = total.lock().unwrap();
     let secondes = debut.elapsed().as_secs_f32();
+    if let Some(p) = &places {
+        eprintln!("{:?}", p.lock().unwrap());
+    }
     println!("{{\"gagnes\": {:.4}, \"matchs\": {matchs}, \"secondes\": {secondes:.1}, \"combats\": {}, \"manches\": {}, \"lecons\": {}, \"relus\": {:?}, \"confiance\": {:?}, \"gaches\": {:?}}}",
              t.0 / matchs as f32, t.1, t.2, t.3, relus.lock().unwrap(), confiance.lock().unwrap(), gaches.lock().unwrap());
 }

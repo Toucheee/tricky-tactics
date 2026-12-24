@@ -167,8 +167,10 @@ def simulateur():
     return render_template("simulateur.html", page=page)
 
 
-# Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées.
-REFLEXION = {"vite": [32, 160, 5], "longue": [64, 320, 6],     # adversaires imaginés, plans essayés, mains imaginées
+# Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées. Puis sa logique :
+# plans revérifiés à la fin, équipes comparées pour garder la plus forte, prévoit ses relances, cherche l'unité inutile,
+# marge en plus, et essaie toutes les cases à la fin (voir « regler » dans moteur/src/lib.rs).
+REFLEXION = {"vite": [20, 160, 4, 6, 3, 1, 1, 0, 1], "longue": [40, 320, 5, 6, 3, 1, 1, 0, 1],
              "juger": [32, 240, 200],     # pour noter tes manches : équipes imaginées, plans essayés, équipes neuves
              "coups": [32, 40, 10, 300],     # pour noter chaque coup : équipes imaginées, plans essayés après une relance, mains imaginées, équipes neuves
              "limite": 6, "patience": 5}     # secondes : au-delà, pas de longue réflexion ; et l'attente au plus après « Combat ! »

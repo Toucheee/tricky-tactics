@@ -3,7 +3,7 @@
     python examen.py                         le cerveau du site (resultats/tous/cerveau.bin)
     python examen.py version-0143.bin ...    d'autres cerveaux de resultats/tous
     python examen.py --reflechit ...         en réfléchissant (plus lent), au lieu de l'instinct
-    python examen.py --reglages=6,3,1,1,0    en réfléchissant avec ces réglages : finalistes, malins, prévoit, logique, marge
+    python examen.py --reglages=6,3,1,1,0,1    en réfléchissant avec ces réglages : finalistes, malins, prévoit, logique, marge, polit
 
 Mets les fichiers téléchargés sur « Jouer contre Kregg » dans ia/resultats/mes-matchs/. Avant chaque manche, il
 reçoit la situation du vrai match, avec des cartes tirées au hasard, et ne sait pas ce que tu vas poser. La note

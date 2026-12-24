@@ -86,7 +86,9 @@ const ORDRES = {
     if (n > PLACE) throw new Error("réponse trop longue");
     return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },
-  reflechir({ situation, reglages: [adversaires, essais, mains] }) {
+  // plus : finalistes, adversaires malins, prévoit, logique, marge, dernier regard (voir « regler » dans moteur/src/lib.rs).
+  reflechir({ situation, reglages: [adversaires, essais, mains, ...plus] }) {
+    rust.regler(ia, ...[0, 1, 2, 3, 4, 5].map((i) => plus[i] || 0));
     const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);
     const n = rust.reflechir(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, graine, sortie, PLACE);
     if (n > PLACE) throw new Error("réponse trop longue");

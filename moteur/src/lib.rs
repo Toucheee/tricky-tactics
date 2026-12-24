@@ -255,15 +255,15 @@ pub struct Ia {
     plus: recherche::Reglages,
 }
 
-/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes).
+/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases.
 ///
 /// # Safety
 /// ia vient de « preparer ».
 #[no_mangle]
-pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32) {
+pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32) {
     (*ia).plus = recherche::Reglages {
         finalistes: finalistes as usize, malins: malins as usize, prevoit: prevoit != 0, logique: logique != 0,
-        marge: marge as f32 / 100.0, ..Default::default()
+        marge: marge as f32 / 100.0, polit: polit != 0, ..Default::default()
     };
 }
 

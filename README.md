@@ -162,6 +162,16 @@ Il progresse encore, mais lentement. Ces chiffres sont ceux de son instinct seul
 | Elle-même, à l'instinct (une première mesure sur 12 matchs seulement donnait 100 %) | 80 % | 100 |
 | La version 23 du cerveau Lineup, qui réfléchit autant, sur son seul deck | 45 % | 40 |
 
+Depuis le 24/12/2026, il réfléchit autrement : il garde les équipes adverses les plus fortes, revérifie ses meilleurs plans,
+cherche l'unité qui sert le moins, et essaie toutes les cases avant de finir.
+
+| La nouvelle façon contre l'ancienne, avec les réglages du site | Matchs gagnés | Matchs mesurés |
+|---|---|---|
+| Réponse rapide | 55 % (± 3) | 960 |
+| Réponse longue | 60 % (± 7) | 240 |
+
+Il perd aussi moins de matchs qu'il croyait gagnés (23 % contre 36 %), et moins d'unités sont mal placées (1 % contre 9 %).
+
 Essais du 23/12/2026, chacun mesuré contre la version 143 à l'instinct (12 000 matchs par façon de jouer) :
 
 | Essai de 4 à 5 minutes | Matchs gagnés |

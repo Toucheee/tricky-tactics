@@ -1468,6 +1468,7 @@ class TestPartieContreIA(unittest.TestCase):
                 tirage["carte"] = stockage.lire_json("cartes.json", {})[("Delta", "Beaver Hideout")[graine]]
             self.depart.update(tirage)
             ia.nouveau_match(tirage["carte"], tirage["decks"])
+            ia.regler(*((4, 3, 1, 1, 0, 1) if graine % 2 else ()))   # une fois sur deux, avec toute sa logique
             a, b = ia.choisir_depart(graine)
             self.assertLessEqual(sum(self.depart["couts"][tirage["decks"][1]["unites"][i]] for i in (a, b)), 7)
             etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
