@@ -1,8 +1,65 @@
 // Les pages « Unités » (tableau, classement, zones) et la fiche de chaque unité.
-const filtresUnites = { vue: "tableau", role: "", tag: "", texte: "" };
+const filtresUnites = { vue: "tableau", mien: false, role: "", tag: "", texte: "" };
 
 const tagsDe = (u) => [...Object.entries(u.capacites).map(([t, ou]) => el("span", { class: "tag", "data-aide": `${t}\n${G.capacites[t]}${ou ? `\nSeulement avec ${ou}` : ""}` }, t, ou ? el("sup", {}, " " + ou) : null)),
   ...u.comportement.map(([t, aide]) => el("span", { class: "tag", style: "border-color:var(--jaune)", "data-aide": `${t}\n${aide}\nTiré de ses matchs, pas des textes du jeu` }, t))];
+
+// --- Ton classement : il est gardé dans ce navigateur, rien n'est envoyé -------------------------------
+// { S: ["Hunter", ...], A: [...], ... } : les unités absentes sont encore à ranger.
+const MON_CLASSEMENT = "mon-classement";
+function lireMonClassement() {
+  let garde = {};
+  try { garde = JSON.parse(localStorage.getItem(MON_CLASSEMENT)) ?? {}; } catch { /* mémoire du navigateur bloquée ou abîmée */ }
+  const vues = new Set();                                 // une unité n'est qu'à une seule place
+  return Object.fromEntries(RANGS.map(([rang]) => [rang, (Array.isArray(garde[rang]) ? garde[rang] : []).filter((nom) => G.noms.includes(nom) && !vues.has(nom) && vues.add(nom))]));
+}
+
+function monClassement(unites, garder) {
+  let mien = lireMonClassement(), choisie = null;
+  const avant = [], boite = el("div"), A_RANGER = "";     // avant : pour annuler
+  const rangKregg = (u) => RANGS.find(([, seuil]) => u.victoires - 0.5 >= seuil)[0];
+  const changer = (nouveau) => { avant.push(mien); mien = nouveau; choisie = null; try { localStorage.setItem(MON_CLASSEMENT, JSON.stringify(mien)); } catch { /* tant pis : gardé jusqu'à la fermeture */ } dessiner(); };
+  // Met l'unité dans un rang, juste avant une autre, ou à la fin.
+  const ranger = (nom, rang, devant) => {
+    if (nom === devant) return;
+    const nouveau = Object.fromEntries(Object.entries(mien).map(([r, l]) => [r, l.filter((n) => n !== nom)]));
+    if (rang !== A_RANGER) { const l = nouveau[rang], i = l.indexOf(devant); l.splice(i < 0 ? l.length : i, 0, nom); }
+    if (JSON.stringify(nouveau) === JSON.stringify(mien)) { choisie = null; dessiner(); } else changer(nouveau);
+  };
+  const carte = (nom, rang) => {
+    const u = unites.find((x) => x.nom === nom);
+    const clic = (ev) => {
+      ev.stopPropagation();
+      if (choisie && choisie !== nom && rang !== A_RANGER) return ranger(choisie, rang, nom);
+      choisie = choisie === nom ? null : nom;
+      dessiner(nom);
+    };
+    return el("div", { class: "carte-u", role: "button", tabindex: 0, draggable: "true", "data-nom": nom, "aria-pressed": String(choisie === nom), onclick: clic, onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); clic(ev); } },
+      ondragstart: (ev) => { ev.dataTransfer.setData("text/plain", nom); ev.dataTransfer.effectAllowed = "move"; } }, portrait(nom, ""), el("span", {}, nom), rang === A_RANGER ? null : el("small", {}, "Kregg : " + rangKregg(u)));
+  };
+  // Un rang reçoit une unité lâchée dessus, ou un clic quand une unité est choisie.
+  const rangee = (rang, lettre, noms) => {
+    const l = noms.filter((nom) => garder(unites.find((u) => u.nom === nom)));
+    const recevoir = () => { if (choisie) ranger(choisie, rang); };
+    const ligne = el("div", { class: "rang mien" + (choisie ? " attend" : ""), onclick: recevoir, ondragover: (ev) => { ev.preventDefault(); ligne.classList.add("dessus"); }, ondragleave: (ev) => { if (!ligne.contains(ev.relatedTarget)) ligne.classList.remove("dessus"); },
+      ondrop: (ev) => { ev.preventDefault(); const nom = ev.dataTransfer.getData("text/plain"); ligne.classList.remove("dessus"); if (G.noms.includes(nom)) ranger(nom, rang, ev.target.closest("[data-nom]")?.dataset.nom); } }, lettre, el("div", {}, l.map((nom) => carte(nom, rang))));
+    return ligne;
+  };
+  const dessiner = (viser) => {
+    const poses = new Set(Object.values(mien).flat()), reste = G.noms.filter((nom) => !poses.has(nom));
+    const bouton = (texte, clic, actif) => el("button", { type: "button", disabled: actif ? null : "", onclick: clic }, texte);
+    boite.replaceChildren(
+      el("p", { class: "aide" }, choisie ? `${choisie} : clique sur un rang pour l'y mettre, ou sur une unité pour la mettre juste avant.` : "Glisse les unités dans un rang, ou clique sur une unité puis sur un rang. Ton classement est gardé dans ce navigateur."),
+      el("div", { class: "rangs" }, RANGS.map(([rang, , couleur]) => rangee(rang, el("b", { style: "--c:" + couleur, role: "button", tabindex: 0, "aria-label": "Rang " + rang, onkeydown: (ev) => { if (choisie && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); ranger(choisie, rang); } } }, rang), mien[rang])),
+        reste.length || choisie ? rangee(A_RANGER, el("b", { class: "reste" }, "?"), reste) : null),
+      el("div", { class: "filtres actions-rangs" }, bouton("Annuler", () => { mien = avant.pop(); const l = [...avant]; changer(mien); avant.splice(0, avant.length, ...l); dessiner(); }, avant.length),
+        bouton("Partir de celui de Kregg", () => changer(Object.fromEntries(RANGS.map(([rang]) => [rang, unites.filter((u) => rangKregg(u) === rang).sort((a, b) => b.victoires - a.victoires).map((u) => u.nom)]))), true),
+        bouton("Tout vider", () => changer(Object.fromEntries(RANGS.map(([rang]) => [rang, []]))), poses.size)));
+    if (viser) boite.querySelector(`[data-nom="${viser}"]`)?.focus({ preventScroll: true });
+  };
+  dessiner();
+  return boite;
+}
 
 PAGES.unites = async () => {
   const [unites, essais] = await Promise.all([charger("unites.json"), charger("essais-gears.json")]), zone = el("div"), f = filtresUnites;
@@ -16,13 +73,13 @@ PAGES.unites = async () => {
       { titre: "Dégâts", n: true, valeur: (u) => u.part_degats, case: (u) => pourcent(u.part_degats), aide: "Sa part des dégâts de l'équipe" }, { titre: "Par énergie", n: true, valeur: (u) => u.degats_par_energie, case: (u) => virgule(u.degats_par_energie), aide: "Dégâts par combat et par énergie dépensée sur elle" },
       { titre: "Survie", n: true, valeur: (u) => u.vivante, case: (u) => pourcent(u.vivante), aide: "Part des combats qu'elle finit en vie" }, { titre: "Ligne", n: true, valeur: (u) => u.ligne, case: (u) => virgule(u.ligne), aide: "Place moyenne : 1 = devant, 4 = au fond" },
       { titre: "Mieux avec", case: (u) => { const g = meilleur(essais.unites[G.noms.indexOf(u.nom)].map((x) => x.effet)), t = meilleur(u.tiers_effet), d = meilleur(u.duos.map((v, i) => (G.noms[i] === u.nom ? null : v))); return [t ? el("span", { "data-aide": `T${t[0] + 1} en premier\n${points(t[1])} points` }, imageTier(u.nom, t[0] + 1)) : null, g ? el("span", { "data-aide": `${NOM_GEAR(G.gears[g[0]])}\n${points(g[1])} points` }, imageGear(G.gears[g[0]])) : null, d ? el("span", { "data-aide": `${G.noms[d[0]]}\n${points(d[1])} points ensemble` }, portrait(G.noms[d[0]])) : null]; }, aide: "Sa meilleure première amélioration, son meilleur Gear et sa meilleure partenaire" }], l, { tri: 3 }),
-    cartes: (l) => classement(l),
+    cartes: (l) => [el("div", { class: "filtres" }, choix([["", "Celui de Kregg"], ["1", "Le mien"]], f.mien ? "1" : "", (v) => { f.mien = !!v; dessiner(); }, "Quel classement")), f.mien ? monClassement(unites, garder) : classement(l)],
     zones: () => zones({ points: unites.map((u) => ({ nom: u.nom, image: D.images[u.nom], lien: "unite/" + encodeURIComponent(u.nom), usage: u.usage, ecart: u.combat_ecart, officiel: D.officiel.unites?.[u.nom] })), visible: (p) => garder(unites.find((u) => u.nom === p.nom)) }),
   };
   const garder = (u) => (!f.role || u.role === f.role) && (!f.tag || f.tag in u.capacites || u.comportement.some(([t]) => t === f.tag) || u.portee === f.tag || "Coût " + u.cout === f.tag) && u.nom.toLowerCase().includes(f.texte.toLowerCase());
   const dessiner = () => {
     const l = unites.filter(garder);
-    zone.replaceChildren(...[l.length ? vues[f.vue](l) : el("p", { class: "aide" }, "Aucune unité ne correspond.")].flat());
+    zone.replaceChildren(...[l.length || (f.vue === "cartes" && f.mien) ? vues[f.vue](l) : el("p", { class: "aide" }, "Aucune unité ne correspond.")].flat());
   };
   dessiner();
   const tags = [...new Set(unites.flatMap((u) => ["Coût " + u.cout, u.portee, ...Object.keys(u.capacites), ...u.comportement.map(([t]) => t)]))].sort((a, b) => a.localeCompare(b));
