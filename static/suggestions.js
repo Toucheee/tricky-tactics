@@ -24,14 +24,14 @@ const suggestions = {
     return [s.prendre?.length ? `Prendre ${noms(s.prendre)}` : "", s.eviter?.length ? `Ne pas prendre ${noms(s.eviter)}` : ""].filter(Boolean).join(", ");
   },
 
-  // Le plateau, avec les deux équipes du combat. On ne peut choisir que de son côté, sur une case où une unité peut aller.
+  // Sa moitié du plateau, avec son équipe du combat. On ne peut choisir qu'une case où une unité peut aller.
   // Un clic ajoute la case, un autre l'enlève.
   plateau(creer, { PAGE, image, match }, manche, coup, actuelle, choisir) {
     const boite = creer("div", { className: "choix-case" });
     let choisies = [...suggestions.cases(actuelle)].map(({ case: nom, x, y }) => ({ case: nom, x, y }));
-    [...PAGE.cartes[match.carte]].forEach((ligne, y) => [...ligne].forEach((terrain, x) => {
+    [...PAGE.cartes[match.carte]].slice(0, 4).forEach((ligne, y) => [...ligne].forEach((terrain, x) => {
       const nom = nomCase(x, y), u = manche.equipes.find((v) => v.x === x && v.y === y);
-      const b = creer("button", { type: "button", title: nom + (u ? ` (${u.nom})` : ""), disabled: y > 3 || !".P".includes(terrain), onclick: () => {
+      const b = creer("button", { type: "button", title: nom + (u ? ` (${u.nom})` : ""), disabled: !".P".includes(terrain), onclick: () => {
         const deja = choisies.some((c) => c.case === nom);
         choisies = deja ? choisies.filter((c) => c.case !== nom) : [...choisies, { case: nom, x, y }];
         b.setAttribute("aria-pressed", String(!deja));
