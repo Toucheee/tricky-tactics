@@ -38,7 +38,9 @@
   let match = null;        // la carte et les deux decks de ce match, et tout ce qui s'y passe
   let mainDepart = [];     // tes trois cartes au début de la manche
   let gestes = [];         // tes actions de la manche, pour les revoir plus tard
-  const notes = [];        // la note de chacune de tes manches, à afficher après le combat
+  const notes = [];        // la note de chacune de tes manches, à afficher après le combat, tout à droite
+  const rapports = [];     // ce que Kregg a fait à chaque manche finie
+  let vue = 0;             // la manche dont on voit le rapport et la note
   const manches = [];      // les décisions de Kregg, montrées après chaque combat
 
   // Un bouton avec une icône : son nom est dans la bulle et pour les lecteurs d'écran. suite : un nombre, une image...
@@ -139,15 +141,56 @@
     el("energie-toi").textContent = e.energie;
     el("manches").replaceChildren(...[0, 1, 2, 3, 4].map((i) => {
       const jouee = i < e.resultats.length, g = e.resultats[i];
-      return creer("li", { className: jouee ? (g === 0 ? "gagne" : "perdu") : !e.fini && i === e.manche - 1 ? "ici" : "" },
-        jouee ? (g === 0 ? "Gagnée" : g === 1 ? "Perdue" : "Égalité") : `Manche ${i + 1}`);
+      const texte = jouee ? `${i + 1}. ${g === 0 ? "Gagnée" : g === 1 ? "Perdue" : "Égalité"}` : `Manche ${i + 1}`;
+      const b = rapports[i] && creer("button", { type: "button", title: `Revenir à la manche ${i + 1}`, onclick: () => voirManche(i) }, texte);
+      b?.setAttribute("aria-pressed", String(i === vue));
+      return creer("li", { className: jouee ? (g === 0 ? "gagne" : "perdu") : !e.fini && i === e.manche - 1 ? "ici" : "" }, b || texte);
     }));
+  }
+
+  // Le rapport de Kregg et la note de cette manche. Tes choix en cours ne changent pas.
+  function voirManche(n) {
+    vue = n;
+    el("historique").replaceChildren(rapports[n]);
+    el("ta-note").replaceChildren(notes[n]);
+    el("ta-note").hidden = !notes[n].childNodes.length;
+    [...el("manches").children].forEach((li, i) => li.querySelector("button")?.setAttribute("aria-pressed", String(i === n)));
+  }
+
+  // Revoir le combat d'une manche finie, à la place du plateau. revu : { bouton, plateau: le plateau était affiché }
+  let revu = null;
+  const lancerFilm = (n) => { const { equipes, premier } = match.manches[n]; el("film").contentWindow.postMessage({ carte: match.carte, equipes, premier }, location.origin); };
+  function finRevue() {
+    if (!revu) return;
+    revu.bouton.lastChild.textContent = "Revoir ce combat";
+    revu = null;
+  }
+  function revoirCombat(n, bouton) {
+    if (revu?.bouton === bouton) {
+      const { plateau } = revu;
+      finRevue();
+      if (plateau) { montrer(); return; }
+      lancerFilm(match.manches.length - 1);
+      message(e.fini && !occupe ? "" : "Regarde le combat, puis continue.");
+      return;
+    }
+    if (occupe && el("film").hidden) { message("Reviens d'abord au combat en cours."); return; }
+    const plateau = revu ? revu.plateau : !el("vu").hidden;
+    finRevue();
+    revu = { bouton, plateau };
+    bouton.lastChild.textContent = plateau ? "Revenir au plateau" : "Revenir au dernier combat";
+    el("vu").hidden = true;
+    el("film").hidden = false;
+    lancerFilm(n);
+    message(`Le combat de la manche ${n + 1}.`);
   }
 
   // Pendant le combat : revoir le plateau et tes cartes d'avant, sans rien pouvoir changer, puis revenir au film.
   let relecture = null;            // l'état d'après le combat, mis de côté pendant ce temps
   let avantCombat = null, filmLance = false;
   function revoirAvant(bouton) {
+    if (revu) lancerFilm(match.manches.length - 1);
+    finRevue();
     const lire = el("film").contentDocument.getElementById("lancer"), texte = relecture ? "Revoir la phase d'avant" : "Revenir au combat";
     if (relecture) {
       finRelecture();
@@ -172,6 +215,7 @@
   }
 
   function montrer() {
+    finRevue();
     el("film").hidden = true;
     el("vu").hidden = false;
     el("achats").hidden = false;
@@ -274,6 +318,7 @@
 
   el("pret").onclick = async () => {
     if (occupe) return;
+    finRevue();
     occupe = true;
     el("achats").hidden = true;
     message("Kregg finit de réfléchir...");
@@ -310,7 +355,7 @@
   // Kregg note ta manche pendant que tu regardes le combat. Rien sur un appareil trop lent : il doit d'abord réfléchir à la suite.
   const noter = jugement.preparer(PAGE);
   function noterManche(m, n) {
-    const titre = creer("h3", {}, "Ta manche, notée par Kregg"), boite = manches[n].pensee.duree < PAGE.reflexion.limite ? creer("div", {}, titre, creer("p", { className: "aide" }, "Kregg note ta manche...")) : creer("div");
+    const titre = creer("h3", {}, `Ta manche ${n + 1}, notée par Kregg`), boite = manches[n].pensee.duree < PAGE.reflexion.limite ? creer("div", {}, titre, creer("p", { className: "aide" }, "Kregg note ta manche...")) : creer("div");
     notes[n] = boite;
     if (!boite.childNodes.length) return;
     const voir = (j) => boite.replaceChildren(titre, jugement.montrer(creer, j));
@@ -319,21 +364,23 @@
   }
 
   function apresCombat() {
+    if (revu) lancerFilm(match.manches.length - 1);
+    finRevue();
     finRelecture();
     const r = manches[manches.length - 1], n = manches.length, manche = match.manches[n - 1];
     const pourcent = (v) => Math.round(v * 100) + " %";
     const fin = r.combat.gagnant === 0 ? "gagnée" : r.combat.gagnant === 1 ? "perdue" : "à égalité";
     const { plans } = r.pensee, { compares } = plans[plans.length - 1];
-    el("historique").prepend(creer("details", { open: true },
-      creer("summary", {}, `Manche ${n} ${fin}`),
-      notes[n - 1], creer("h3", {}, "Ce que Kregg a fait"),
+    rapports[n - 1] = creer("div", {},
+      creer("h2", {}, `Manche ${n} ${fin} : ce que Kregg a fait`),
+      boutonIcone("lire", "Revoir ce combat", { onclick: (ev) => revoirCombat(n - 1, ev.currentTarget) }, "Revoir ce combat"),
       creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après lui avant ce combat. ",
         creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
       creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder, { PAGE, image, match }))), remarques.legende(creer),
       ...(compares.length > 1 ? [creer("p", { className: "aide" }, "Les achats qu'il a comparés avec ses dernières cartes :"),
         creer("table", { className: "liste compares" }, ...compares.map(([texte, c], i) => creer("tr", { className: i ? "" : "choisi" },
-          creer("td", {}, texte), creer("td", {}, pourcent(c)))))] : [])));
-    [...el("historique").children].slice(1).forEach((d) => { d.open = false; });
+          creer("td", {}, texte), creer("td", {}, pourcent(c)))))] : []));
+    voirManche(n - 1);
     occupe = false;
     if (!e.fini) { montrer(); return; }
     bandeaux();
@@ -349,8 +396,10 @@
   // choix : { carte, toi: { unites, gears }, kregg: { unites, gears }, cartes }, donné par avant-match.js
   async function commencer(choix) {
     occupe = true;
-    manches.length = 0;
+    manches.length = notes.length = rapports.length = 0;
     el("historique").replaceChildren();
+    el("ta-note").replaceChildren();
+    el("ta-note").hidden = true;
     el("partie").hidden = false;
     for (const id of ["achats", "apres"]) el(id).hidden = true;
     message("Kregg compose son deck...");

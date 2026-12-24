@@ -87,7 +87,7 @@ Il joue en deux temps, comme Stockfish :
 Ce qu'on peut faire :
 
 - **Jouer contre lui** : partie « Kregg » du site. On choisit la carte et son deck, qu'on peut enregistrer pour le reprendre plus tard ; Kregg compose le sien avec les cartes qu'on lui permet sur la même page, ou joue un des decks enregistrés. On peut y dire quelles améliorations sont débloquées, pour soi et pour lui (`static/tiers.js`, partagé avec le laboratoire).
-  Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé.
+  Il réfléchit pendant qu'on joue. Après chaque combat, il montre ce qu'il a comparé, et la note de ta manche s'affiche à droite. Un clic sur une manche finie y revient, avec son combat.
 - **Garder ses matchs contre lui** : ils restent dans le navigateur. Ils sont rangés par session et par version du moteur, et « Télécharger les nouveaux » ne donne que ceux pas encore téléchargés. À côté de chaque coup de Kregg, dix pastilles (de Brillant à Poubelle, puis Scolaire et Tricky à part) et un drapeau pour un commentaire. Sous un coup moins bon, on peut montrer la ou les cases où on aurait mis l'unité, ou les améliorations à prendre et à éviter (`static/suggestions.js`).
 - **Se faire noter par lui** : après chaque manche, et dans « Mes matchs », il compare ce que tu as joué au meilleur plan qu'il trouve avec
   tes cartes, contre 200 équipes adverses imaginées. La pastille dit combien de chances de gagner le match tu as laissé passer : jusqu'à 2 % Meilleur (l'étoile),
