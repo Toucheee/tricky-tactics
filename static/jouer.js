@@ -329,7 +329,7 @@
       notes[n - 1], creer("h3", {}, "Ce que Kregg a fait"),
       creer("p", {}, creer("b", {}, pourcent(plans[plans.length - 1].chances)), " de chances de gagner le match, d'après lui avant ce combat. ",
         creer("span", { className: "aide" }, `${r.pensee.combats.toLocaleString("fr")} combats essayés en ${r.pensee.duree.toFixed(1).replace(".", ",")} s.`)),
-      creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder))), remarques.legende(creer),
+      creer("ol", {}, ...plans.flatMap((p) => p.phrases).map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, garder, { PAGE, image, match }))), remarques.legende(creer),
       ...(compares.length > 1 ? [creer("p", { className: "aide" }, "Les achats qu'il a comparés avec ses dernières cartes :"),
         creer("table", { className: "liste compares" }, ...compares.map(([texte, c], i) => creer("tr", { className: i ? "" : "choisi" },
           creer("td", {}, texte), creer("td", {}, pourcent(c)))))] : [])));

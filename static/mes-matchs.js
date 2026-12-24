@@ -143,7 +143,7 @@
     revue.replaceChildren(creer("p", { className: "issue-manche" }, creer("b", { className: manche.gagnant === 0 ? "bonus" : "adverse" }, issueManche), ` Avant le combat, Kregg pensait gagner le match à ${pourcent(manche.chances_kregg)}.`),
       creer("div", { id: "note-kregg" }, creer("p", { className: "aide" }, "Kregg note ta manche...")),
       creer("button", { type: "button", onclick: () => remarques.noterMoment(creer, moments, el("film"), manche, () => { garder(); liste(); }) }, dessin("drapeau"), " Remarque sur ce moment"), moments, analyse, conseil,
-      ...(manche.coups_kregg ? [creer("h2", {}, "Ce que Kregg a fait"), creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); }))), remarques.legende(creer)] : []));
+      ...(manche.coups_kregg ? [creer("h2", {}, "Ce que Kregg a fait"), creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); }, { PAGE, image, match }))), remarques.legende(creer)] : []));
     remarques.montrerMoments(creer, moments, manche);
     if (manche.jugement) montrerNote(manche.jugement);
     montrerConseil(conseil, match, numero);

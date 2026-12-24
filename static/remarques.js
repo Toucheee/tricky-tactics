@@ -1,5 +1,5 @@
 // Tes remarques sur un coup de Kregg ou sur un moment du combat. Elles sont rangées dans le match, donc dans le fichier téléchargé.
-// manche.remarques : { coup: numéro du coup, texte: ce qu'il a fait, note, commentaire } ou { temps: en ms, commentaire }
+// manche.remarques : { coup: numéro du coup, texte: ce qu'il a fait, note, commentaire, suggestion (voir suggestions.js) } ou { temps: en ms, commentaire }
 // Chaque pastille : son signe (ou son icône, avec #), son nom, son sens. Du meilleur au pire.
 const PASTILLES = {
   brillant: ["!!", "Brillant", "un coup extraordinaire, qui ne m'a même pas traversé l'esprit, digne des meilleurs joueurs du monde. Très rare"],
@@ -60,11 +60,13 @@ const remarques = {
     boite.prepend(remarques.formulaire(creer, `À ${remarques.secondes(temps)} du combat`, "", (commentaire) => { remarques.ecrire(manche, { temps, commentaire }); garder(); ferme(); }, ferme));
   },
   // Un coup de Kregg, avec son drapeau et ses pastilles. Une fois noté, seule ta pastille reste : un clic dessus pour changer. garder : enregistre le match.
-  coup(creer, dessin, manche, coup, texte, garder) {
+  // contexte : { PAGE, image, match }, pour montrer le plateau et les améliorations.
+  coup(creer, dessin, manche, coup, texte, garder, contexte) {
     const li = creer("li", { className: "coup-kregg" });
     const montrer = (choisir) => {
       const r = remarques.lire(manche, coup), actuelle = r?.note || PAR_DEFAUT[texte];
-      const noter = (note) => { remarques.ecrire(manche, { ...r, coup, texte, note }); garder(); montrer(); };
+      // Ta suggestion s'en va si la nouvelle pastille n'en demande plus.
+      const noter = (note) => { remarques.ecrire(manche, { ...r, coup, texte, note, suggestion: suggestions.possible(texte, note) ? r?.suggestion : undefined }); garder(); montrer(); };
       const notes = creer("span", { className: "pastilles" }, ...(actuelle && !choisir ? [remarques.pastille(creer, actuelle, { onclick: () => montrer(true) }), creer("small", {}, PASTILLES[actuelle][1])]
         : Object.keys(PASTILLES).map((note) => {
           const p = remarques.pastille(creer, note, { onclick: () => noter(note === r?.note ? undefined : note) });
@@ -76,7 +78,15 @@ const remarques = {
         b.disabled = true;
       } }, dessin("drapeau"));
       b.setAttribute("aria-label", b.title);
-      li.replaceChildren(creer("span", {}, texte), b, notes, ...(r?.commentaire ? [creer("em", { className: "ma-remarque" }, r.commentaire)] : []));
+      const idee = [];
+      if (!choisir && suggestions.possible(texte, r?.note)) {
+        const bouton = creer("button", { type: "button", className: "bouton-suggestion" + (r.suggestion ? " pose" : ""), onclick: () => {
+          bouton.disabled = true;
+          li.append(suggestions.boite(creer, contexte, manche, texte, r.suggestion, (suggestion) => { remarques.ecrire(manche, { ...remarques.lire(manche, coup), suggestion }); garder(); }, () => montrer()));
+        } }, suggestions.resume(r.suggestion) || (suggestions.lire(texte).genre === "case" ? "Où je l'aurais mise" : "Ce que j'aurais pris"));
+        idee.push(bouton);
+      }
+      li.replaceChildren(creer("span", {}, texte), b, notes, ...idee, ...(r?.commentaire ? [creer("em", { className: "ma-remarque" }, r.commentaire)] : []));
     };
     montrer();
     return li;
