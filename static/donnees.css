@@ -95,6 +95,10 @@ button.tag { cursor: pointer; }
 .echelle b { margin: 0 8px; font-weight: normal; color: var(--texte); }
 .echelle b:first-child { margin-left: 0; }
 .echelle span { min-width: 44px; height: 20px; padding: 2px 6px; text-align: center; font-weight: bold; }
+.echelle.suite { justify-content: space-between; max-width: 460px; }
+.echelle.suite b { margin: 2px 0 0; }
+.echelle .degrade { display: flex; flex: 1 0 100%; }
+.echelle .degrade i { flex: 1; padding: 3px 0; text-align: center; font-style: normal; font-weight: bold; }
 .echelle small { margin-left: 6px; color: var(--discret); }
 .plateau-chaleur td { position: relative; width: 54px; height: 46px; padding: 0; font: 14px "Lilita One", Verdana, sans-serif; border: 1px solid var(--fond); }
 .plateau-chaleur td.choisie { outline: 3px solid #fff; outline-offset: -3px; }

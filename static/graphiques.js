@@ -24,21 +24,26 @@ const pourcent = (v, n = 0) => (v === null || v === undefined ? "–" : virgule(
 // Un écart en points de pourcentage : +3,2 ou −1,0.
 const points = (v, n = 1) => (v === null || v === undefined ? "–" : Math.abs(v * 100) < 0.5 / 10 ** n ? "0" : (v >= 0 ? "+" : "−") + virgule(Math.abs(v * 100), n));
 
-// Des paliers bien séparés plutôt qu'un dégradé : on voit tout de suite à quel palier est une case.
-// Du plus faible au plus fort, de plus en plus clair. Le premier palier, gris, veut dire « presque rien ».
-const GRIS = "#2b313c", BLEUS = ["#1b4478", "#2673cc", "#48a5ff", "#8fd6ff"], ROUGES = ["#6b2227", "#bd3030", "#ff6648", "#ffb27a"], JAUNES = ["#4d3f13", "#8a6b18", "#c99a22", "#ffd04a", "#fff3bd"];
-const SEUILS = [0.1, 0.3, 0.6, 1];                     // en part de l'écart le plus fort
-const CLAIRES = new Set([BLEUS[2], BLEUS[3], ROUGES[2], ROUGES[3], JAUNES[2], JAUNES[3], JAUNES[4]]);
+// Un dégradé continu, du complètement nul au super bien : rouge vif, rouge sombre, bleu sombre (pareil), bleu, turquoise, vert vif.
+// Chaque étape : [part de l'écart le plus fort, de −1 à 1 ; couleur].
+const ETAPES = [[-1, "#ff5b45"], [-0.7, "#d93636"], [-0.4, "#9c2734"], [-0.15, "#5e2a3e"], [0, "#2c3850"], [0.15, "#21508f"], [0.35, "#2478d4"], [0.55, "#1f9fd0"], [0.75, "#1fb796"], [1, "#4ee06a"]];
+const GRIS = "#2b313c", JAUNES = ["#4d3f13", "#8a6b18", "#c99a22", "#ffd04a", "#fff3bd"];
+const rvb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
-function teinte(v, max) {
-  if (v === null || v === undefined) return "transparent";
-  const rang = SEUILS.filter((s) => Math.abs(v) / max >= s - 1e-9).length;
-  return rang ? (v > 0 ? BLEUS : ROUGES)[rang - 1] : GRIS;
+// La couleur d'une part, de −1 à 1 : un mélange des deux étapes qui l'entourent.
+function degrade(part) {
+  const p = Math.max(-1, Math.min(1, part)), i = Math.max(1, ETAPES.findIndex(([x]) => p <= x));
+  const [[x0, c0], [x1, c1]] = [ETAPES[i - 1], ETAPES[i]], k = (p - x0) / (x1 - x0), a = rvb(c0), b = rvb(c1);
+  return "#" + a.map((v, n) => Math.round(v + (b[n] - v) * k).toString(16).padStart(2, "0")).join("");
 }
+const teinte = (v, max) => (v === null || v === undefined ? "transparent" : degrade(v / max));
+// La même, jamais sombre : pour une barre fine, qui doit se voir même courte.
+const teinteVive = (v, max) => degrade((v < 0 ? -1 : 1) * (0.45 + 0.55 * Math.min(1, Math.abs(v ?? 0) / max)));
 // Pour une quantité de 0 à 1 : du gris au jaune clair.
 const intensite = (v) => (v < 0.03 ? GRIS : JAUNES[Math.min(4, Math.floor(v * 5))]);
 // Le fond d'une case, et une encre qui se lit dessus.
-const peindre = (fond) => `background:${fond};color:${CLAIRES.has(fond) ? "#0a0c10" : "#fff"}`;
+const eclat = (c) => rvb(c).map((v) => ((v / 255 + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+const peindre = (fond) => `background:${fond};color:${fond[0] === "#" && eclat(fond) > 0.2 ? "#0a0c10" : "#fff"}`;
 
 // --- La bulle d'aide : tout élément avec data-aide l'affiche au survol, au clavier ou au toucher ---
 (function () {
@@ -60,7 +65,7 @@ const peindre = (fond) => `background:${fond};color:${CLAIRES.has(fond) ? "#0a0c
 // Une barre qui part du milieu : à droite si l'écart est positif, à gauche sinon.
 function barreEcart(v, max, aide) {
   const part = Math.min(1, Math.abs(v ?? 0) / max) * 50;
-  return el("span", { class: "barre-ecart", "data-aide": aide }, el("i", { style: `left:${v >= 0 ? 50 : 50 - part}%;width:${part}%;background:${v >= 0 ? "#5aaeff" : "#ff6b57"}` }));
+  return el("span", { class: "barre-ecart", "data-aide": aide }, el("i", { style: `left:${v >= 0 ? 50 : 50 - part}%;width:${part}%;background:${teinteVive(v, max)}` }));
 }
 // Une barre simple, de 0 à 1.
 const barre = (v, couleur = "#338ced", aide) => el("span", { class: "barre-simple", "data-aide": aide }, el("i", { style: `width:${Math.max(0, Math.min(1, v ?? 0)) * 100}%;background:${couleur}` }));
@@ -115,11 +120,12 @@ function matrice({ lignes, colonnes, enTete, valeur, max, aide, clic, titre, tou
   }))));
   return el("div", { class: "defile" }, table);
 }
-// La légende : un carré par palier, avec ses bornes en points.
+// La légende : le même dégradé, avec les écarts en points.
 const echelle = (max, gauche = "moins bien", droite = "mieux") => {
-  const bornes = SEUILS.map((s) => virgule(s * max * 100, s * max * 100 >= 3 || Number.isInteger(s * max * 100) ? 0 : 1));
-  const carre = (fond, texte) => el("span", { style: peindre(fond) }, texte);
-  return el("div", { class: "echelle" }, el("b", {}, gauche), [3, 2, 1, 0].map((i) => carre(ROUGES[i], i === 3 ? `−${bornes[3]} et moins` : `−${bornes[i]}`)), carre(GRIS, "pareil"), [0, 1, 2, 3].map((i) => carre(BLEUS[i], i === 3 ? `+${bornes[3]} et plus` : `+${bornes[i]}`)), el("b", {}, droite), el("small", {}, "en points de pourcentage"));
+  const reperes = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1], bande = Array.from({ length: 41 }, (_, i) => degrade(i / 20 - 1)).join(",");
+  return el("div", { class: "echelle suite" },
+    el("div", { class: "degrade", style: `background:linear-gradient(90deg,${bande})` }, reperes.map((p) => { const v = p * max, n = Number.isInteger(Math.round(v * 1e4) / 100) ? 0 : 1; return el("i", { style: peindre(degrade(p)).split(";")[1] }, p ? points(v, n) : "0"); })),
+    el("b", {}, gauche), el("small", {}, "en points de pourcentage"), el("b", {}, droite));
 };
 // La légende des quantités : du gris au jaune.
 const echelleQuantite = (peu = "peu", beaucoup = "beaucoup") => el("div", { class: "echelle" }, el("b", {}, peu), [GRIS, ...JAUNES].map((c) => el("span", { style: peindre(c) })), el("b", {}, beaucoup));
@@ -250,7 +256,7 @@ function zones({ points: lot, visible, quoi = "unité" }) {
     // Quand on cherche, seules les images trouvées restent. Les axes et les places ne bougent pas.
     for (const { p, vx, vy, x, y } of poses.filter(({ p }) => !visible || visible(p))) {
       const infos = { "data-aide": `${p.nom}\nUsage : ${pourcent(p.x, 1)}\n${points(p.y)} points de combats gagnés`, onclick: () => { location.hash = p.lien; } };
-      if (Math.hypot(x - vx, y - vy) > 6) svg.append(el("line", { x1: vx, y1: vy, x2: x, y2: y, class: "trait" }), el("circle", { cx: vx, cy: vy, r: 3, fill: p.y >= 0 ? BLEUS[2] : ROUGES[2] }));
+      if (Math.hypot(x - vx, y - vy) > 6) svg.append(el("line", { x1: vx, y1: vy, x2: x, y2: y, class: "trait" }), el("circle", { cx: vx, cy: vy, r: 3, fill: degrade(p.y >= 0 ? 0.9 : -0.9) }));
       svg.append(p.image ? el("image", { x: x - t / 2, y: y - t / 2, width: t, height: t, href: p.image, ...infos }) : el("text", { x, y: y + 4, "text-anchor": "middle", class: "nom-serie cible", ...infos }, p.nom));
     }
     boite.replaceChildren(svg);

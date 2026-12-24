@@ -15,7 +15,7 @@ PAGES.gears = async () => {
   const vues = {
     tableau: () => tableau([{ titre: "Gear", valeur: (g) => NOM_GEAR(g.cle), case: (g) => lienGear(g.cle) },
       { titre: "Victoires", n: true, valeur: (g) => g.victoires, case: (g) => pourcent(g.victoires, 1), aide: "La part des matchs gagnés quand il est dans le deck, et pas dans celui d'en face" }, { titre: "Marge", n: true, valeur: (g) => g.marge, case: (g) => "± " + virgule(g.marge * 100) },
-      { titre: "Écart", valeur: (g) => g.victoires, case: (g) => barreEcart(g.victoires - 0.5, max), aide: "La différence avec 50 % de victoires. À droite, en bleu : il fait gagner. À gauche, en rouge : il fait perdre" },
+      { titre: "Écart", valeur: (g) => g.victoires, case: (g) => barreEcart(g.victoires - 0.5, max), aide: "La différence avec 50 % de victoires. À droite, du bleu au vert : il fait gagner. À gauche, en rouge : il fait perdre" },
       { titre: "Usage", n: true, valeur: (g) => g.usage, case: (g) => pourcent(g.usage, 1), aide: "Sa part de tous les Gears portés dans les combats" },
       { titre: "Posé", n: true, valeur: (g) => g.posee, case: (g) => pourcent(g.posee), aide: "La part des matchs où il finit sur une unité, quand il est dans le deck" },
       { titre: "Survie", n: true, valeur: (g) => g.vivante, case: (g) => pourcent(g.vivante), aide: "La part des combats que son porteur finit en vie" },
@@ -57,7 +57,7 @@ PAGES.gear = async (cle) => {
       bloc("Où est son porteur", "La première ligne est en haut. « Ce qui gagne » compare les cases entre elles, à la même manche.", el("div", { class: "filtres" }, choix([["cases", "Ses places"], ["effet", "Ce qui gagne"]], mode, (v) => { mode = v; dessiner(); }, "Quoi montrer")), zone, legende),
       bloc("Manche par manche", "Quand il est donné, et les combats gagnés avec lui à cette manche.", [0, 1, 2, 3, 4].map((i) => el("div", { class: "ligne-barre", "data-aide": `Manche ${i + 1}\n${pourcent(g.manches[i])} de ses combats\n${pourcent(g.gagne_par_manche[i], 1)} de combats gagnés` }, "Manche " + (i + 1), barreEcart((g.gagne_par_manche[i] ?? 0.5) - 0.5, 0.15), el("span", {}, pourcent(g.gagne_par_manche[i]))))),
       bloc("Contre quelles unités", "Quand l'unité est dans le deck d'en face, par rapport à ce qu'on attendrait.", extremes(g.contre, 5, (i) => lienUnite(G.noms[i]), 0.06)),
-      bloc("Avec quel autre Gear", "Chaque deck a deux Gears. Bleu : les deux ensemble valent plus que prévu.", extremes(g.duos.map((v, i) => (i === moi ? null : v)), 10, (i) => lienGear(G.gears[i]), 0.05)),
+      bloc("Avec quel autre Gear", "Chaque deck a deux Gears. À droite : les deux ensemble valent plus que prévu.", extremes(g.duos.map((v, i) => (i === moi ? null : v)), 10, (i) => lienGear(G.gears[i]), 0.05)),
       bloc("Contre quel Gear", "Quand ce Gear est dans le deck d'en face.", extremes(g.duels.map((v, i) => (i === moi ? null : v)), 10, (i) => lienGear(G.gears[i]), 0.05)),
       bloc("Sur quelles cartes", "Par rapport à sa valeur moyenne.", extremes(g.cartes.map((v) => (v === null ? null : v - g.victoires)), 6, (i) => el("a", { href: "#cartes/" + encodeURIComponent(cartes[i].nom) }, cartes[i].nom), 0.1, (i) => `${cartes[i].nom}\n${pourcent(g.cartes[i], 1)} de victoires, ${cas(g.cartes_n[i])}`)))];
 };

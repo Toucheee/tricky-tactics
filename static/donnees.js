@@ -51,8 +51,8 @@ async function afficher() {
 
 // --- Vue d'ensemble -----------------------------------------------------------------------------
 
-// Du bleu clair (les meilleures) au rouge (les plus faibles), avec un gris au milieu.
-const RANGS = [["S", 0.07, BLEUS[3]], ["A", 0.025, BLEUS[2]], ["B", -0.025, "#a3adbb"], ["C", -0.07, ROUGES[3]], ["D", -9, ROUGES[2]]];
+// Du vert (les meilleures) au rouge (les plus faibles), en passant par le bleu.
+const RANGS = [["S", 0.07, degrade(1)], ["A", 0.025, degrade(0.7)], ["B", -0.025, degrade(0.35)], ["C", -0.07, degrade(-0.55)], ["D", -9, degrade(-1)]];
 
 function classement(unites) {
   const rangs = RANGS.map(([nom, seuil, c], i) => [nom, c, unites.filter((u) => u.victoires - 0.5 >= seuil && (i === 0 || u.victoires - 0.5 < RANGS[i - 1][1])).sort((a, b) => b.victoires - a.victoires)]);
@@ -108,12 +108,12 @@ PAGES.combos = async (mode = "duos") => {
       const sur = combos.duos.filter((d) => d.bonus !== null), tri = [...sur].sort((a, b) => b.bonus - a.bonus);
       const table = (l) => tableau([{ titre: "Duo", case: (d) => d.unites.map((i) => lienUnite(noms[i], " ")) }, { titre: "Bonus", n: true, valeur: (d) => d.bonus, case: (d) => points(d.bonus) },
         { titre: "Victoires", aide: "La part des matchs gagnés avec ces deux unités dans le deck", n: true, valeur: (d) => d.victoires, case: (d) => pourcent(d.victoires, 1) }, { titre: "Marge", n: true, valeur: (d) => -d.n, case: (d) => "± " + virgule(erreurType(d.victoires, d.n) * 100) }], l, { tri: 1, sens: l[0]?.bonus > 0 ? -1 : 1 });
-      return [el("p", { class: "aide" }, "Le bonus d'un duo : ses victoires quand les deux sont dans le deck, moins ce qu'on attendrait en additionnant la valeur de chacune. Bleu : elles s'entraident. Rouge : elles se gênent. Le chiffre est en points ; une case grise vaut presque zéro."),
+      return [el("p", { class: "aide" }, "Le bonus d'un duo : ses victoires quand les deux sont dans le deck, moins ce qu'on attendrait en additionnant la valeur de chacune. Du bleu au vert : elles s'entraident. Rouge : elles se gênent. Le chiffre est en points ; une case sans chiffre vaut presque zéro."),
         el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ titre: "Bonus de chaque duo", lignes: ordre, colonnes: ordre, enTete, max: 0.05, valeur: (i, j) => (i === j ? null : unites[ordre[i]].duos[ordre[j]]),
           aide: (i, j) => (i === j ? noms[ordre[i]] : `${noms[ordre[i]]} et ${noms[ordre[j]]}\nBonus : ${points(unites[ordre[i]].duos[ordre[j]])} points\n${pourcent(unites[ordre[i]].duos_v[ordre[j]], 1)} de victoires, ${cas(unites[ordre[i]].duos_n[ordre[j]])}`) }),
         echelle(0.05)), colonnes(bloc("Les meilleurs duos", null, table(tri.slice(0, 12))), bloc("Les duos à éviter", null, table(tri.slice(-12).reverse()))))];
     },
-    duels: () => [el("p", { class: "aide" }, "En ligne, ton unité. En colonne, celle d'en face. Bleu : ton unité fait mieux que prévu contre elle. Rouge : elle souffre."),
+    duels: () => [el("p", { class: "aide" }, "En ligne, ton unité. En colonne, celle d'en face. Du bleu au vert : ton unité fait mieux que prévu contre elle. Rouge : elle souffre."),
       matrice({ titre: "Chaque unité contre chaque unité", lignes: ordre, colonnes: ordre, enTete, max: 0.05, valeur: (i, j) => (i === j ? null : unites[ordre[i]].duels[ordre[j]]),
         aide: (i, j) => (i === j ? noms[ordre[i]] : `${noms[ordre[i]]} contre ${noms[ordre[j]]}\nÉcart : ${points(unites[ordre[i]].duels[ordre[j]])} points\n${pourcent(unites[ordre[i]].duels_v[ordre[j]], 1)} de victoires, ${cas(unites[ordre[i]].duels_n[ordre[j]])}`) }), echelle(0.05)],
     trios: () => {
@@ -124,8 +124,7 @@ PAGES.combos = async (mode = "duos") => {
     },
     gears: () => {
       const cles = G.gears, combosGears = essais.unites.flatMap((l, u) => l.map((x, g) => ({ ...x, u, g }))).sort((a, b) => b.effet - a.effet);
-      const table = (l, sens) => tableau([{ titre: "Combo", case: (x) => versEssai(x.u, x.g, portrait(noms[x.u]), imageGear(cles[x.g]), `${NOM_GEAR(cles[x.g])} sur ${noms[x.u]}`) }, { titre: "Effet", aide: "Les combats gagnés en plus, sur 100", n: true, valeur: (x) => x.effet, case: (x) => points(x.effet) },
-        { titre: "Sauvés", aide: "Combats perdus sans lui, gagnés avec", n: true, valeur: (x) => x.sauves, case: (x) => pourcent(x.sauves, 1) }, { titre: "Gâchés", aide: "Combats gagnés sans lui, perdus avec", n: true, valeur: (x) => x.gaches, case: (x) => pourcent(x.gaches, 1) }], l, { tri: 1, sens });
+      const table = (l, sens) => tableau([{ titre: "Combo", case: (x) => versEssai(x.u, x.g, portrait(noms[x.u]), imageGear(cles[x.g]), `${NOM_GEAR(cles[x.g])} sur ${noms[x.u]}`) }, { titre: "Effet", aide: "Les combats gagnés en plus, sur 100", n: true, valeur: (x) => x.effet, case: (x) => points(x.effet) }], l, { tri: 1, sens });
       return [el("p", { class: "aide" }, "Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? " + nombre(essais.essais) + " essais, faits exprès sur toutes les unités. Clique sur une case pour le détail."),
         el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes: ordre, colonnes: cles, enTete: (x) => (typeof x === "number" ? enTete(x) : el("a", { href: "#gear/" + x, "data-aide": NOM_GEAR(x) }, imageGear(x, ""))), max: 0.2, valeur: (i, j) => essais.unites[ordre[i]][j].effet, clic: (i, j) => { location.hash = lienEssai(ordre[i], j); },
           aide: (i, j) => `${NOM_GEAR(cles[j])} sur ${noms[ordre[i]]}\n${aideEssai(essais.unites[ordre[i]][j])}` }), echelle(0.2)), colonnes(bloc("Les meilleurs combos", null, table(combosGears.slice(0, 15), -1)), bloc("Les combos à éviter", null, table(combosGears.slice(-15), 1))))];
@@ -148,7 +147,7 @@ PAGES.departs = async () => {
   const montrer = () => {
     const l = choisi.avec === "" ? paires : paires.filter((d) => d.unites.includes(+choisi.avec)), max = choisi.avec === "" ? 15 : 8;
     zone.replaceChildren(el("div", { class: "deux-tables" }, bloc("Les meilleurs départs", null, table(l, -1, max)), bloc("Les pires départs", null, table(l, 1, max))),
-      bloc("Avec quelle unité commencer ?", "L'écart compare la même unité au départ et gardée pour plus tard, dans un deck tiré au hasard. Bleu : mieux vaut commencer avec.",
+      bloc("Avec quelle unité commencer ?", "L'écart compare la même unité au départ et gardée pour plus tard, dans un deck tiré au hasard. À droite : mieux vaut commencer avec.",
         tableau([{ titre: "Unité", valeur: (d) => d.nom, case: (d) => lienUnite(d.nom) }, { titre: "Écart sur le match", n: true, valeur: (d) => d.match_ecart, case: (d) => points(d.match_ecart) },
           { titre: "", case: (d) => barreEcart(d.match_ecart, 0.08) }, { titre: "Écart sur la manche 1", n: true, valeur: (d) => d.manche1_ecart, case: (d) => points(d.manche1_ecart) },
           { ...colonne("match"), aide: "Quand elle est au départ" }, { ...colonne("manche1"), aide: "Quand elle est au départ" }], unites.map((u, i) => ({ ...u, nom: noms[i] })), { tri: 1 })));
