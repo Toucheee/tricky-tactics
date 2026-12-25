@@ -411,6 +411,8 @@ def page_statistiques(partie):
     version = zlib.crc32(b"".join((dossier / nom).read_bytes() for nom in ("general.json", "essais-gears.json")))
     page = {"partie": partie, "adresses": {"donnees": url_for("donnees_ia"), "kregg": url_for("ia")},
             "deck": lire_ia()["deck"], "dossier": url_for("static", filename="ia/donnees/"), "version": version,
+            "static": url_for("static", filename=""),
+            "vies": {nom: [f[cle] for cle in ("vie", "amelioration_vie", "mana_depart", "mana_max")] for nom, f in fiches.items()},
             "simulateur": url_for("simulateur"), "fiches": {nom: url_for("trickster", nom=nom) for nom in fiches},
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
             "plateaux": stockage.lire_json("cartes.json", {}), "officiel": stockage.lire_json("officiel.json", {}),

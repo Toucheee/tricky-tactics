@@ -82,11 +82,39 @@
   const maUnite = (nom) => e.unites.find((u) => u.nom === nom);
   const prix = (n) => creer("span", { className: "cout" }, String(n));
 
-  function pion(u, rouge) {
-    const p = creer("div", { className: "pion" + (rouge ? " rouge" : "") }, image(PAGE.images[u.nom], u.nom));
-    if (u.gear) p.append(image(PAGE.gears[u.gear].image, PAGE.gears[u.gear].nom, "gear-pose"));
-    p.append(creer("span", { className: "tiers" }, ...u.tiers.map((t) => image(PAGE.tiers[u.nom][t - 1], `Amélioration ${t}`))));
-    return p;
+  // L'arène en 3D, la même que dans le simulateur (voir arene/plateau.js). Elle charge à part : le match peut commencer sans l'attendre.
+  let scene = null, arene = null, zonesVues = [], caseVue = null, matchVu = null, mancheVue = 0;
+  const cadreVu = el("vu").parentNode;
+  import(PAGE.static + "arene/plateau.js").then((m) => {
+    arene = m;
+    scene = m.creerScene(cadreVu, el("vu"), { gear: (cle) => PAGE.gears[cle].image, symbole: (nom, n) => PAGE.tiers[nom][n - 1] });
+    peindre();
+  }).catch((erreur) => { console.error(erreur); message("Ton navigateur ne peut pas afficher l'arène en 3D. Essaie avec Chrome, Edge ou Firefox à jour.", true); });
+
+  // Ce qu'on voit sur le plateau : les unités, ce que tu tiens, et les cases où tu peux le poser.
+  function peindre() {
+    if (!scene || !e || !match) return;
+    const figurine = (u, camp, f) => ({ ...u, camp, cle: undefined, pv: f.pv, pv_max: f.pv, bouclier: 0, mana: f.mana ?? 0, mana_max: f.mana_max || 0 });
+    const unites = [...e.unites.map((u, i) => figurine(u, 0, e.fiches[i])), ...e.adverses.map((u, i) => figurine(u, 1, e.fiches_adverses[i]))];
+    const tenue = geste?.genre === "unite" ? maUnite(geste.nom) : null, carte = geste?.genre === "carte" && !maUnite(e.main[geste.place]) ? e.main[geste.place] : null;
+    const marques = arene.marquesDe(zonesVues), entourer = (u, couleur) => marques.push({ x: u.x, y: u.y, couleur, alpha: 1, vide: true });
+    if (carte || tenue?.neuve) {
+      for (const [x, y] of e.libres) marques.push({ x, y, couleur: "#4dff8a", alpha: 0.38 });
+      if (caseVue) {                            // la case visée, avec l'unité en transparence
+        const s = PAGE.stats[carte || tenue.nom], modele = tenue || { nom: carte, tiers: [], gear: null };
+        marques.push({ x: caseVue[0], y: caseVue[1], couleur: "#ffe23a", alpha: 0.95 });
+        unites.push({ ...figurine(modele, 0, tenue ? e.fiches[e.unites.indexOf(tenue)] : { pv: s.vie, mana: s.mana_depart, mana_max: s.mana_max }), x: caseVue[0], y: caseVue[1], cle: "tenue", pale: true });
+      }
+    }
+    for (const u of e.unites) {
+      if (geste?.genre === "gear" ? !u.gear : u === tenue) entourer(u, arene.JAUNE);
+      else if (u.neuve && !relecture) entourer(u, arene.VERT);            // elle peut encore changer de case
+    }
+    if (geste?.genre === "adverse") { const u = e.adverses.find((v) => v.nom === geste.nom); if (u) entourer(u, arene.JAUNE); }
+    const autre = matchVu !== match;
+    scene.montrer({ terrain: PAGE.cartes[match.carte], unites, marques }, autre);
+    if (!relecture && !e.fini && !el("vu").hidden && (autre || mancheVue !== e.manche)) { mancheVue = e.manche; arene.annoncerManche(cadreVu, e.manche); }
+    matchVu = match;
   }
 
   // La portée et les effets de ce que tu tiens. survol : la case où tu passes la souris.
@@ -102,27 +130,24 @@
     if (u && survol) u = { ...u, x: survol[0], y: survol[1] };
     const zones = u ? portees(u, PAGE.cartes[match.carte], PAGE.portees[u.nom], toutes.filter((v) => v.nom !== u.nom || v.camp !== u.camp)) : [];
     montrerPortees((x, y) => el("vu").rows[y].cells[x], el("legende-portees"), zones, u ? u.nom : "");
+    zonesVues = zones; caseVue = survol || null;
+    peindre();
   }
 
   function plateau() {
     const tenue = geste && geste.genre === "unite" ? maUnite(geste.nom) : null;
     const poser = geste && (geste.genre === "carte" ? !maUnite(e.main[geste.place]) : tenue && tenue.neuve);
-    el("vu").tBodies[0].replaceChildren(...PAGE.cartes[match.carte].map((ligne, y) => creer("tr", {}, ...[...ligne].map((c, x) => {
+    el("vu").tBodies[0].replaceChildren(...PAGE.cartes[match.carte].map((ligne, y) => creer("tr", {}, ...[...ligne].map((_, x) => {
       const td = creer("td");
       td.dataset.nom = nomCase(x, y);
       const b = creer("button", { type: "button", onclick: () => cliquer(x, y) });
-      if (c !== ".") b.innerHTML = `<svg class="terrain" aria-hidden="true"><use href="#t-${c}"/></svg>`;
       const mienne = e.unites.find((u) => u.x === x && u.y === y), adverse = e.adverses.find((u) => u.x === x && u.y === y);
-      if (mienne) b.append(pion(mienne, false));
-      if (adverse) b.append(pion(adverse, true));
       const libre = e.libres.some(([a, d]) => a === x && d === y);
       b.disabled = !mienne && !adverse && !(poser && libre);
       if (poser && libre) {
-        td.className = "libre";
         b.onpointerenter = () => voirPortees([x, y]);
         b.onpointerleave = () => voirPortees();
       }
-      if (mienne && geste && (geste.genre === "gear" ? !mienne.gear : geste.genre === "unite" && geste.nom === mienne.nom)) td.className = "libre";
       b.setAttribute("aria-label", mienne ? mienne.nom : adverse ? `${adverse.nom} adverse` : nomCase(x, y));
       td.append(b);
       return td;
@@ -141,7 +166,9 @@
   }
 
   function coeurs(boite, n) {
-    boite.replaceChildren(...[0, 1, 2].map((i) => creer("i", { className: i < n ? "" : "perdu-coeur" }, "♥")));
+    const avant = Number(boite.dataset.reste ?? n);              // un cœur perdu depuis la dernière fois se brise
+    boite.replaceChildren(...[0, 1, 2].map((i) => creer("i", { className: i < n ? "" : "perdu-coeur" + (i < avant ? " se-brise" : "") }, "♥")));
+    boite.dataset.reste = n;
     boite.setAttribute("aria-label", `${Math.max(0, n)} cœurs`);
   }
   function bandeaux() {
@@ -190,6 +217,7 @@
     bouton.lastChild.textContent = plateau ? "Revenir au plateau" : "Revenir au dernier combat";
     el("vu").hidden = true;
     el("film").hidden = false;
+    arene?.retirerFin(el("scene"));              // la bannière de fin cacherait le combat
     lancerFilm(n);
     message(`Le combat de la manche ${n + 1}.`);
   }
@@ -223,6 +251,7 @@
     bandeaux();
   }
 
+  let cartesVues = [], relancesVues = 0, mancheCartes = 0;      // les cartes de la dernière fois
   function montrer() {
     finRevue();
     el("film").hidden = true;
@@ -235,12 +264,16 @@
     el("info-adverse").textContent = e.manche > 1 ? "dernier combat" : "troupes de départ";
     plateau();
 
+    // Comme dans le jeu, une carte neuve arrive de dos et se retourne, l'une après l'autre. Une relance les change toutes.
+    const relancees = e.relances < relancesVues && mancheCartes === e.manche, neuves = e.main.map((nom, i) => relancees || nom !== cartesVues[i]);
+    [cartesVues, relancesVues, mancheCartes] = [e.main, e.relances, e.manche];
     el("main").replaceChildren(...e.main.map((nom, place) => {
       if (!nom) return creer("span", { className: "vide" }, creer("small", {}, "vide"));
       const posee = maUnite(nom), trop = PAGE.couts[nom] > e.energie, plein = posee && !e.possibles[nom].length;
       const b = creer("button", { type: "button", disabled: trop || plein, onclick: () => { geste = geste && geste.place === place ? null : { genre: "carte", place }; montrer(); } },
         image(PAGE.images[nom], PAGE.images[nom] ? "" : nom), prix(PAGE.couts[nom]), creer("small", {}, nom), creer("small", { className: "aide" }, plein ? (posee.tiers.length < 2 ? "rien de débloqué" : "au maximum") : trop ? "trop cher" : posee ? "améliorer" : "poser"));
       b.setAttribute("aria-pressed", String(Boolean(geste && geste.place === place)));
+      if (neuves[place]) { b.classList.add("retournee"); b.style.setProperty("--rang", place); }
       return b;
     }));
 
@@ -396,11 +429,12 @@
     bandeaux();
     el("info-adverse").textContent = "";
     message("");
+    arene?.annoncerFin(el("scene"), e.gagnant === 0 ? "Victory!" : e.gagnant === 1 ? "Defeat!" : "Draw", Math.max(0, e.coeurs));
     el("apres").replaceChildren(
       creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "Kregg gagne le match." : "Match nul."),
       creer("p", { className: "aide" }, "Son deck :"),
       creer("div", { className: "deck-fin" }, ...match.kregg.unites.map((nom) => image(PAGE.images[nom], nom)), ...match.kregg.gears.map((g) => image(PAGE.gears[g].image, PAGE.gears[g].nom, "gear-fin"))),
-      boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: () => { el("partie").hidden = true; preparer(); } }));
+      boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: () => { arene?.retirerFin(el("scene")); el("partie").hidden = true; preparer(); } }));
   }
 
   // choix : { carte, toi: { unites, gears }, kregg: { unites, gears }, cartes }, donné par avant-match.js

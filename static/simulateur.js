@@ -5,7 +5,6 @@
   const el = (id) => document.getElementById(id);
   const PLEINES = "HREJX";               // cases où on ne peut rien poser
   const CHRONO = 30000;
-  const POLICE = '"Lilita One", Verdana, sans-serif';
 
   // Combats proposés à la première visite. Les trois « filmés » viennent des vidéos.
   const u = (nom, camp, x, y, tiers = [], gear = null) => ({ nom, camp, x, y, tiers, gear });
@@ -144,19 +143,12 @@
   const caseEn = (x, y) => boutonsCases[y * 5 + x];
   boutonsCases.forEach((b) => { b.dataset.nom = nomCase(+b.dataset.x, +b.dataset.y); });
 
-  function dessinerTerrain(b, lettre) {
-    if (b.dataset.lettre === lettre) return;
-    b.dataset.lettre = lettre;
-    b.innerHTML = lettre === "." ? "" : `<svg class="terrain" aria-hidden="true"><use href="#t-${lettre}"/></svg>`;
-  }
-
   function actualiser() {
     arreter();
     el("carte").value = carte;
     el("miroir").setAttribute("aria-pressed", String(miroir));
     plan().forEach((ligne, y) => [...ligne].forEach((lettre, x) => {
       const b = caseEn(x, y), e = uniteEn(x, y);
-      dessinerTerrain(b, lettre);
       b.className = e ? "prise" : "";
       b.setAttribute("aria-label", `${nomCase(x, y)} : ` +
         (e ? `${e.nom} ${e.camp ? "adverse" : "à toi"}` : lettre === "." ? "vide" : PAGE.terrains[lettre]));
@@ -195,8 +187,9 @@
   }
 
   function montrerPortee() {
-    const zones = choisie && !combat ? portees(choisie, lignes(), PAGE.stats[choisie.nom].portee, equipes) : [];
-    montrerPortees(caseEn, el("legende-portees"), zones, choisie ? choisie.nom : "");
+    const vue = enMain?.visee || choisie;        // celle qu'on tient au-dessus d'une case, sinon celle qu'on a choisie
+    zonesVues = vue && !combat ? portees(vue, lignes(), PAGE.stats[vue.nom].portee, equipes.filter((e) => e !== enMain?.unite)) : [];
+    montrerPortees(caseEn, el("legende-portees"), zonesVues, vue ? vue.nom : "");
   }
 
   // La fiche de l'unité choisie : améliorations et Gear.
@@ -235,13 +228,14 @@
       if (b.id === "retirer") return retirer(unite);
       if (b.id === "arrivee") unite.neuve = !unite.neuve;
       if (b.dataset.tier) basculerTier(unite, Number(b.dataset.tier));
-      if (b.dataset.gear) unite.gear = unite.gear === b.dataset.gear ? null : b.dataset.gear;
+      if (b.dataset.gear) { unite.gear = unite.gear === b.dataset.gear ? null : b.dataset.gear; vieDe(unite).change = performance.now(); }
     });
     const memeBouton = el("choisie").querySelector(repere);
     if (memeBouton) memeBouton.focus();
   });
 
   function basculerTier(unite, n) {
+    vieDe(unite).change = performance.now();
     if (!unite.tiers.includes(n) && prete !== null && match.main[prete] === unite.nom && !unite.camp) { match.main[prete] = null; prete = null; }   // la carte est utilisée
     unite.tiers = unite.tiers.includes(n) ? unite.tiers.filter((m) => m !== n) : [...unite.tiers, n].sort();
   }
@@ -278,6 +272,7 @@
       if (prete !== null && match.main[prete] === nom && !choisie.camp) { choisie.neuve = true; match.main[prete] = null; armee = null; }   // achetée depuis la main
       prete = null;
       equipes.push(choisie);
+      vieDe(choisie).pose = performance.now();
     });
     viderRecherche();                           // l'unité cherchée est posée : toute la liste revient
   }
@@ -288,6 +283,7 @@
       const autre = uniteEn(x, y);
       if (autre) { autre.x = unite.x; autre.y = unite.y; autre.camp = campDe(autre.y); }
       unite.x = x; unite.y = y; unite.camp = campDe(y);
+      vieDe(unite).pose = performance.now(); if (autre) vieDe(autre).pose = performance.now();
       choisie = unite;
     });
   }
@@ -359,7 +355,19 @@
       document.body.append(glisse);
     }
     glisse.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    tenir(e.clientX, e.clientY);
   });
+  // Au-dessus de l'arène, on tient la figurine elle-même : la case visée s'allume, avec ce que l'unité pourra atteindre de là.
+  let enMain = null;
+  function tenir(cx, cy) {
+    const p = P?.sous(cx, cy), dedans = Boolean(p), avant = enMain?.visee, modele = prise.unite || { nom: prise.nom, tiers: [], gear: null };
+    const x = dedans ? Math.floor(p[0]) : -1, y = dedans ? Math.floor(p[1]) : -1;
+    const bonne = x >= 0 && x < 5 && y >= 0 && y < 8 && !PLEINES.includes(lignes()[y][x]) && (prise.carte ? campDe(y) === prise.carte.camp : true) && (prise.unite || !uniteEn(x, y));
+    enMain = dedans ? { unite: prise.unite, nom: modele.nom, tiers: modele.tiers, gear: modele.gear, x: p[0] - 0.5, y: p[1] - 0.5, visee: bonne ? { ...modele, x, y, camp: campDe(y) } : null } : null;
+    glisse.style.visibility = dedans ? "hidden" : "";
+    if (avant?.x !== enMain?.visee?.x || avant?.y !== enMain?.visee?.y) montrerPortee();
+    if (P?.calme) dessiner();
+  }
   function lacher(e) {
     if (glisse) {
       ignorerClic = true;
@@ -371,7 +379,9 @@
         prise.carte ? poserCarte(prise.carte, x, y) : prise.nom ? poser(prise.nom, x, y) : deplacer(prise.unite, x, y);
       }
     }
-    prise = glisse = null;
+    const tenait = enMain;
+    prise = glisse = enMain = null;
+    if (tenait) { montrerPortee(); dessiner(); }
   }
   document.addEventListener("pointerup", lacher);
   document.addEventListener("pointercancel", lacher);
@@ -547,7 +557,7 @@
     el("verdict").innerHTML = '<p class="aide">Lance le combat pour voir qui gagne.</p>';
     el("journal").querySelector("ol").textContent = "";
   }
-  function revenir() { actualiser(); }
+  function revenir() { (combat && t >= combat.duree ? tirerRideau : (f) => f())(actualiser); }
   el("retour").addEventListener("click", revenir);
   el("temps").addEventListener("input", (e) => {
     if (!combat) return;
@@ -569,7 +579,8 @@
   // Rejoue le journal depuis le début jusqu'à l'instant « quand ».
   // C'est rapide, et ça permet d'avancer ou de reculer sans rien casser.
   function etatA(quand) {
-    const e = { unites: new Map(), tirs: [], zones: [], miels: new Map(), textes: [], terrain: lignes().map((l) => [...l]), touche: {} };
+    const e = { unites: new Map(), tirs: [], zones: [], miels: new Map(), textes: [], terrain: lignes().map((l) => [...l]), touche: {}, casses: [] };
+    const tourner = (a, dx, dy, q) => { if (dx || dy) a.regard = { avant: a.regard ? a.regard.vers : null, vers: [dx, dy], q }; };
     const ajouter = (f, ne) => e.unites.set(f.id, { ...f, bouclier: 0, x0: f.x, y0: f.y, t0: -1, d0: 1, ne, mort: null, effets: {}, attaque: null,
       inflige: 0, recu: 0, soigne: 0, elim: 0, frappe: -9999 });
     combat.unites.forEach((f) => ajouter(f, -9999));
@@ -581,26 +592,28 @@
         case "saut": case "roule": case "recule": case "teleporte":
           // Arrêté en pleine roulade : il repart d'où il en était, pas de l'arrivée prévue.
           if (a.saut === "roule" && q < a.t0 + a.d0) { const fait = (q - a.t0) / a.d0; Object.assign(a, { x: a.x0 + (a.x - a.x0) * fait, y: a.y0 + (a.y - a.y0) * fait }); }
+          if (genre !== "recule") tourner(a, l[3] - a.x, l[4] - a.y, genre === "saut" ? q + Math.max(0, l[5] - 480) : q);
           Object.assign(a, { x0: a.x, y0: a.y, x: l[3], y: l[4], t0: q, d0: l[5], saut: genre }); break;
-        case "attaque": a.attaque = { t: q, x: l[3], y: l[4], elan: l[5] }; break;
+        case "attaque": tourner(a, l[3] - a.x, l[4] - a.y, q); a.attaque = { t: q, x: l[3], y: l[4], elan: l[5] }; break;
         case "charge": a.charge = { t: q, d: l[3] }; break;
         case "pv": {
           const change = l[3] + l[5] - a.pv - a.bouclier, source = e.unites.get(l[7]);
-          if (l[6] < 0) { a.recu -= Math.min(0, change); a.frappe = q; if (source) source.inflige -= Math.min(0, change); }
+          if (l[6] < 0) { a.recu -= Math.min(0, change); a.frappe = q; a.couleurCoup = COUPS[source?.nom]; if (source) source.inflige -= Math.min(0, change); }
           else if (l[6] > 0 && source && l[4] === a.pv_max) source.soigne += Math.max(0, change);
+          if (l[6] > 0) a.soin = q;
           a.pv = l[3]; a.pv_max = l[4]; a.bouclier = l[5];
-          if (l[6]) e.textes.push({ q, x: a.x, y: a.y, texte: String(Math.abs(l[6])), couleur: l[6] < 0 ? "#ffd94a" : "#7dff7a", taille: 0.24, decalage: (id * 7 % 5 - 2) * 0.09 });
+          if (l[6]) e.textes.push({ q, x: a.x, y: a.y, texte: (l[6] > 0 ? "+" : "") + Math.abs(l[6]), couleur: l[6] < 0 ? "#ffd21e" : "#6dff5a", taille: 0.27 + Math.min(0.17, Math.abs(l[6]) / 90), decalage: (id * 7 % 5 - 2) * 0.09 });
           break;
         }
         case "mana": a.mana = l[3]; break;
         case "effet": a.effets[l[3]] = l[4]; break;
         case "fin_effet": delete a.effets[l[3]]; break;
         case "mot": e.textes.push({ q, x: a.x, y: a.y, texte: l[3], couleur: "#5fe0ff", taille: 0.27, decalage: 0, mot: true }); break;
-        case "mort": a.mort = q; if (e.unites.get(l[3]) && e.unites.get(l[3]).camp !== a.camp) e.unites.get(l[3]).elim++; break;
-        case "tir": e.tirs.push({ q, x0: l[3], y0: l[4], x1: l[5], y1: l[6], d: Math.max(1, l[7]), genre: l[8] }); break;
+        case "mort": { const k = e.unites.get(l[3]), dx = k ? a.x - k.x : 0, dy = k ? a.y - k.y : 0, n = Math.hypot(dx, dy); a.mort = q; a.envol = n ? [dx / n, dy / n] : null; } if (e.unites.get(l[3]) && e.unites.get(l[3]).camp !== a.camp) e.unites.get(l[3]).elim++; break;
+        case "tir": e.tirs.push({ q, x0: l[3], y0: l[4], x1: l[5], y1: l[6], d: Math.max(1, l[7]), genre: l[8], nom: [...e.unites.values()].find((v) => v.x === l[3] && v.y === l[4] && v.mort === null)?.nom }); break;
         case "zone": e.zones.push({ q, genre: l[2], cases: l[3], d: l[4] }); break;
         case "miel": e.miels.set(l[2], { cases: l[3], fin: l[4] }); break;
-        case "terrain": if (l[4] <= 0) e.terrain[l[3]][l[2]] = "."; else e.touche[l[2] + "," + l[3]] = q; break;
+        case "terrain": if (l[4] <= 0) { e.casses.push({ q, x: l[2], y: l[3], couleur: DEBRIS[e.terrain[l[3]][l[2]]] || "#9aa5b5" }); e.terrain[l[3]][l[2]] = "."; } else e.touche[l[2] + "," + l[3]] = q; break;
         case "obstacle": e.terrain[l[5]][l[4]] = e.terrain[l[3]][l[2]]; e.terrain[l[3]][l[2]] = "."; break;
         case "fin_du_temps": e.finTemps = q; break;
       }
@@ -614,10 +627,14 @@
   function demiTour(e) {
     for (const a of e.unites.values()) {
       Object.assign(a, { x: 4 - a.x, y: 7 - a.y, x0: 4 - a.x0, y0: 7 - a.y0 });
+      a.demi = true;
       if (a.attaque) a.attaque = { ...a.attaque, x: 4 - a.attaque.x, y: 7 - a.attaque.y };
+      if (a.regard) a.regard = { ...a.regard, avant: a.regard.avant && a.regard.avant.map((n) => -n), vers: a.regard.vers.map((n) => -n) };
+      if (a.envol) a.envol = a.envol.map((n) => -n);
     }
     const cases = (l) => l.map(([x, y]) => [4 - x, 7 - y]);
     e.tirs.forEach((s) => Object.assign(s, { x0: 4 - s.x0, y0: 7 - s.y0, x1: 4 - s.x1, y1: 7 - s.y1 }));
+    e.casses.forEach((c) => { c.x = 4 - c.x; c.y = 7 - c.y; });
     e.zones.forEach((z) => { z.cases = cases(z.cases); });
     e.miels.forEach((m) => { m.cases = cases(m.cases); });
     e.textes.forEach((n) => { n.x = 4 - n.x; n.y = 7 - n.y; });
@@ -627,128 +644,36 @@
   }
 
   // ---------------------------------------------------------------- Dessin
-  const toile = el("dessin"), ctx = toile.getContext("2d");
-  const images = {};
-  function photo(src) {
-    if (!src) return null;
-    if (!images[src]) { images[src] = new Image(); images[src].onload = () => { if (!joue) dessiner(); }; images[src].src = src; }
-    return images[src].complete && images[src].naturalWidth ? images[src] : null;
-  }
-  const ICONES = { vitesse: "speed", vitesse_attaque: "speed", defense: "defense", degats: "degats", invisible: "invisible", inarretable: "unstoppable",
-    etourdi: "stun", enracine: "root", provoque: "taunt", desarme: "disarm", sans_soin: "anti_heal", lent: "slow", maudit: "hex", brulure: "burn" };
-  const ZONES = { taunt: "220,50,60", bombe: "255,140,40", racines: "90,190,70", explosion: "255,110,30", secousse: "255,208,60", trou: "120,50,190" };
+  // L'arène, les personnages, leurs gestes et les barres de vie : voir le dossier arene. Ici, on dit seulement ce qu'il faut montrer.
+  let P;                                        // le plateau : undefined tant qu'il charge, null si l'appareil ne sait pas faire de 3D
+  let marquesDe, JAUNE, ctx, ecran, largeur, ecrire, fleche, vignette;
+  let zonesVues = [];                           // ce que l'unité choisie peut atteindre (portees.js)
   const initiales = (nom) => nom.split(" ").map((m) => m[0]).join("");
   // Le petit Strawman n'a pas d'image à lui : celle de son Gear.
   const imageDe = (nom) => (nom === "Strawman" ? PAGE.gears.strawman.image : PAGE.unites[nom]?.image);
-  const doux = (p) => 1 - (1 - p) * (1 - p);
-  let C = 60;                                  // taille d'une case en pixels
-
-  function taille() {
-    C = el("plateau").clientWidth / 5;
-    const r = Math.min(2, window.devicePixelRatio || 1);
-    toile.width = Math.round(C * 5 * r); toile.height = Math.round(C * 8 * r);
-    ctx.setTransform(r, 0, 0, r, 0, 0);
-    dessiner();
-  }
-
-  function ecrire(texte, x, y, px, couleur) {
-    ctx.font = `${px}px ${POLICE}`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    ctx.lineWidth = px / 4.5; ctx.strokeStyle = "#0a0c10"; ctx.strokeText(texte, x, y);
-    ctx.fillStyle = couleur; ctx.fillText(texte, x, y);
-  }
-
-  function dessinerUnite(a) {
-    let x = a.x, y = a.y, haut = 0, alpha = a.pale ? 0.6 : 1, grand = 1;
-    if (combat) {
-      const p = Math.min(1, (t - a.t0) / a.d0);
-      if (a.t0 >= 0 && p < 1) {
-        const q = a.saut === "teleporte" ? 1 : doux(p);
-        x = a.x0 + (a.x - a.x0) * q; y = a.y0 + (a.y - a.y0) * q;
-        if (a.saut === "saut") haut = Math.sin(p * Math.PI) * 0.22;
-        if (a.saut === "teleporte") alpha = p;
-      }
-      if (a.attaque) {             // petit recul, puis élan vers la cible
-        const q = (t - a.attaque.t) / a.attaque.elan, dx = a.attaque.x - a.x, dy = a.attaque.y - a.y, n = Math.hypot(dx, dy) || 1;
-        const force = q < 0.75 ? -0.08 * q : q < 1 ? -0.06 + (q - 0.75) * 4 * 0.3 : q < 1.5 ? 0.24 * (1.5 - q) * 2 : 0;
-        x += dx / n * force; y += dy / n * force;
-      }
-      if (a.charge && t < a.charge.t + a.charge.d) x += Math.sin(t / 18) * 0.03;
-      if (a.mort !== null) alpha *= Math.max(0, 1 - (t - a.mort) / 350);
-      if (a.effets.invisible > t) alpha *= 0.4;
-      grand = Math.min(1, 0.3 + (t - a.ne) / 300);
-    }
-    if (alpha <= 0) return;
-    const cx = (x + 0.5) * C, cy = (y + 0.5) * C;
-    ctx.globalAlpha = alpha;
-    // Le socle : bleu pour toi, rouge pour l'adversaire. Façon jeu : une simple ombre.
-    ctx.beginPath(); ctx.ellipse(cx, cy + C * 0.33, C * 0.36, C * 0.13, 0, 0, 7);
-    ctx.fillStyle = jeu ? "rgba(20, 35, 45, .38)" : a.camp ? "#c22747" : "#2f7ee0"; ctx.fill();
-    if (!jeu) { ctx.lineWidth = C * 0.03; ctx.strokeStyle = "#0a0c10"; ctx.stroke(); }
-    const infos = PAGE.unites[a.nom], src = (jeu && infos && infos.rendu) || imageDe(a.nom), im = photo(src);
-    const cote = C * (jeu ? 0.86 : 0.8) * grand, haute = cy - haut * C - cote / 2 + C * 0.04;
-    if (im && a.nom === "Strawman") { const k = cote / Math.max(im.naturalWidth, im.naturalHeight), l = im.naturalWidth * k, h = im.naturalHeight * k; ctx.drawImage(im, cx - l / 2, haute + (cote - h) / 2, l, h); }
-    else if (im) ctx.drawImage(im, cx - cote / 2, haute, cote, cote);
-    else {
-      ctx.fillStyle = a.nom === "Skeleton" ? "#d8dbe0" : "#2f8a45";
-      ctx.fillRect(cx - cote * 0.3, haute + cote * 0.22, cote * 0.6, cote * 0.62);
-      ecrire(initiales(a.nom), cx, haute + cote * 0.55, C * 0.24, "#fff");
-    }
-    if (combat && t - a.frappe < 110 && a.frappe > 0) {   // éclair blanc quand elle est touchée
-      ctx.globalAlpha = alpha * 0.55; ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.arc(cx, haute + cote / 2, cote * 0.36, 0, 7); ctx.fill(); ctx.globalAlpha = alpha;
-    }
-    // Barre de vie, bouclier et mana.
-    const l = C * 0.72, h = Math.max(5, C * 0.09), bx = cx - l / 2, by = (y + 0.03) * C - haut * C;
-    const plein = Math.max(a.pv_max, a.pv + a.bouclier);
-    ctx.fillStyle = "#0a0c10"; ctx.fillRect(bx - 1.5, by - 1.5, l + 3, h + 3 + (a.mana_max ? h * 0.7 : 0));
-    ctx.fillStyle = (jeu && tourne ? !a.camp : a.camp) ? (jeu ? "#e0262d" : "#ff4a5e") : "#5fe04f"; ctx.fillRect(bx, by, l * a.pv / plein, h);
-    ctx.fillStyle = "#fff"; ctx.fillRect(bx + l * a.pv / plein, by, l * a.bouclier / plein, h);
-    if (a.mana_max) { ctx.fillStyle = "#26c9dc"; ctx.fillRect(bx, by + h + 1, l * a.mana / a.mana_max, h * 0.6); }
-    // Symboles des améliorations en bas : T1 à gauche, T2 au milieu, T3 à droite. Gear à gauche, comme dans le jeu.
-    if (jeu) {                     // un losange : gris sans amélioration, bleu avec une, doré avec deux
-      const lx = bx - C * 0.05, ly = by + h / 2, r = C * 0.1;
-      ctx.beginPath(); ctx.moveTo(lx, ly - r); ctx.lineTo(lx + r, ly); ctx.lineTo(lx, ly + r); ctx.lineTo(lx - r, ly); ctx.closePath();
-      ctx.fillStyle = ["#4b5058", "#8fb4ff", "#ffc021"][a.tiers.length]; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#0a0c10"; ctx.stroke();
-    } else a.tiers.forEach((n) => {
-      const capacite = PAGE.unites[a.nom].capacites.find((c) => c.nom === "T" + n), im = photo(capacite && capacite.image);
-      const ct = C * 0.28, tx = cx + (n - 2) * C * 0.33, ty = cy + C * 0.35;
-      ctx.fillStyle = "#0a0c10"; ctx.fillRect(tx - ct / 2 - 1.5, ty - ct / 2 - 1.5, ct + 3, ct + 3);
-      if (im) ctx.drawImage(im, tx - ct / 2, ty - ct / 2, ct, ct);
-      else ecrire("T" + n, tx, ty, C * 0.18, "#ffd04a");
+  import(PAGE.static + "arene/plateau.js").then((m) => {
+    P = m.creerPlateau(el("cadre"), el("plateau"), {
+      gear: (cle) => PAGE.gears[cle].image, symbole: (nom, n) => PAGE.unites[nom].capacites.find((c) => c.nom === "T" + n)?.image,
+      effet: (nom) => PAGE.static + "img/effets-combat/" + nom + ".svg", redessiner: () => { if (!joue) dessiner(); },
     });
-    if (a.gear) {
-      const g = photo(PAGE.gears[a.gear].image);
-      if (g) { const cg = C * 0.34; ctx.drawImage(g, cx - C * 0.48, cy - C * (jeu ? 0.32 : 0.22), cg, cg * g.naturalHeight / g.naturalWidth); }
-    }
-    if (combat && a.mort === null) {
-      const actifs = [...new Set(Object.keys(a.effets).filter((n) => a.effets[n] > t).map((n) => ICONES[n]))];
-      const ci = C * 0.22;
-      actifs.forEach((n, i) => {
-        const ic = photo(PAGE.static + "img/effets-combat/" + n + ".svg");
-        if (ic) ctx.drawImage(ic, cx + C * 0.26, cy - C * 0.28 + i * ci * 0.95, ci, ci);
-      });
-    }
-    ctx.globalAlpha = 1;
-  }
+    ({ marquesDe, JAUNE } = m); ({ ctx, ecran, largeur, ecrire, fleche, vignette } = P);
+    P.vivre(dessiner, () => joue || (combat && !rideau));
+    P.taille();
+  }).catch((e) => {
+    P = null; console.error(e);
+    message("Ton navigateur ne peut pas afficher l'arène en 3D. Essaie avec Chrome, Edge ou Firefox à jour.", true);
+  });
 
-  function dessinerTir(s) {
-    const p = (t - s.q) / s.d;
-    if (p > 1) return;
-    const x = (s.x0 + (s.x1 - s.x0) * p + 0.5) * C, y0 = (s.y0 + (s.y1 - s.y0) * p + 0.5) * C;
-    const y = s.genre === "cloche" ? y0 - Math.sin(p * Math.PI) * C * 1.6 : y0;
-    const angle = Math.atan2(s.y1 - s.y0, s.x1 - s.x0);
-    const couleur = { cloche: "#ffffff", tir: "#fff3c4", chapeau: "#e23b3b", soin: "#7dff7a", feuille: "#64c93c", malediction: "#a35cff", fleche: "#fff" }[s.genre] || "#fff";
-    ctx.fillStyle = couleur; ctx.strokeStyle = "#0a0c10"; ctx.lineWidth = 2;
-    if (s.genre === "fleche") {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-      ctx.strokeStyle = "#0a0c10"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-C * 0.5, 0); ctx.lineTo(0, 0); ctx.stroke();
-      ctx.strokeStyle = couleur; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
-      return;
-    }
-    if (s.genre === "cloche") { ctx.globalAlpha = 0.3; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(x, y0, C * 0.1, C * 0.05, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.fillStyle = couleur; }
-    ctx.beginPath(); ctx.arc(x, y, C * (s.genre === "tir" ? 0.07 : 0.12), 0, 7); ctx.fill(); ctx.stroke();
-  }
+  // Ce qu'on retient de chaque unité posée, juste pour l'animer : quand elle est arrivée, quand elle a changé.
+  const vies = new WeakMap();
+  let numeroVie = 0;
+  function vieDe(unite) { if (!vies.has(unite)) vies.set(unite, { cle: "p" + ++numeroVie }); return vies.get(unite); }
+
+  const ICONES = { vitesse: "speed", vitesse_attaque: "speed", defense: "defense", degats: "degats", invisible: "invisible", inarretable: "unstoppable",
+    etourdi: "stun", enracine: "root", provoque: "taunt", desarme: "disarm", sans_soin: "anti_heal", lent: "slow", maudit: "hex", brulure: "burn" };
+  const DEBRIS = { H: "#2f8a5c", R: "#5f86d8", J: "#f0a522", X: "#e0203a", P: "#8a5a2c" };
+  // La couleur qui reste un instant sur l'unité touchée, selon qui l'a touchée (relevé sur les films).
+  const COUPS = { Leafblower: [0.5, 1, 0.4], Farmer: [0.5, 1, 0.4], "Frog Witch": [1, 0.55, 0.2], "Dart Thrower": [0.7, 0.5, 1], Hexcaster: [0.7, 0.4, 1], Lobber: [0.8, 0.7, 1] };
 
   // Où le Haymaker finira sa roulade. Même règle que « roulades » et « arriver » dans combat.py.
   function arriveeHaymaker(h) {
@@ -764,114 +689,118 @@
     }
     return [x, h.y];
   }
-  function dessinerArrivee(h) {
-    const [x, y] = arriveeHaymaker(h);
-    if (x === h.x && y === h.y) return;
-    const x0 = (h.x + 0.5) * C, y0 = (h.y + 0.5) * C, x1 = (x + 0.5) * C, y1 = (y + 0.5) * C;
-    const n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n, f = C * 0.14;
-    ctx.save();
-    ctx.strokeStyle = ctx.fillStyle = h.camp ? "#c22747" : "#1f5fb5"; ctx.lineWidth = 3;
-    ctx.globalAlpha = 0.22; ctx.fillRect(x * C + 4, y * C + 4, C - 8, C - 8); ctx.globalAlpha = 1;
-    ctx.setLineDash([7, 5]); ctx.strokeRect(x * C + 4, y * C + 4, C - 8, C - 8);
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * f, y1 - uy * f); ctx.stroke();
-    ctx.setLineDash([]); ctx.beginPath();
-    ctx.moveTo(x1 + ux * f, y1 + uy * f); ctx.lineTo(x1 - ux * f - uy * f, y1 - uy * f + ux * f); ctx.lineTo(x1 - ux * f + uy * f, y1 - uy * f - ux * f); ctx.fill();
-    ctx.restore();
+  // Ce qui change entre ton équipe et un coup de Kregg : la case entourée, et une flèche depuis l'ancienne case.
+  function changement(avant, a) {
+    const bouge = Boolean(avant) && (avant.x !== a.x || avant.y !== a.y);
+    return { bouge, neuf: !avant || bouge || avant.gear !== a.gear || avant.tiers.join() !== a.tiers.join() };
   }
 
-  // Entoure une unité qui arrive ou qui change, avec une flèche depuis son ancienne case.
-  function dessinerChangement(avant, a) {
-    const bouge = avant && (avant.x !== a.x || avant.y !== a.y);
-    if (avant && !bouge && avant.gear === a.gear && avant.tiers.join() === a.tiers.join()) return;
-    ctx.save();
-    ctx.strokeStyle = ctx.fillStyle = "#ffd04a"; ctx.lineWidth = 3;
-    ctx.strokeRect(a.x * C + 2, a.y * C + 2, C - 4, C - 4);
-    if (bouge) {
-      const x0 = (avant.x + 0.5) * C, y0 = (avant.y + 0.5) * C, x1 = (a.x + 0.5) * C, y1 = (a.y + 0.5) * C, n = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / n, uy = (y1 - y0) / n, f = C * 0.13;
-      const bx = x1 - ux * C * 0.4, by = y1 - uy * C * 0.4;
-      ctx.setLineDash([7, 5]); ctx.strokeRect(avant.x * C + 4, avant.y * C + 4, C - 8, C - 8);
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(bx - ux * f, by - uy * f); ctx.stroke();
-      ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(bx + ux * f, by + uy * f); ctx.lineTo(bx - ux * f - uy * f, by - uy * f + ux * f); ctx.lineTo(bx - ux * f + uy * f, by - uy * f - ux * f); ctx.fill();
-    }
-    ctx.restore();
+  // Une unité au début du combat, avec tous ses PV.
+  function debut(a) {
+    const s = PAGE.stats[a.nom], vie = s.vie + s.amelioration_vie * a.tiers.length;
+    return { ...a, pv: vie, pv_max: vie, bouclier: 0, mana: s.mana_depart, mana_max: a.nom === "Herbalist" && a.tiers.includes(1) ? 4 : s.mana_max, effets: {} };
   }
 
-  // Le meilleur coup de Kregg, par-dessus ton équipe : des flèches, les unités à poser en transparence, les améliorations et les Gears à mettre.
-  function dessinerConseil(debut) {
-    const miennes = equipes.filter((a) => !a.camp);
-    const vignette = (src, x, y, g) => {
-      const image = photo(src);
-      ctx.fillStyle = "#14181f"; ctx.fillRect(x, y, g, g); ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 2; ctx.strokeRect(x, y, g, g);
-      if (image) ctx.drawImage(image, x + 1, y + 1, g - 2, g - 2);
-    };
-    for (const a of conseil) {
-      const avant = miennes.find((b) => b.nom === a.nom);
-      if (!avant && !miennes.some((b) => b.x === a.x && b.y === a.y)) dessinerUnite({ ...debut(a), pale: true });
-      else if (!avant) vignette(imageDe(a.nom), a.x * C + 3, (a.y + 0.55) * C - 3, C * 0.45);      // celle qui est là doit d'abord partir
-      dessinerChangement(avant, a);
-      const neufs = avant ? a.tiers.filter((n) => !avant.tiers.includes(n)) : [];
-      if (neufs.length) ecrire("+" + neufs.map((n) => "T" + n).join(" "), (avant.x + 0.5) * C, (avant.y + 0.2) * C, C * 0.25, "#ffd04a");
-      if (avant && a.gear && a.gear !== avant.gear) {
-        const g = C * 0.36;
-        vignette(PAGE.gears[a.gear].image, (avant.x + 1) * C - g - 3, (avant.y + 1) * C - g - 3, g);
+  // Pendant le placement.
+  function dessinerPlacement(maintenant) {
+    const marques = [], miennes = equipes.filter((a) => !a.camp), figurer = (a) => ({ ...debut(a), ...(P.calme ? { cle: vieDe(a).cle } : vieDe(a)) });
+    const marquer = (x, y, couleur, alpha, vide) => marques.push({ x, y, couleur, alpha, vide });
+    let unites = (apercu ? [...equipes.filter((a) => a.camp), ...apercu] : equipes).map(figurer);
+    const plats = [];                            // ce qui se dessine par-dessus, une fois l'arène peinte
+    if (apercu) for (const a of apercu) {
+      const avant = miennes.find((b) => b.nom === a.nom), c = changement(avant, a);
+      if (c.neuf) marquer(a.x, a.y, JAUNE, 1, true);
+      if (c.bouge) { marquer(avant.x, avant.y, JAUNE, 0.6, true); plats.push(() => fleche(avant.x, avant.y, a.x, a.y, JAUNE, 0.4)); }
+    } else {
+      for (const h of equipes) if (h.nom === "Haymaker" && h !== enMain?.unite) {
+        const [x, y] = arriveeHaymaker(h), couleur = h.camp ? "#e0405a" : "#2f7ee0";
+        if (x !== h.x || y !== h.y) { marquer(x, y, couleur, 0.55); plats.push(() => fleche(h.x, h.y, x, y, couleur)); }
+      }
+      marques.push(...marquesDe(zonesVues));
+      if (enMain) {                              // l'unité tenue : ses cases en vert, la case visée en jaune, sa silhouette à l'ancienne place
+        if (enMain.visee) { const { x, y } = enMain.visee; marquer(x, y, "#ffe23a", 0.95); }
+        if (enMain.unite) unites = unites.map((a, i) => (equipes[i] === enMain.unite ? { ...a, pale: true } : a));
+        unites.push({ ...debut({ camp: 0, ...enMain, ...(enMain.visee || {}), x: enMain.x, y: enMain.y }), cle: "main", porte: true });
+      } else if (choisie) marquer(choisie.x, choisie.y, "#3dff8a", 1, true);
+      if (conseil) {
+        for (const a of conseil) {
+          const avant = miennes.find((b) => b.nom === a.nom), c = changement(avant, a), occupee = miennes.some((b) => b.x === a.x && b.y === a.y);
+          if (!avant && !occupee) unites.push({ ...debut(a), cle: "k" + a.nom, pale: true });
+          if (c.neuf) marquer(a.x, a.y, JAUNE, 1, true);
+          if (c.bouge) { marquer(avant.x, avant.y, JAUNE, 0.6, true); plats.push(() => fleche(avant.x, avant.y, a.x, a.y, JAUNE, 0.4)); }
+          if (!avant && occupee) plats.push(() => vignette(imageDe(a.nom), a.x + 0.28, a.y + 0.6, 0.42));     // celle qui est là doit d'abord partir
+          const neufs = avant ? a.tiers.filter((n) => !avant.tiers.includes(n)) : [];
+          if (neufs.length) plats.push(() => { const [x, y] = ecran(avant.x + 0.5, avant.y + 0.5, 0.75); ecrire("+" + neufs.map((n) => "T" + n).join(" "), x, y, largeur(avant.x, avant.y) * 0.27, JAUNE); });
+          if (avant && a.gear && a.gear !== avant.gear) plats.push(() => vignette(PAGE.gears[a.gear].image, avant.x + 0.8, avant.y + 0.75, 0.34));
+        }
+        for (const b of miennes) if (!conseil.some((a) => a.nom === b.nom)) plats.push(() => {       // à revendre
+          const [x, y] = ecran(b.x + 0.5, b.y + 0.5, 0.4), m = largeur(b.x, b.y) * 0.3;
+          ctx.strokeStyle = "#ff4d5e"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - m, y - m); ctx.lineTo(x + m, y + m); ctx.moveTo(x + m, y - m); ctx.lineTo(x - m, y + m); ctx.stroke();
+        });
       }
     }
-    for (const b of miennes) if (!conseil.some((a) => a.nom === b.nom)) {       // à revendre
-      const [x, y] = [b.x * C, b.y * C], m = C * 0.2;
-      ctx.strokeStyle = "#ff4d5e"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + m, y + m); ctx.lineTo(x + C - m, y + C - m); ctx.moveTo(x + C - m, y + m); ctx.lineTo(x + m, y + C - m); ctx.stroke();
+    P.placement({ terrain: plan(), unites, marques, plats }, maintenant);
+  }
+
+  // Pendant le combat.
+  function dessinerCombat() {
+    const { L, H } = P;
+    const e = tourne ? demiTour(etatA(t)) : etatA(t), unites = [...e.unites.values()];
+    for (const a of unites) { a.cle = "c" + a.id; a.gearImage = a.gear ? PAGE.gears[a.gear].image : null; }
+    ctx.clearRect(0, 0, P.L, P.H);
+    const lieux = P.arene.dessiner({ combat: true, terrain: e.terrain.map((l) => l.join("")), touche: e.touche, casses: e.casses, unites, tirs: e.tirs, zones: e.zones, miels: [...e.miels.values()] }, t, t);
+    [...unites].sort((a, b) => a.y - b.y).forEach((a) => { if (a.mort === null && lieux.has(a.cle)) P.barre(a, lieux.get(a.cle), { t, rouge: Boolean(tourne ? !a.camp : a.camp), icones: !jeu, effets: ICONES }); });
+    for (const n of e.textes) {
+      const p = (t - n.q) / (n.mot ? 1100 : 900);
+      if (p > 1) continue;
+      const cx = Math.max(0.4, Math.min(4.6, n.x + 0.5 + n.decalage)), [x, y] = ecran(cx, n.y + 0.5, n.mot ? 1.15 + p * 0.3 : 0.72 + p * 0.25), C = largeur(cx, n.y + 0.5);
+      ctx.globalAlpha = p < 0.75 ? 1 : (1 - p) / 0.25;
+      ecrire(n.texte, x, y, n.taille * C * (p < 0.1 ? 0.5 + p * 8 : p < 0.18 ? 1.3 - (p - 0.1) * 3.75 : 1), n.couleur);
+      ctx.globalAlpha = 1;
     }
+    // « GO! » : arrive en grand et transparent, se réduit d'un coup, puis reste un instant.
+    if (t < 1350) { const p = Math.min(1, t / 110); ctx.globalAlpha = (0.2 + 0.8 * p) * Math.min(1, (1350 - t) / 150); ecrire("GO!", L / 2, H * 0.47, L * (0.2 + 0.28 * (1 - p)), "#5fe52a"); ctx.globalAlpha = 1; }
+    if (t >= combat.duree && !jeu) dessinerFin((t - combat.duree) / 1200);
+    el("chrono").textContent = t < 1000 ? "GO!" : nombre(Math.max(0, (CHRONO - Math.min(t, combat.duree)) / 1000)) + " s";
+    bilan(unites);
+  }
+
+  // La bannière de fin. Elle s'efface ensuite, pour laisser voir le plateau.
+  function dessinerFin(p) {
+    const vu = Math.min(1, p / 0.12) * (p > 0.86 ? Math.max(0, (1 - p) / 0.14) : 1);
+    if (vu <= 0) return;
+    const { L, H } = P;
+    const texte = combat.gagnant === 0 ? "Victory!" : combat.gagnant === 1 ? "Defeat!" : "Draw", { TROPHEE, RUBAN } = P.fin, w = L * 0.72, h = w * 170 / 640;
+    const chute = Math.min(1, p / 0.16), ouvre = Math.max(0, Math.min(1, (p - 0.16) / 0.12)), t = L * 0.4 * (1.7 - 0.7 * chute);
+    ctx.save(); ctx.globalAlpha = vu * 0.62; ctx.fillStyle = "#0a0c10"; ctx.fillRect(0, 0, L, H); ctx.globalAlpha = vu;
+    ctx.translate(L / 2, H * 0.47);
+    ctx.drawImage(TROPHEE, -t / 2, -t * 1.0, t, t * 260 / 240);
+    ctx.rotate(-0.05); ctx.scale(ouvre, 1);                     // le ruban se déplie depuis le milieu
+    if (ouvre) { ctx.drawImage(RUBAN, -w / 2, -h * 0.42, w, h); ecrire(texte, 0, h * 0.02, h * 0.44, "#fff"); }
+    ctx.restore();
+  }
+
+  // Le rideau rond du jeu : il se ferme, on change ce qu'il y a derrière, il se rouvre. Sans action : il s'ouvre seulement.
+  let rideau = null;
+  function tirerRideau(action) {
+    if (!P || P.calme) return action?.();
+    if (rideau) return;
+    rideau = { debut: performance.now(), action };
+  }
+  function dessinerRideau(maintenant) {
+    let p = (maintenant - rideau.debut) / 300;
+    if (rideau.action && p >= 1) { const { action } = rideau; rideau = { debut: maintenant }; action(); p = 0; }
+    const ouvert = Math.max(0, Math.min(1, rideau.action ? 1 - p : p));
+    const { L, H } = P;
+    ctx.fillStyle = "#000"; ctx.beginPath(); ctx.rect(0, 0, L, H); ctx.arc(L / 2, H / 2, Math.hypot(L, H) / 2 * ouvert, 0, 7, true); ctx.fill();
+    if (!rideau.action && p >= 1) rideau = null;
   }
 
   function dessiner() {
-    ctx.clearRect(0, 0, C * 5, C * 8);
-    const e = combat ? (tourne ? demiTour(etatA(t)) : etatA(t)) : null, depart = plan();
-    if (!e) {
-      if (integre) return;
-      const debut = (a) => {
-        const s = PAGE.stats[a.nom], vie = s.vie + s.amelioration_vie * a.tiers.length;
-        return { ...a, pv: vie, pv_max: vie, bouclier: 0, mana: s.mana_depart, mana_max: a.nom === "Herbalist" && a.tiers.includes(1) ? 4 : s.mana_max, effets: {} };
-      };
-      if (apercu) {              // un coup de Kregg : ce qui change est entouré
-        const vues = [...equipes.filter((a) => a.camp), ...apercu];
-        vues.sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
-        for (const a of apercu) dessinerChangement(equipes.find((b) => !b.camp && b.nom === a.nom), a);
-        return;
-      }
-      equipes.filter((a) => a.nom === "Haymaker").forEach(dessinerArrivee);
-      [...equipes].sort((a, b) => a.y - b.y).forEach((a) => dessinerUnite(debut(a)));
-      if (choisie) { ctx.strokeStyle = "#ffd04a"; ctx.lineWidth = 3; ctx.strokeRect(choisie.x * C + 2, choisie.y * C + 2, C - 4, C - 4); }
-      if (conseil) dessinerConseil(debut);
-      return;
-    }
-    // Obstacles détruits, touchés, ou poussés sur une autre case.
-    e.terrain.forEach((ligne, y) => ligne.forEach((lettre, x) => {
-      dessinerTerrain(caseEn(x, y), lettre === "." ? depart[y][x] : lettre);
-      caseEn(x, y).classList.toggle("detruit", lettre === "." && depart[y][x] !== ".");
-      caseEn(x, y).classList.toggle("touchee", t - (e.touche[x + "," + y] ?? -999) < 120);
-    }));
-    for (const m of e.miels.values()) if (m.fin > t) {
-      ctx.fillStyle = "rgba(255,190,40,.38)";
-      m.cases.forEach(([x, y]) => ctx.fillRect(x * C, y * C, C, C));
-    }
-    for (const z of e.zones) {
-      const p = (t - z.q) / z.d;
-      if (p > 1) continue;
-      ctx.fillStyle = `rgba(${ZONES[z.genre]},${0.5 * (1 - p)})`; ctx.strokeStyle = `rgba(${ZONES[z.genre]},${1 - p})`; ctx.lineWidth = 3;
-      z.cases.forEach(([x, y]) => { ctx.fillRect(x * C, y * C, C, C); ctx.strokeRect(x * C + 2, y * C + 2, C - 4, C - 4); });
-    }
-    const unites = [...e.unites.values()];
-    [...unites].sort((a, b) => a.y - b.y).forEach(dessinerUnite);
-    e.tirs.forEach(dessinerTir);
-    for (const n of e.textes) {
-      const p = (t - n.q) / (n.mot ? 1100 : 750);
-      if (p > 1) continue;
-      ctx.globalAlpha = p < 0.7 ? 1 : (1 - p) / 0.3;
-      const gonfle = n.mot ? Math.min(1, 0.5 + p * 5) * (p < 0.2 ? 1.15 : 1) : 1;
-      ecrire(n.texte, Math.max(0.45, Math.min(4.55, n.x + 0.5 + n.decalage)) * C, Math.max(0.15, n.y + (n.mot ? 0.05 : 0.35) - p * 0.35) * C, n.taille * C * gonfle, n.couleur);
-      ctx.globalAlpha = 1;
-    }
-    el("chrono").textContent = t < 1000 ? "GO!" : nombre(Math.max(0, (CHRONO - Math.min(t, combat.duree)) / 1000)) + " s";
-    bilan(unites);
+    if (!P?.L) return;
+    const maintenant = performance.now();
+    if (combat) dessinerCombat(); else if (!integre) dessinerPlacement(maintenant);
+    if (rideau) dessinerRideau(maintenant);
   }
 
   // ---------------------------------------------------------------- Résultat
@@ -951,9 +880,9 @@
       document.body.classList.toggle("facon-jeu", jeu);
       charger({ carte: ev.data.carte, equipes: ev.data.equipes });
       premierCamp = ev.data.premier;
-      // Les images d'abord (3 s au plus) : sinon les unités apparaissent un instant avec leurs initiales.
-      const debut = Date.now(), adresses = equipes.flatMap((a) => [jeu && PAGE.unites[a.nom].rendu || PAGE.unites[a.nom].image, a.gear && PAGE.gears[a.gear].image]).filter(Boolean);
-      const attendre = () => (moteurPret && (adresses.filter((x) => !photo(x)).length === 0 || Date.now() - debut > 3000) ? el("lancer").click() : setTimeout(attendre, 60));
+      // L'arène et les images d'abord (3 s au plus).
+      const debut = Date.now(), adresses = equipes.map((a) => a.gear && PAGE.gears[a.gear].image).filter(Boolean);
+      const attendre = () => (moteurPret && ((P !== undefined && adresses.filter((x) => P && !P.photo(x)).length === 0) || Date.now() - debut > 3000) ? el("lancer").click() : setTimeout(attendre, 60));
       attendre();
     });
     window.addEventListener("load", () => prevenir("pret"));
@@ -964,7 +893,5 @@
   if (premier) ({ carte, miroir, equipes, match } = premier);
   listeGardes();
   actualiser();
-  new ResizeObserver(taille).observe(el("plateau"));
-  if (document.fonts) document.fonts.load(`20px ${POLICE}`).then(() => dessiner());
   window.addEventListener("hashchange", () => { const c = depuisLien(location.hash); if (c) charger(c); });
 })();

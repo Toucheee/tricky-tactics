@@ -28,12 +28,11 @@
       <button type="button" id="vider" class="bouton-ico" title="Vider le plateau" aria-label="Vider le plateau"><svg class="ico" aria-hidden="true"><use href="#b-corbeille"/></svg></button>
     </div>
     <p class="camp adverse"><b>Adversaire</b> <span id="total-1"></span><span id="chrono"></span></p>
-    <div id="cadre">
+    <div id="cadre" class="cadre-arene">
       <div id="barre-kregg" class="vide" aria-hidden="true"><i></i></div>
-      <div id="plateau" role="grid" aria-label="Plateau de 5 colonnes et 8 lignes">
+      <div id="plateau" class="cases-sol" role="grid" aria-label="Plateau de 5 colonnes et 8 lignes">
         {% for y in range(8) %}<div role="row">{% for x in range(5) %}<button type="button" role="gridcell" data-x="{{ x }}" data-y="{{ y }}" tabindex="{{ 0 if x == 2 and y == 6 else -1 }}"></button>{% endfor %}</div>{% endfor %}
       </div>
-      <canvas id="dessin" aria-hidden="true"></canvas>
     </div>
     <p class="camp toi"><b>Toi</b> <span id="total-0"></span></p>
     <div class="barre" id="lecture">

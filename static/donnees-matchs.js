@@ -19,11 +19,14 @@ function iconeCoup([genre, u, quoi]) {
   return el("span", { class: "icone-coup" }, el("img", { src: image, alt: "" }), genre === 5 ? el("i", {}, "↔") : null);
 }
 
-// Une unité debout sur sa case, comme dans le jeu : barre de vie, losange des améliorations, Gear au-dessus.
-function pionMatch(camp, [u, , tiers, gear], classe = "") {
-  const nom = G.noms[u], t = [1, 2, 3].filter((i) => tiers >> (i - 1) & 1), rendu = D.rendus[nom];
-  return el("div", { class: `debout ${camp === vueMatch.bas ? "" : "adverse"} ${classe}`, "data-aide": `${nom}, Kregg ${camp ? "rouge" : "bleu"}\n${t.length ? t.map((i) => `T${i} : ${D.textes[nom][i - 1]}`).join("\n") : "Aucune amélioration"}${gear ? `\nGear : ${NOM_GEAR(G.gears[gear - 1])}` : ""}` },
-    rendu ? el("img", { class: "corps-u", src: rendu, alt: "" }) : portrait(nom, "corps-u"), el("i", { class: "vie" }), el("i", { class: "losange n" + t.length }), gear ? imageGear(G.gears[gear - 1], "gear-porte") : null);
+// Une unité sur le plateau, pour l'arène en 3D. camp 0 : celui du bas.
+function figurineMatch(camp, [u, , tiers, gear], [x, y], pale = false) {
+  const nom = G.noms[u], t = [1, 2, 3].filter((i) => tiers >> (i - 1) & 1), [vie, plus, mana, manaMax] = D.vies[nom], pv = vie + plus * t.length;
+  return { nom, camp: camp === vueMatch.bas ? 0 : 1, x, y, tiers: t, gear: gear ? G.gears[gear - 1] : null, pv, pv_max: pv, bouclier: 0, mana, mana_max: manaMax, pale };
+}
+// Et ce qu'on lit quand la souris passe dessus.
+function aideMatch(camp, a) {
+  return `${a.nom}, Kregg ${camp ? "rouge" : "bleu"}\n${a.tiers.length ? a.tiers.map((i) => `T${i} : ${D.textes[a.nom][i - 1]}`).join("\n") : "Aucune amélioration"}${a.gear ? `\nGear : ${NOM_GEAR(a.gear)}` : ""}`;
 }
 
 // Le match, étape par étape : ce que voit celui qui décide.
@@ -98,10 +101,13 @@ PAGES.matchs = async (numero, place) => {
   const [unites] = await Promise.all([charger("unites.json"), charger("pourquoi.json").then((p) => { POURQUOI = p; })]);
   const listeBoite = el("ul", { class: "liste-parties" }), pensee = el("div", { class: "pensee" });
   // L'écran du jeu. Le cadre du combat reste en place : le recréer le rechargerait à chaque étape.
-  const hautJeu = el("div", { class: "haut-jeu" }), plateau = el("div", { class: "sol" }), basJeu = el("div", { class: "bas-jeu" }), annonce = el("b", { class: "annonce", "aria-hidden": "true" });
-  const film = el("iframe", { class: "film-jeu", title: "Le combat", hidden: true }), ecran = el("div", { class: "ecran-jeu" }, hautJeu, plateau, film, basJeu, annonce);
+  const hautJeu = el("div", { class: "haut-jeu" }), grilleMatch = el("table", { id: "vu", class: "cases-sol", "aria-label": "Plateau" }, el("tbody", {}, [0, 1, 2, 3, 4, 5, 6, 7].map((y) => el("tr", {}, [0, 1, 2, 3, 4].map((x) => { const td = el("td", {}); td.dataset.nom = nomCase(x, y); return td; }))))), plateau = el("div", { class: "cadre-arene" }, grilleMatch), basJeu = el("div", { class: "bas-jeu" });
+  const film = el("iframe", { class: "film-jeu", title: "Le combat", hidden: true }), ecran = el("div", { class: "ecran-jeu" }, hautJeu, plateau, film, basJeu);
   const table = el("div", {}, ecran, el("div", { class: "filtres sous-jeu" }, choix([[0, "Bleu en bas"], [1, "Rouge en bas"]], vueMatch.bas, (v) => { vueMatch.bas = +v; montrer(); }, "De quel côté regarder")));
-  let filmPret = null, mancheVue = null;
+  let filmPret = null, mancheVue = null, matchVu = null;
+  // L'arène en 3D, la même que dans le simulateur (voir arene/plateau.js).
+  let arene = null, scene = null;
+  const arenePrete = import(D.static + "arene/plateau.js").then((x) => { arene = x; scene = x.creerScene(plateau, grilleMatch, { gear: (cle) => D.gears[cle].image, symbole: (nom, t) => D.tiers[nom][t - 1] }); }).catch(console.error);
   const recevoir = (ev) => {
     if (!film.isConnected) { if (filmPret) window.removeEventListener("message", recevoir); return; }
     if (ev.origin !== location.origin || ev.source !== film.contentWindow) return;
@@ -145,17 +151,29 @@ PAGES.matchs = async (numero, place) => {
     ecran.classList.toggle("en-combat", Boolean(e.combat));
 
     // --- Le plateau
-    const cases = [0, 1, 2, 3, 4, 5, 6, 7].map((y) => [0, 1, 2, 3, 4].map((x) => { const td = el("td", {}, carte[y][x] !== "." ? icone("t-" + carte[y][x], "terrain") : null); td.dataset.nom = nomCase(x, y); return td; }));
+    const vues = [], marques = [], cellule = (x, y) => grilleMatch.rows[y].cells[x], entourer = (x, y, quelle) => marques.push({ x, y, quelle });
+    grilleMatch.querySelectorAll("td").forEach((td) => td.removeAttribute("data-aide"));
     if (!e.combat) {
       const deja = new Set(e.manche > 1 ? m.manches[e.manche - 2].equipes[e.camp].map((u) => u[0]) : []);
-      const poser = (camp, u, classe) => { const [x, y] = lieu(camp, u[1]); cases[y][x].append(pionMatch(camp, u, classe)); if (camp === e.camp && !deja.has(u[0]) && classe !== "part") cases[y][x].classList.add("neuve"); };
-      e.autre.forEach((u) => poser(1 - e.camp, u, ""));
-      e.mienne.forEach((u) => poser(e.camp, u, e.c[2] === 5 && u[0] === e.c[3] ? "part" : ""));
-      if (e.c[2] === 2 || e.c[2] === 5) poser(e.camp, [e.c[3], e.c[4], ...(e.c[2] === 5 ? e.mienne.find((u) => u[0] === e.c[3]).slice(2) : [0, 0])], "arrive");
+      const poser = (camp, u, part = false) => {
+        const [x, y] = lieu(camp, u[1]), a = figurineMatch(camp, u, [x, y], part);
+        if (part) a.cle = "part";                  // là où elle était avant de bouger
+        vues.push(a); cellule(x, y).dataset.aide = aideMatch(camp, a);
+        if (camp === e.camp && !deja.has(u[0]) && !part) entourer(x, y, "VERT");
+      };
+      e.autre.forEach((u) => poser(1 - e.camp, u));
+      e.mienne.forEach((u) => poser(e.camp, u, e.c[2] === 5 && u[0] === e.c[3]));
+      if (e.c[2] === 2 || e.c[2] === 5) poser(e.camp, [e.c[3], e.c[4], ...(e.c[2] === 5 ? e.mienne.find((u) => u[0] === e.c[3]).slice(2) : [0, 0])]);
       const cible = [3, 4].includes(e.c[2]) && e.mienne.find((u) => u[0] === e.c[3]);
-      if (cible) { const [x, y] = lieu(e.camp, cible[1]); cases[y][x].classList.add("visee"); }
+      if (cible) entourer(...lieu(e.camp, cible[1]), "JAUNE");
+      const neuf = matchVu !== n + "/" + bas, nouvelle = mancheVue !== n + "/" + e.manche, numero = e.manche;
+      matchVu = n + "/" + bas;
+      arenePrete.then(() => {
+        if (!scene || etapes[ici] !== e) return;
+        scene.montrer({ terrain: carte, unites: vues, marques: marques.map(({ x, y, quelle }) => ({ x, y, couleur: arene[quelle], alpha: 1, vide: true })), icones: false }, neuf);
+        if (nouvelle) arene.annoncerManche(plateau, numero);
+      });
     }
-    plateau.replaceChildren(el("table", { id: "vu", class: "grille", "aria-label": "Plateau" }, el("tbody", {}, cases.map((l) => el("tr", {}, l)))));
 
     // --- Le bas de l'écran : la main, l'énergie, les relances, les Gears et GO, de celui qui joue
     if (e.combat) { basJeu.replaceChildren(plaque(bas)); filmer(m, e); }
@@ -168,7 +186,6 @@ PAGES.matchs = async (numero, place) => {
         el("div", { class: "etui", "data-aide": "Ses Gears pas encore donnés" }, dispo.map((g) => el("span", { class: genre === 4 && quoi === g ? "joue" : null, "data-aide": `${NOM_GEAR(G.gears[g - 1])}\n${D.effets_gears[G.gears[g - 1]] ?? ""}` }, imageGear(G.gears[g - 1], "")))),
         el("div", { class: "go-jeu" + (genre === 0 ? " joue" : "") }, "GO"));
     }
-    if (mancheVue !== n + "/" + e.manche && !e.combat) { annonce.textContent = "Manche " + e.manche; annonce.style.animation = "none"; void annonce.offsetWidth; annonce.style.animation = ""; }
     mancheVue = n + "/" + e.manche;
 
     const bouton = (id, texte, f, eteint) => el("button", { type: "button", "aria-label": texte, title: texte, disabled: eteint, onclick: f }, icone(id));

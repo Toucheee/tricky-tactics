@@ -164,7 +164,7 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
   .liste-parties li { flex: none; width: 270px; }
 }
 @media (max-width: 760px) {
-      .table-matchs { display: flex; flex-direction: column; --case: min(calc((100vw - 60px) / 5), 60px); }
+      .table-matchs { display: flex; flex-direction: column; --case: min(calc((100vw - 60px) / 6), 60px); }
   .table-matchs > * { width: 100%; }
   .ecran-jeu { margin: 0 auto; }
   .sous-jeu { justify-content: center; }
@@ -292,7 +292,7 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
 @media (max-width: 900px) { .pourquoi { grid-template-columns: minmax(0, 1fr); } .bascule.enlever { margin-left: 0; } .selecteur-panneau { grid-template-columns: repeat(5, 44px); } }
 
 /* Les matchs commentés, comme dans le jeu */
-.ecran-jeu { position: relative; box-sizing: border-box; width: calc(var(--case) * 5 + 28px); height: calc(var(--case) * 8 + 246px); padding: 60px 14px 0; overflow: hidden; color: #fff; background: radial-gradient(circle at 8% 12%, #6fa84a 0 26px, transparent 27px), radial-gradient(circle at 95% 9%, #4c8a43 0 34px, transparent 35px), radial-gradient(circle at 2% 74%, #6fa84a 0 30px, transparent 31px), radial-gradient(circle at 98% 78%, #4c8a43 0 30px, transparent 31px), linear-gradient(#2f6b3a, #3c7d44 40%, #2f6b3a 78%, #1f6f78 79%, #17555d); border: 3px solid #0a0c10; }
+.ecran-jeu { position: relative; box-sizing: border-box; width: calc(var(--case) * 6 + 28px); height: calc(var(--case) * 8 + 246px); padding: 60px 14px 0; overflow: hidden; color: #fff; background: radial-gradient(circle at 8% 12%, #6fa84a 0 26px, transparent 27px), radial-gradient(circle at 95% 9%, #4c8a43 0 34px, transparent 35px), radial-gradient(circle at 2% 74%, #6fa84a 0 30px, transparent 31px), radial-gradient(circle at 98% 78%, #4c8a43 0 30px, transparent 31px), linear-gradient(#2f6b3a, #3c7d44 40%, #2f6b3a 78%, #1f6f78 79%, #17555d); border: 3px solid #0a0c10; }
 .haut-jeu { position: absolute; z-index: 3; top: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between; }
 .plaque { display: flex; align-items: center; gap: 8px; width: max-content; min-height: 42px; padding: 3px 12px 3px 4px; background: rgba(12, 16, 22, .68); border-radius: 6px; }
 .plaque b { display: block; font: 14px/1.1 "Lilita One", Verdana, sans-serif; }
@@ -302,27 +302,8 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
 .plaque.droite span { font: 13px "Lilita One", Verdana, sans-serif; color: #dfe6f0; }
 .tete { display: grid; place-items: center; width: 34px; height: 34px; font: 21px "Lilita One", Verdana, sans-serif; background: #2f7ee0; border: 2px solid #fff; border-radius: 5px; }
 .tete.rouge { background: #c22747; }
-.ecran-jeu #vu { border: 0; }
-.ecran-jeu #vu :where(td) { background: #b9d3da; }
-.ecran-jeu #vu :where(tr:nth-child(odd) td:nth-child(even), tr:nth-child(even) td:nth-child(odd)) { background: #8c9da6; }
-.ecran-jeu #vu tr:nth-child(4) td { border: 0; }
-.ecran-jeu #vu td { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
-.ecran-jeu #vu td.neuve { box-shadow: inset 0 0 0 3px #35e08a, inset 0 0 14px rgba(53, 224, 138, .7); }
-.ecran-jeu #vu td.visee { box-shadow: inset 0 0 0 3px var(--jaune), inset 0 0 0 100px rgba(255, 208, 74, .4); }
-.debout { position: absolute; inset: 0; }
-.debout::before { content: ""; position: absolute; left: 16%; right: 16%; bottom: 5%; height: 20%; background: rgba(20, 35, 45, .38); border-radius: 50%; }
-.debout .corps-u { position: absolute; left: 7%; bottom: 8%; width: 86%; height: 80%; object-fit: contain; object-position: bottom; }
-.debout .sans-image { left: 22%; width: 56%; height: 56%; }
-.debout .vie { position: absolute; top: 3%; left: 20%; right: 8%; height: 11%; min-height: 6px; background: repeating-linear-gradient(90deg, transparent 0 22%, rgba(0, 0, 0, .35) 22% 25%), #5fe04f; border: 1.5px solid #0a0c10; }
-.debout.adverse .vie { background-color: #e0262d; }
-.debout .losange { position: absolute; top: 2%; left: 6%; width: 14%; height: 14%; background: #4b5058; border: 1.5px solid #0a0c10; rotate: 45deg; }
-.debout .losange.n1 { background: #8fb4ff; }
-.debout .losange.n2, .debout .losange.n3 { background: #ffc021; }
-.debout .gear-porte { position: absolute; left: 0; top: 18%; width: 34%; }
-.debout.part { opacity: .35; }
-.debout.arrive .corps-u { animation: arriver .35s ease-out; }
-@keyframes arriver { from { translate: 0 -55%; opacity: 0; } }
-.film-jeu { position: absolute; z-index: 2; left: 14px; top: 60px; width: calc(var(--case) * 5); height: calc(var(--case) * 8 + 58px); border: 0; }
+.ecran-jeu .cadre-arene { border: 0; }
+.film-jeu { position: absolute; z-index: 2; left: 14px; top: 60px; width: calc(var(--case) * 6); height: calc(var(--case) * 8 + 58px); border: 0; }
 .bas-jeu { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 168px; }
 .en-combat .plaque { z-index: 3; }
 .bas-jeu .plaque { position: absolute; left: 0; top: 0; }
@@ -345,9 +326,6 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
 .etui img { display: block; width: 38px; height: 44px; object-fit: contain; }
 .go-jeu { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 52px; height: 42px; font: 20px "Lilita One", Verdana, sans-serif; background: #f0a010; border: 2px solid #a86400; border-radius: 6px; }
 .ecran-jeu .joue { outline: 3px solid var(--jaune); outline-offset: 1px; box-shadow: 0 0 14px var(--jaune); }
-.annonce { position: absolute; z-index: 4; left: 50%; top: 40%; padding: 14px 34px; font: 32px "Lilita One", Verdana, sans-serif; white-space: nowrap; background: rgba(12, 16, 22, .88); border-radius: 8px; translate: -50% -50%; opacity: 0; pointer-events: none; animation: annoncer 1.1s; }
-@keyframes annoncer { 0% { opacity: 0; scale: .7; } 15%, 75% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .annonce, .debout.arrive .corps-u { animation: none; } }
 .sous-jeu { margin: 8px 0 0; }
 .pensee h3 { margin: 16px 0 6px; }
 .chances div.rouge { background: #1b4478; }

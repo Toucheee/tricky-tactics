@@ -54,7 +54,8 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 | `stockage.py` | Lire, vérifier et enregistrer les données |
 | `app.py` | Les pages du site |
 | `templates/` et `static/` | Les pages, le style et les images |
-| `static/simulateur.js` | Le plateau et l'animation des combats |
+| `static/simulateur.js` | Le simulateur : placer les unités et rejouer les combats |
+| `static/arene/` | L'arène en 3D, sur tous les plateaux : `plateau.js` (barres, cases, manches, fin de match), `arene.js` (caméra et mouvements), `personnages.js`, `decor.js`, `modeler.js` |
 | `static/etat-match.js` | Dans le simulateur : les decks, les cœurs, l'énergie, la main, et l'affichage de l'analyse de Kregg |
 | `static/analyse.js` | L'analyse en direct : partage le travail entre plusieurs copies de Kregg et rassemble leurs idées dix fois par seconde |
 | `static/portees.js` | Les cases de la portée et des effets de chaque unité et Gear, sur les plateaux |
@@ -295,4 +296,4 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 Les images de `static/img` viennent du [fan kit officiel](https://trickytactics.com/fan-kit/) de Tricky Tactics.
 Elles appartiennent à l'équipe du jeu : à créditer, et à ne jamais vendre.
 Les icônes de `static/img/effets-combat` sont redessinées pour ce site.
-La police des titres est Lilita One (licence SIL Open Font License).
+La police des titres est Lilita One (licence SIL Open Font License). L'arène est dessinée avec Three.js (licence MIT, `static/arene/three.LICENSE.txt`) ; ses personnages et son décor sont modelés à la main dans le code, sans aucun fichier du jeu.

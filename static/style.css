@@ -225,7 +225,7 @@ summary { padding: 6px 9px; cursor: pointer; font-weight: bold; background: #2d3
 @media (prefers-reduced-motion: reduce) { #bulle { animation: none; } }
 
 /* Simulateur */
-#simu { --case: clamp(40px, calc((100vh - 300px) / 8), 92px); display: grid; grid-template-columns: minmax(290px, 1fr) calc(var(--case) * 5 + 8px) minmax(330px, 1fr);
+#simu { --case: clamp(40px, calc((100vh - 300px) / 8), 92px); display: grid; grid-template-columns: minmax(270px, 1fr) calc(var(--case) * 6 + 8px) minmax(320px, 1fr);
   grid-template-rows: auto 1fr; gap: 0 28px; align-items: start; min-height: calc(100vh - 100px); padding-top: 12px; }
 #arene, #cote-resultat { grid-row: 1 / 3; }
 #outils { grid-column: 1; grid-row: 2; align-self: end; margin-top: 18px; }
@@ -269,19 +269,57 @@ button:disabled:hover { background: var(--bleu); }
 .camp { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 4px; font-size: 12px; }
 .camp b { font: 16px "Lilita One", Verdana, sans-serif; }
 #chrono { margin-left: auto; font: 20px "Lilita One", Verdana, sans-serif; color: #fff; }
-#cadre { position: relative; width: calc(var(--case) * 5 + 8px); border: 4px solid #2f6b3a; }
+/* L'arène en 3D (dossier arene). Par-dessus, les cases à cliquer : un tableau plat et invisible, couché au sol par plateau.js. */
+.cadre-arene { position: relative; box-sizing: content-box; width: calc(var(--case) * 6); aspect-ratio: 3 / 4; border: 4px solid #2f6b3a; background: #3f7f58; }
+.cadre-arene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cadre-arene > .dessus { z-index: 1; pointer-events: none; }
+.cadre-arene .cases-sol { position: absolute; left: 0; top: 0; width: 500px; height: 800px; transform-origin: 0 0; }
+.cadre-arene .cases-sol { border-collapse: separate; border-spacing: 0; table-layout: fixed; margin: 0; }
+.cadre-arene .cases-sol td { width: 100px; height: 100px; padding: 0; border: 0; background: none; }
+.cadre-arene .zone { display: none; }
+/* La fin d'un match : le trophée tombe, puis le ruban se déplie */
+#scene { position: relative; }
+.fin-match { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(10, 12, 16, .62); pointer-events: none; animation: assombrir .25s both; }
+#scene:has(#film:not([hidden])) .fin-match { bottom: 58px; }      /* les boutons du film restent visibles */
+.fin-match > img { width: 40%; height: auto; animation: tomber .3s ease-out both; }
+.ruban { display: grid; place-items: center; width: 80%; aspect-ratio: 640 / 170; margin-top: -11%; background: center / 100% 100% no-repeat; rotate: -3deg; animation: deplier .22s .25s ease-out both; }
+.ruban b { margin-bottom: 4%; font: clamp(26px, calc(var(--case) * .72), 52px)/1 "Lilita One", Verdana, sans-serif; color: #fff; -webkit-text-stroke: 5px #16181d; paint-order: stroke fill; }
+.coeurs-fin { display: flex; gap: 10px; margin-top: 2%; }
+.coeurs-fin i { font: 34px/1 Verdana, sans-serif; color: #ff3b4e; text-shadow: 0 0 3px #000; animation: assombrir .3s .4s both; }
+.coeurs-fin .brise { color: #23262d; text-shadow: 0 0 2px #8a909c; }
+.coeurs .se-brise { animation: briser .7s ease-in both; }
+@keyframes assombrir { from { opacity: 0; } }
+@keyframes tomber { from { translate: 0 -30%; scale: 1.7; opacity: 0; } }
+@keyframes deplier { from { scale: 0 1; } }
+@keyframes briser { 0% { color: #ff5c78; scale: 1; } 25% { color: #fff; scale: 1.7; } 45% { color: #ff5c78; scale: 1.5; rotate: -14deg; } 60% { rotate: 14deg; } 100% { scale: 1; rotate: 0deg; } }
+/* Une carte neuve arrive de dos, puis se retourne */
+#main .retournee { position: relative; animation: retourner .36s calc(var(--rang) * 90ms + .2s) both; }
+#main .retournee::after { content: ""; position: absolute; inset: 0; background: #0a0b0e url(img/logo.webp) center / 70% auto no-repeat; border: 2px solid #fff; border-radius: 6px; animation: dos .36s calc(var(--rang) * 90ms + .2s) both; }
+@keyframes retourner { 0%, 100% { transform: none; } 50% { transform: scaleX(0); } }
+@keyframes dos { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fin-match, .fin-match *, .coeurs .se-brise, #main .retournee { animation: none; } #main .retournee::after { content: none; } }
+/* Le début d'une manche : le rideau rond s'ouvre, puis la carte noire « Round N » tombe, se retourne, et repart (temps relevés sur les films) */
+.voile { position: absolute; z-index: 2; inset: 0; overflow: hidden; perspective: 900px; pointer-events: none; }
+.rideau { position: absolute; left: 50%; top: 50%; width: 175%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; box-shadow: 0 0 0 200vmax #000; animation: rideau .35s ease-in both; }
+@keyframes rideau { from { width: 0; } }
+.carte-manche { position: absolute; left: 50%; top: 42%; width: 62%; height: 21%; margin: -10% 0 0 -31%; transform-style: preserve-3d; animation: manche 2.7s both; }
+.carte-manche span { position: absolute; inset: 0; display: grid; place-items: center; font: clamp(26px, calc(var(--case) * .85), 60px) "Lilita One", Verdana, sans-serif; color: #fff; background: #16181d; border: 4px solid #2b2f38; border-radius: 14px; backface-visibility: hidden; box-shadow: 0 8px 0 rgba(0, 0, 0, .3); }
+.carte-manche .dos { transform: rotateX(180deg); background: repeating-linear-gradient(45deg, #1d2027 0 12px, #14161b 12px 24px); }
+@keyframes manche {
+  0% { transform: translateY(-420%) rotate(-14deg) rotateX(180deg); }
+  16% { transform: translateY(0) rotate(-4deg) rotateX(180deg); }
+  24% { transform: translateY(0) rotate(-4deg) rotateX(180deg); }
+  33% { transform: translateY(0) rotate(-4deg) rotateX(0); }
+  84% { transform: translateY(0) rotate(-3deg) rotateX(0); }
+  100% { transform: translateY(520%) rotate(12deg) rotateX(-170deg); }
+}
 #plateau > div { display: flex; }
-#plateau button { position: relative; width: 20%; aspect-ratio: 1; padding: 0; border: 0; background: #9fbdc2; }
-#plateau > div:nth-child(odd) button:nth-child(even), #plateau > div:nth-child(even) button:nth-child(odd) { background: #86a0a4; }
-#plateau > div:nth-child(4) button { box-shadow: inset 0 -3px 0 -1px var(--jaune); }
-#plateau button::after { content: ""; position: absolute; inset: 0; }
-#plateau button:hover::after { background: rgba(255, 255, 255, .22); }
-#plateau button:focus-visible { outline: 3px solid var(--jaune); outline-offset: -3px; }
+#plateau button { position: relative; width: 100px; height: 100px; padding: 0; border: 0; background: none; }
+#plateau button::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+#plateau button:hover::after { background: rgba(255, 255, 255, .16); }
+#plateau button:focus-visible { outline: 5px solid var(--jaune); outline-offset: -6px; }
+#plateau button:hover { background: none; }
 #plateau .prise { cursor: grab; touch-action: none; }
-#plateau .terrain { padding: 8%; }
-#plateau .detruit .terrain { opacity: 0; transition: opacity .2s; }
-#plateau .touchee .terrain { filter: brightness(1.9); }
-#dessin { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #glisse { position: fixed; z-index: 30; left: -32px; top: -32px; width: 64px; height: 64px; pointer-events: none; font: 30px "Lilita One"; }
 #glisse img { width: 100%; }
 #lancer { min-width: 116px; padding: 7px 12px; font: 17px "Lilita One", Verdana, sans-serif; background: #2f8a45; }
@@ -372,7 +410,7 @@ body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { displ
 #journal ol { max-height: 300px; margin: 0; padding: 6px 8px; overflow-y: auto; list-style: none; border: 1px solid var(--bord); border-top: 0; }
 #journal li button { min-width: 44px; padding: 0 5px; background: #2d3543; }
 @media (max-width: 1080px) {
-  #simu { grid-template-columns: calc(var(--case) * 5 + 8px) minmax(0, 1fr); }
+  #simu { grid-template-columns: calc(var(--case) * 6 + 8px) minmax(0, 1fr); }
   #simu { grid-template-rows: auto auto auto; }
   #arene { grid-row: 1 / 4; }
   #cote-resultat { grid-column: 2; grid-row: 1; }
@@ -380,7 +418,7 @@ body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { displ
   #outils { grid-column: 2; grid-row: 3; }
 }
 @media (max-width: 760px) {
-  #simu { --case: min(calc((100vw - 28px) / 5), 84px); display: flex; flex-direction: column; align-items: stretch; }
+  #simu { --case: min(calc((100vw - 28px) / 6), 84px); display: flex; flex-direction: column; align-items: stretch; }
   #arene { order: -1; }
   #cadre { margin: 0 auto; }
   #palette { grid-template-columns: repeat(8, 1fr); gap: 4px; }
@@ -404,16 +442,13 @@ body:not(.en-combat) #avant-combat + #resultat, .en-combat #avant-combat { displ
 .integre #haut, .integre #reserve, .integre #cote-resultat, .integre #outils, .integre #barre-kregg, .integre #bas, .integre h1, .integre .camp, .integre #arene > .barre:not(#lecture), .integre #retour, .integre #message { display: none; }
 .integre { overflow: hidden; }
 .integre #page { padding: 0; }
-.integre #simu { --case: calc((100vw - 8px) / 5); display: block; padding: 0; }
+.integre #simu { --case: calc((100vw - 8px) / 6); display: block; padding: 0; }
 .integre #plateau button { pointer-events: none; }
 .integre #lecture { margin-top: 8px; flex-wrap: nowrap; }
-/* Dans les matchs commentés, le plateau prend les couleurs du jeu */
+/* Dans les matchs commentés, l'arène prend toute la largeur */
 .facon-jeu { background: #3c7d44; }
-.facon-jeu #simu { --case: calc(100vw / 5); }
+.facon-jeu #simu { --case: calc(100vw / 6); }
 .facon-jeu #cadre { width: 100%; border: 0; }
-.facon-jeu #plateau button { background: #b9d3da; }
-.facon-jeu #plateau > div:nth-child(odd) button:nth-child(even), .facon-jeu #plateau > div:nth-child(even) button:nth-child(odd) { background: #8c9da6; }
-.facon-jeu #plateau > div:nth-child(4) button { box-shadow: none; }
 /* Ce qu'une unité peut atteindre (portees.js) */
 .zone { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .zone-portee { background: rgba(35, 110, 215, .36); }
