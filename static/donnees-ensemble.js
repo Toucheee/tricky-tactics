@@ -16,10 +16,21 @@ function rangees(unites, garder) {
   return { colonnes, lignes: colonnes.filter((i) => garder(unites[i])) };
 }
 
+// Les combos à regarder en premier, avec la raison, ou null. Il y en a toujours au moins un par unité.
+const PROCHE = 0.02, A_PART = 0.05;       // 2 et 5 combats gagnés sur 100
+function chercherVedettes(essais) {
+  const moyennes = G.gears.map((_, g) => essais.unites.reduce((s, l) => s + l[g].effet, 0) / essais.unites.length);
+  const raisons = essais.unites.map((l) => {
+    const premier = Math.max(...l.map((x) => x.effet));
+    return l.map(({ effet }, g) => (effet === premier ? "Son meilleur Gear" : premier - effet <= PROCHE ? "Presque aussi bon que son meilleur Gear" : effet >= A_PART && effet - moyennes[g] >= A_PART ? "Ce Gear marche bien mieux sur elle que sur les autres" : null));
+  });
+  return (u, g) => raisons[u][g];
+}
+
 // Un Gear puis les unités avec qui il va, ou une unité puis ses Gears. unites, gears : ceux qui passent les filtres.
 const NET = 0.01;     // un effet compte à partir de 1 combat gagné ou perdu sur 100
-function compatibilites(essais, unites, gears) {
-  const boite = el("section", { class: "bloc" });
+function compatibilites(essais, unites, gears, raison) {
+  const boite = el("div");
   const dessiner = () => {
     const parGear = ensemble.par === "gear", max = parGear ? 8 : 5;     // 24 unités possibles, mais 11 Gears
     const groupes = (parGear ? gears : unites).map((a) => {
@@ -28,7 +39,7 @@ function compatibilites(essais, unites, gears) {
     });
     if (parGear) groupes.sort((x, y) => y.moyenne - x.moyenne);     // les unités restent dans l'ordre du tableau de gauche
     // Une image et son effet dessous ; un clic ouvre le détail du combo.
-    const puce = (x) => el("a", { href: "#" + lienEssai(x.u, x.g), "aria-label": `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}, ${points(x.effet)}`, "data-aide": `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}\n${aideEssai(x)}` },
+    const puce = (x) => el("a", { href: "#" + lienEssai(x.u, x.g), class: raison(x.u, x.g) ? "vedette" : null, "aria-label": `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}, ${points(x.effet)}`, "data-aide": `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}\n${aideEssai(x)}` },
       parGear ? portrait(G.noms[x.u], "") : imageGear(G.gears[x.g], ""), el("b", { style: peindre(teinte(x.effet, 0.2)) }, points(x.effet, 0)));
     const puces = (l, titre) => el("td", { "data-titre": titre }, l.length ? el("div", { class: "puces-combo" }, l.map(puce)) : el("span", { class: "aide" }, "aucun"));
     boite.replaceChildren(el("h2", {}, "Qui va avec quoi"),
@@ -43,11 +54,40 @@ function compatibilites(essais, unites, gears) {
 const ENSEMBLE = {
   couples: ({ unites, essais, garder }) => {
     const { lignes } = rangees(unites, garder), gears = G.gears.map((_, g) => g).filter((g) => ensemble.gear === "" || g === +ensemble.gear), cles = gears.map((g) => G.gears[g]);
-    const enTete = (x) => (typeof x === "number" ? enTeteUnite(x) : el("a", { href: "#gear/" + x, "data-aide": NOM_GEAR(x) }, imageGear(x, "")));
-    return [el("p", { class: "aide" }, `Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? ${nombre(essais.essais)} essais, faits exprès sur toutes les unités. Clique sur une case pour le détail.`),
-      lignes.length ? el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes, colonnes: cles, enTete, max: 0.2, valeur: (i, j) => essais.unites[lignes[i]][gears[j]].effet, clic: (i, j) => { location.hash = lienEssai(lignes[i], gears[j]); },
-        aide: (i, j) => `${NOM_GEAR(cles[j])} sur ${G.noms[lignes[i]]}\n${aideEssai(essais.unites[lignes[i]][gears[j]])}` }), echelle(0.2)),
-      compatibilites(essais, lignes, gears)) : el("p", { class: "aide" }, "Rien ne correspond à ces filtres.")];
+    if (!lignes.length) return el("p", { class: "aide" }, "Rien ne correspond à ces filtres.");
+    const raison = chercherVedettes(essais), panneau = el("section", { class: "bloc" }), page = el("div", { class: "cote-a-cote" }), boutons = [];
+    // À droite : qui va avec quoi, ou la liste complète de l'unité (ou du Gear) choisie à gauche.
+    const dessiner = () => {
+      const c = ensemble.choisi, visible = c && (c.sorte === "unite" ? lignes : gears).includes(c.n), unite = visible && c.sorte === "unite";
+      boutons.forEach(({ sorte, n, bouton }) => { const ici = visible && c.sorte === sorte && c.n === n; bouton.setAttribute("aria-pressed", ici); if (sorte === "unite") bouton.closest("tr").classList.toggle("choisie", ici); });
+      panneau.classList.toggle("suit", unite);
+      panneau.replaceChildren(...(!visible ? [compatibilites(essais, lignes, gears, raison)] : [
+        el("div", { class: "tete-choix" }, el("h2", {}, unite ? lienUnite(G.noms[c.n]) : lienGear(G.gears[c.n])), el("button", { type: "button", onclick: () => { ensemble.choisi = null; dessiner(); } }, "← Vue d'ensemble")),
+        el("p", { class: "aide" }, unite ? "Ses Gears, du meilleur au pire. Clique sur un Gear pour le détail." : "Ses unités, de la meilleure à la pire. Clique sur une unité pour le détail."),
+        ...(unite ? gearsDe : unitesDe)(c.n, essais, unites, raison)]));
+    };
+    const choisir = (sorte, n) => {
+      ensemble.choisi = ensemble.choisi?.sorte === sorte && ensemble.choisi.n === n ? null : { sorte, n };
+      dessiner();
+      // Sur téléphone, la liste est sous le tableau : on y descend.
+      const haut = panneau.getBoundingClientRect().top;
+      if (ensemble.choisi && (haut > innerHeight * 0.7 || haut < -50)) panneau.scrollIntoView({ behavior: "smooth" });
+    };
+    const enTete = (x) => {
+      const unite = typeof x === "number", n = unite ? x : G.gears.indexOf(x), nom = unite ? G.noms[x] : NOM_GEAR(x);
+      const bouton = el("button", { type: "button", class: "appel", "aria-label": unite ? `${nom} : classer ses Gears` : `${nom} : classer ses unités`, "data-aide": unite ? null : `${nom}\nClique : ses unités, de la meilleure à la pire`, onclick: () => choisir(unite ? "unite" : "gear", n) },
+        unite ? portrait(nom, "") : imageGear(x, ""), unite ? el("span", { class: "invite", "aria-hidden": "true" }, `${nom} : ses Gears ›`) : null);
+      boutons.push({ sorte: unite ? "unite" : "gear", n, bouton });
+      return bouton;
+    };
+    const table = matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes, colonnes: cles, enTete, max: 0.2, valeur: (i, j) => essais.unites[lignes[i]][gears[j]].effet, clic: (i, j) => { location.hash = lienEssai(lignes[i], gears[j]); }, vedette: (i, j) => raison(lignes[i], gears[j]),
+      aide: (i, j) => { const r = raison(lignes[i], gears[j]); return `${NOM_GEAR(cles[j])} sur ${G.noms[lignes[i]]}\n${aideEssai(essais.unites[lignes[i]][gears[j]])}${r ? "\n★ " + r : ""}`; } });
+    const option = el("button", { type: "button", class: "option-vedettes", "aria-pressed": ensemble.vedettes, "data-aide": "Le meilleur Gear de chaque unité, ceux à 2 points ou moins du meilleur, et ceux qui marchent bien mieux sur elle que sur les autres",
+      onclick: () => { ensemble.vedettes = !ensemble.vedettes; option.setAttribute("aria-pressed", ensemble.vedettes); page.classList.toggle("vedettes", ensemble.vedettes); } }, "★ Les plus intéressants");
+    page.classList.toggle("vedettes", ensemble.vedettes);
+    page.append(el("div", {}, el("div", { class: "filtres" }, option), table, echelle(0.2)), panneau);
+    dessiner();
+    return [el("p", { class: "aide" }, `Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? ${nombre(essais.essais)} essais, faits exprès sur toutes les unités. Clique sur une case pour le détail, sur une image pour son classement complet.`), page];
   },
   duos: ({ unites, combos, garder }) => {
     const { lignes, colonnes: toutes } = rangees(unites, garder), noms = G.noms;

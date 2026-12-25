@@ -386,3 +386,30 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
   .compatibles td { border: 0; }
   .compatibles td[data-titre]::before { content: attr(data-titre); display: block; margin-bottom: 4px; font-size: 11px; color: var(--discret); }
 }
+/* Les images de « Unité + Gear » s'ouvrent : elles bougent et disent ce qu'elles font */
+.appel { position: relative; display: block; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+.appel:is(:hover, :focus-visible) { z-index: 6; outline: 2px solid var(--jaune); background: var(--bleu); }
+.appel:is(:hover, :focus-visible) > :first-child { animation: appel .5s ease-in-out infinite alternate; }
+.appel[aria-pressed="true"] { outline: 2px solid var(--jaune); background: var(--bleu); }
+.appel .invite { position: absolute; left: calc(100% + 2px); top: 0; height: 30px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; font: 14px "Lilita One", Verdana, sans-serif; color: #0a0c10; background: var(--jaune); opacity: 0; visibility: hidden; transform: translateX(-12px); transition: opacity .15s, transform .15s; pointer-events: none; }
+.appel:is(:hover, :focus-visible) .invite { opacity: 1; visibility: visible; transform: none; }
+.appel[aria-pressed="true"] .invite { display: none; }
+.matrice tr > th:first-child:has(.appel:is(:hover, :focus-visible)) { z-index: 5; }
+@keyframes appel { from { transform: scale(1) rotate(-6deg); } to { transform: scale(1.18) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .appel > :first-child { animation: none !important; } .appel .invite { transition: none; } }
+@media (hover: none) { .appel .invite { display: none; } }
+.matrice tr.choisie td { box-shadow: inset 0 2px var(--jaune), inset 0 -2px var(--jaune); }
+.tete-choix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#donnees-page .tete-choix h2 { margin: 0; }
+.cote-a-cote > .suit { position: sticky; top: 10px; }
+/* L'option « Les plus intéressants » : le reste s'efface */
+.option-vedettes[aria-pressed="true"] { color: #0a0c10; background: var(--jaune); }
+.vedettes .matrice td { transition: opacity .15s; }
+.vedettes .matrice td:not(.vedette, :hover) { opacity: .2; }
+.vedettes .matrice td.vedette { outline: 2px solid var(--jaune); outline-offset: -2px; }
+.vedettes .puces-combo a.vedette { outline: 2px solid var(--jaune); }
+.vedettes .ligne-barre.vedette { background: #3a3413; box-shadow: -6px 0 #3a3413, 6px 0 #3a3413; }
+.ligne-barre.essai { grid-template-columns: 165px 1fr 50px; }
+#donnees-page .cote-a-cote > .bloc h2 { margin-top: 0; }
+@media (max-width: 640px) { .ligne-barre.essai { grid-template-columns: 150px 1fr 46px; } }
+.tete-choix .unite-lien { font-weight: normal; }
