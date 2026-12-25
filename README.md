@@ -285,6 +285,7 @@ Tout ce qui est estimé est marqué « estimé » dans `combat.py` et listé dan
 - 24/12/2026, filmé : si l'unité au Frog Charm et un Haymaker adverse arrivent sur la même case, chacun rebondit d'une case devant lui, sans se pousser. La case qu'elle quitte reste prise tant qu'elle est en l'air.
 - 25/12/2026, filmé : les PV ont des virgules. Seuls les chiffres affichés sont arrondis. Un coup fait au moins 1 dégât, un soin rend au moins 1 PV.
 - 25/12/2026, filmé : deux coups au même instant comptent tous les deux, puis viennent les soins. Le Spicy Pepper ajoute 8 % des dégâts de base, plus 1,06 fois la part de PV perdue (mesuré sur 5 unités).
+- 25/12/2026, filmé : une unité projetée est hors jeu 0,65 s. Au même instant, les coups passent avant les choix. À nombre de pas égal, une unité de contact va vers l'ennemi dont le chemin est libre. Dernière série prévue avant de filmer : 12 gagnants justes sur 12.
 - 22/12/2026 : l'énergie de l'adversaire n'est plus affichée, ses deux troupes de départ le sont.
 - 22/12/2026 : Kregg peut bouger ses unités de la manche autant qu'il veut avant le combat (erreur signalée par le joueur). Avant la version 7, il ne pouvait bouger chaque unité de départ qu'une fois.
 - 24/12/2026 : Kregg choisit ses deux unités de départ d'après 55 800 matchs réfléchis, plus d'après son instinct. Haymaker et Garden Gnome au départ font perdre des matchs (remarque du joueur, confirmée).

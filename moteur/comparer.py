@@ -54,7 +54,7 @@ def comparer(graine):
 if __name__ == "__main__":
     nombre, debut = [int(v) for v in sys.argv[1:]] + [10000, 0][len(sys.argv) - 1:]
     t = time.time()
-    with multiprocessing.Pool(10) as groupe:
+    with multiprocessing.Pool(6) as groupe:
         faux = [f for f in groupe.imap_unordered(comparer, range(debut, debut + nombre), 50) if f]
     print(f"{nombre - len(faux)} combats identiques sur {nombre} ({time.time() - t:.0f} s)")
     fautifs = collections.Counter(u["nom"] for f in faux for u in f[-1])

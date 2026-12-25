@@ -22,15 +22,29 @@ const VOL_ESTIME: f64 = 9.0;
 const JAMAIS: i64 = 1_000_000_000;
 const CASES_PAR_COUP: i64 = 2;
 const GENE: f64 = 0.25;
+const GENE_IMMOBILE: f64 = 0.8125; // exact en binaire : les égalités sont les mêmes en Python
+const DETOUR: i64 = 17; // GENE + GENE_IMMOBILE, en seizièmes de pas
 const GENE_BLOQUEE: f64 = 30.0;
 const RETOUR: f64 = 4.0;
-const VU_APRES: i64 = 50;
-const REPRISE: f64 = 200.0;
-const POUSSEE: i64 = 950;
+const VU_APRES: i64 = 175;
+/// Filmé 4 fois : le Garden Gnome repart 0,9 s après le début de son geste s'il a tué sa cible.
+const GNOME_LIBRE: f64 = 850.0;
+/// Filmé 4 fois : juste après un étourdissement, ce SPECIAL! part plus vite.
+const REVEIL: f64 = 250.0;
+const ELAN_ELK: f64 = 600.0; // SPECIAL! du Mossy Elk : le coup, puis la suite, puis l'avance s'il frappe sans marcher
+const SUITE_ELK: f64 = 200.0;
+const COURT_ELK: f64 = 100.0;
+/// Mesuré : seul le Hunter attend un peu avant de se remettre à marcher après une attaque.
+const REPRISE_HUNTER: f64 = 150.0;
+const MECHE: f64 = 500.0;
+const POUSSEE: i64 = 650;
 const RETARD_GEAR: f64 = 200.0;
 const SAUT_GRENOUILLE: i64 = 1400;
 const REBOND: i64 = 700;
 const REBOND_FOIN: i64 = 1050;
+const AVANCE_FOIN: i64 = 250;
+/// Filmé 10 fois : quand il vient de marcher, son premier coup prend 0,1 s de plus.
+const MARCHE_FOIN: f64 = 100.0;
 
 /// L'ordre de ces noms sert de numéro : moteur.py et moteur.js lisent la même liste.
 pub const NOMS: [&str; 26] = [
@@ -68,8 +82,8 @@ const STRAWMAN: u8 = 25;
 
 /// Dans l'ordre de NOMS. 0 = pas mesuré : on prend 60 % du temps entre deux attaques.
 const ELAN: [f64; 26] = [
-    450., 750., 600., 1100., 800., 800., 750., 800., 700., 700., 750., 500., 950., 600., 800.,
-    750., 400., 450., 600., 550., 800., 800., 850., 500., 400., 0.,
+    450., 750., 600., 1100., 800., 750., 750., 800., 700., 700., 750., 500., 900., 550., 750.,
+    700., 400., 450., 600., 550., 800., 750., 750., 500., 400., 0.,
 ];
 
 /// 0 = pas de Gear.
@@ -290,6 +304,9 @@ pub struct Unite {
     cible_2: Option<usize>,
     a_frappe: bool,
     elan_court: bool,
+    etourdi_a: i64,
+    reveil: bool,
+    vient_de_marcher: bool,
     bonus_mana: u32,
     fin_marche: f64,
     vu: i64,
@@ -329,6 +346,7 @@ impl Unite {
             bouclier: 0.0, effets: Vec::new(), cible: None, depart: None, retour: None, arrivee: 0,
             brule: p.gear == SUN_DAGGER,
             feu: 0, fin_poussee: 0, roulade: None, disparu: -1, cible_2: None, a_frappe: false, elan_court: false,
+            etourdi_a: -1, reveil: false, vient_de_marcher: false,
             bonus_mana: 0, fin_marche: 0.0, vu: 0,
             vise: None, suivi: None, heure_coup: 0, geste: None, jeton: 0, vivant: true, blesse: false,
             attaques: 0, patience: 0, piranha: true, coup_double: false, epouvantails: 0,
@@ -394,6 +412,7 @@ enum Suite {
     Rallumer,
     Bruler(usize, u32),
     Agir(usize, u32),
+    Repartir(usize, usize, u32),
     Frapper(usize, Option<usize>, Option<usize>, u32),
     Toucher(usize, usize, f64),
     AvancerFleche(usize, i32),
@@ -427,6 +446,7 @@ enum Suite {
 
 struct Rendezvous {
     quand: i64,
+    choix: bool, // au même instant, les coups passent avant les décisions (filmé)
     ordre: u32,
     suite: Suite,
 }
@@ -444,7 +464,7 @@ impl PartialOrd for Rendezvous {
 impl Ord for Rendezvous {
     /// À l'envers : BinaryHeap sort le plus grand, on veut le plus tôt.
     fn cmp(&self, b: &Self) -> Ordering {
-        (b.quand, b.ordre).cmp(&(self.quand, self.ordre))
+        (b.quand, b.choix, b.ordre).cmp(&(self.quand, self.choix, self.ordre))
     }
 }
 
@@ -517,7 +537,8 @@ impl<'a> Combat<'a> {
             quand = quand.max(self.t + PAS);
         }
         self.ordre += 1;
-        self.agenda.push(Rendezvous { quand, ordre: self.ordre, suite });
+        let choix = matches!(suite, Suite::Agir(..));
+        self.agenda.push(Rendezvous { quand, choix, ordre: self.ordre, suite });
     }
 
     #[inline]
@@ -564,24 +585,30 @@ impl<'a> Combat<'a> {
         }
         let moi = &self.unites[u];
         let centre = marche && moi.portee == 1;
-        let chemins = if centre { Some(self.longueurs(u)) } else { None };
+        let chemins = if centre { Some((self.longueurs(u, 1, 0), self.longueurs(u, 16, DETOUR))) } else { None };
         let (pos, devant, droite) = (moi.pos(), moi.devant(), self.droite(u));
         let ordre = |&e: &usize| {
             let c = self.vue(e);
             let vol = vol_d_oiseau(c, pos);
             let mut pas = distance(pos, c);
-            if let Some(chemins) = &chemins {
+            let mut detour = 1600; // à nombre de pas égal, le chemin libre d'abord (filmé)
+            if let Some((chemins, libres)) = &chemins {
                 pas += 100;
                 for n in dans(carre(c)) {
                     if n != num(c) {
                         pas = pas.min(chemins[n]);
+                        detour = detour.min(libres[n]);
                     }
                 }
             }
+            // Filmé 5 fois sur 5 : tant qu'elle peut l'atteindre, une unité de mêlée garde l'ennemi vers qui
+            // elle marchait, même si un autre est devenu plus proche.
+            let change = if centre { (pas >= 100, moi.suivi != Some(e)) } else { (false, false) };
             (
+                change,
                 if moi.portee == 1 { pas } else { vol },
                 // Filmé : à égalité, un tireur garde l'ennemi vers qui il marchait.
-                if centre { loin_du_centre(c) } else { (moi.portee > 1 && moi.suivi != Some(e)) as i32 },
+                if centre { (detour, loin_du_centre(c)) } else { ((moi.portee > 1 && moi.suivi != Some(e)) as i64, 0) },
                 vol,
                 -devant * c.1,
                 -droite * c.0,
@@ -674,6 +701,8 @@ impl<'a> Combat<'a> {
         if nom == ETOURDI {
             self.arreter_roulade(u);
             self.unites[u].jeton += 1;
+            self.unites[u].etourdi_a = t;
+            self.unites[u].reveil = true;
             self.prevoir((fin - t) as f64, Suite::Agir(u, self.unites[u].jeton));
         }
         true
@@ -701,8 +730,13 @@ impl<'a> Combat<'a> {
 
     fn isole(&self, u: usize) -> bool {
         let moi = &self.unites[u];
+        // Filmé : un allié projeté compte encore sur sa case de départ tant qu'il n'est pas retombé.
         !self.unites.iter().enumerate()
-            .any(|(i, a)| i != u && a.vivant && a.camp == moi.camp && autour(a.pos(), moi.pos()) <= 1)
+            .any(|(i, a)| {
+                // Même à l'instant où il retombe ou meurt : les coups passent avant.
+                i != u && (a.vivant || a.mort_a == self.t) && a.camp == moi.camp
+                    && autour(if a.vu == self.t { a.depart.unwrap_or(a.pos()) } else { self.vue(i) }, moi.pos()) == 1
+            })
     }
 
     fn bonus_vitesse(&self, u: usize) -> f64 {
@@ -764,6 +798,15 @@ impl<'a> Combat<'a> {
             self.unites[u].blesse = true;
             self.wounded(u);
         }
+        self.haymaker_change(u);
+    }
+
+    /// Filmé 4 fois : sous la moitié de ses PV, le Haymaker T3 ralentit dès le geste en cours.
+    #[inline]
+    fn haymaker_change(&mut self, u: usize) {
+        if self.unites[u].vivant && self.unites[u].nom == HAYMAKER && self.unites[u].a(3) {
+            self.changer_rythme(u);
+        }
     }
 
     fn soigner(&mut self, u: usize, montant: f64, source: Option<usize>) {
@@ -784,6 +827,7 @@ impl<'a> Combat<'a> {
         if let Some(s) = source {
             self.unites[s].soigne += gagne;
         }
+        self.haymaker_change(u);
     }
 
     fn plus_de_pv_max(&mut self, u: usize, montant: i64) {
@@ -956,6 +1000,10 @@ impl<'a> Combat<'a> {
         for e in 0..self.unites.len() {
             let v = &self.unites[e];
             if v.vivant && v.vise == Some(u) && self.t < v.heure_coup && v.portee as i32 >= portee {
+                // Filmé : un coup de contact qui allait partir au pas suivant part quand même, dans le vide.
+                if !self.unites[u].vivant && v.portee == 1 && v.heure_coup <= self.t + PAS {
+                    continue;
+                }
                 self.unites[e].vise = None;
                 self.unites[e].a_frappe = false;
                 if !self.a_effet(e, ETOURDI) {
@@ -974,6 +1022,10 @@ impl<'a> Combat<'a> {
         if self.occupant(pos) == Some(u) {
             self.cases[num(pos)] = PERSONNE;
         }
+        // Filmé : tuée par le coup qui la projette, elle ne garde plus sa case de départ.
+        if let (Some(depart), true) = (self.unites[u].depart, self.unites[u].fin_poussee > self.t) {
+            self.quittees[num(depart)] = self.t;
+        }
         self.perdre_de_vue(u, 1);
         for a in self.allies(u) {
             if self.unites[a].nom == DART_THROWER && self.unites[a].a(3) {
@@ -986,7 +1038,7 @@ impl<'a> Combat<'a> {
             }
         }
         if nom == SEEDLING {
-            self.prevoir(300.0, Suite::Exploser(u));
+            self.prevoir(MECHE, Suite::Exploser(u));
         } else if nom == SCARECROW && t3 {
             if let Some(q) = tueur {
                 if self.unites[q].vivant {
@@ -1080,7 +1132,7 @@ impl<'a> Combat<'a> {
         v.depart = Some(ancienne);
         v.retour = v.depart;
         v.arrivee = self.t + duree as i64;
-        v.vu = if saut { self.t + VU_APRES } else { 0 };
+        v.vu = if saut { self.t + VU_APRES.min(duree as i64 / 2) } else { 0 };
         (v.x, v.y) = c;
         self.cases[num(c)] = u as u8;
     }
@@ -1168,7 +1220,13 @@ impl<'a> Combat<'a> {
             }
             if let Some(libre) = self.case_de_poussee(u, c) {
                 if let Some(o) = occupant {
-                    self.deplacer_vers(o, libre, false, 300.0);
+                    self.deplacer_vers(o, libre, false, 600.0);
+                    let retour = self.t + POUSSEE;
+                    if retour > DEBUT {
+                        self.unites[o].fin_poussee = retour;
+                        self.unites[o].jeton += 1;
+                        self.prevoir(POUSSEE as f64, Suite::Agir(o, self.unites[o].jeton));
+                    }
                     break c;
                 }
                 (self.unites[u].x, self.unites[u].y) = c;
@@ -1490,7 +1548,11 @@ impl<'a> Combat<'a> {
                 return GENE_BLOQUEE; // filmé : cet allié saute vers la place d'où il va frapper
             }
         }
-        if immobile && moi.patience > 0 { GENE_BLOQUEE } else { GENE }
+        match (immobile, moi.patience > 0) {
+            (true, true) => GENE_BLOQUEE,
+            (true, false) => GENE + GENE_IMMOBILE, // filmé : trois pas plutôt que buter derrière un allié
+            _ => GENE,
+        }
     }
 
     /// Les cases voisines où l'on peut marcher (l'eau barre la route), sous forme de bits.
@@ -1545,7 +1607,8 @@ impl<'a> Combat<'a> {
         arrondi(self.puissance(u)).max(1)
     }
 
-    fn longueurs(&self, u: usize) -> [i64; CASES] {
+    /// Le nombre de pas jusqu'à chaque case, fois « unite ». « detour » : ce que coûte en plus une case occupée.
+    fn longueurs(&self, u: usize, unite: i64, detour: i64) -> [i64; CASES] {
         let degats = self.force(u);
         let mut pas = [i64::MAX; CASES];
         let depart = num(self.unites[u].pos());
@@ -1561,7 +1624,8 @@ impl<'a> Combat<'a> {
             }
             ouvertes &= !(1 << n);
             for c in self.voisines(n) {
-                let prix = total + self.cout(c, degats);
+                let prise = if self.cases[c] == PERSONNE { 0 } else { detour };
+                let prix = total + unite * self.cout(c, degats) + prise;
                 if prix < pas[c] {
                     pas[c] = prix;
                     ouvertes |= 1 << c;
@@ -1655,8 +1719,9 @@ impl<'a> Combat<'a> {
             self.prevoir((fin - self.t) as f64, Suite::Agir(u, jeton));
             return;
         }
+        let reveil = std::mem::replace(&mut self.unites[u].reveil, false);
         if self.unites[u].mana_max != 0 && self.unites[u].mana >= self.unites[u].mana_max {
-            if let Some(duree) = self.special(u) {
+            if let Some(duree) = self.special(u, reveil) {
                 self.unites[u].a_frappe = self.unites[u].nom != MOSSY_ELK;
                 self.unites[u].elan_court = self.unites[u].nom == MOSSY_ELK;
                 self.prevoir(duree, Suite::Agir(u, jeton));
@@ -1685,9 +1750,9 @@ impl<'a> Combat<'a> {
                 return;
             }
         }
-        if self.unites[u].a_frappe {
+        if self.unites[u].a_frappe && self.unites[u].nom == HUNTER {
             self.unites[u].a_frappe = false;
-            self.prevoir(REPRISE, Suite::Agir(u, jeton));
+            self.prevoir(REPRISE_HUNTER, Suite::Agir(u, jeton));
             return;
         }
         let occupant = choix.and_then(|n| self.occupant(case(n)));
@@ -1700,6 +1765,7 @@ impl<'a> Combat<'a> {
         let duree = self.duree_du_pas(u);
         let depart = num(self.unites[u].pos());
         self.deplacer_vers(u, case(choix.unwrap()), true, f64::min(350.0, duree * 0.6));
+        self.unites[u].vient_de_marcher = true;
         self.pas[depart] = duree;
         self.quittees[depart] = self.t + (duree * 0.8) as i64; // mesuré : 0,6 s derrière un Vagabond
         self.unites[u].cible = self.choisir_cible(u); // filmé (18 combats) : déjà choisie au moment du saut
@@ -1739,10 +1805,15 @@ impl<'a> Combat<'a> {
         let vitesse = total / self.temps_attaque(u);
         let mut elan = self.elan(u);
         if self.unites[u].elan_court {
-            // Mesuré 4 fois : après son SPECIAL!, le premier coup du Mossy Elk part 0,35 s plus vite.
-            (elan, total) = (elan - 350.0, total - 350.0);
+            if !self.unites[u].vient_de_marcher {
+                (elan, total) = (elan - COURT_ELK, total - COURT_ELK);
+            }
             self.unites[u].elan_court = false;
         }
+        if self.unites[u].nom == HAYMAKER && self.unites[u].vient_de_marcher {
+            (elan, total) = (elan + MARCHE_FOIN, total + MARCHE_FOIN);
+        }
+        self.unites[u].vient_de_marcher = false;
         let (avant_coup, duree) = (au_coup(elan, vitesse), pas_pour(total, vitesse) + PAS);
         self.unites[u].a_frappe = true;
         self.unites[u].vise = cible;
@@ -1758,6 +1829,26 @@ impl<'a> Combat<'a> {
         self.unites[u].geste = Some(Geste { jeton, vitesse, depuis: self.t, elan, total, cible, case: obstacle });
         self.prevoir(avant_coup as f64, Suite::Frapper(u, cible, obstacle, jeton));
         self.prevoir(duree as f64, Suite::Agir(u, jeton));
+        self.prevoir_depart(u);
+    }
+
+    /// Garden Gnome : l'instant où il peut repartir si sa cible est morte.
+    fn prevoir_depart(&mut self, u: usize) {
+        let v = &self.unites[u];
+        let Some(g) = v.geste else { return };
+        let reste = GNOME_LIBRE - (v.attaque - g.total);
+        if v.nom == GARDEN_GNOME && reste > 0.0 {
+            if let Some(cible) = g.cible {
+                self.prevoir((pas_pour(reste, g.vitesse) + PAS) as f64, Suite::Repartir(u, cible, g.jeton));
+            }
+        }
+    }
+
+    fn repartir(&mut self, u: usize, cible: usize, jeton: u32) {
+        if self.unites[u].vivant && jeton == self.unites[u].jeton && !self.unites[cible].vivant {
+            self.unites[u].jeton += 1;
+            self.agir(u, jeton + 1);
+        }
     }
 
     fn changer_rythme(&mut self, u: usize) {
@@ -1780,6 +1871,7 @@ impl<'a> Combat<'a> {
             self.prevoir(avant_coup as f64, Suite::Frapper(u, g.cible, g.case, jeton));
         }
         self.prevoir((pas_pour(total, vitesse) + PAS) as f64, Suite::Agir(u, jeton));
+        self.prevoir_depart(u);
     }
 
     fn puissance(&self, u: usize) -> f64 {
@@ -1831,6 +1923,12 @@ impl<'a> Combat<'a> {
                         self.prevoir(0.0, Suite::Agir(u, self.unites[u].jeton));
                         return;
                     }
+                }
+                Some(_) if self.unites[u].vivant => {
+                    // Sa cible vient de mourir : pas de dégâts, mais le coup compte.
+                    self.unites[u].attaques += 1;
+                    self.apres_attaque(u);
+                    return;
                 }
                 _ => return,
             }
@@ -1977,7 +2075,7 @@ impl<'a> Combat<'a> {
 
     // --- SPECIAL!
 
-    fn special(&mut self, u: usize) -> Option<f64> {
+    fn special(&mut self, u: usize, reveil: bool) -> Option<f64> {
         let mut duree = self.temps_attaque(u);
         let ennemis = self.par_distance(u, self.ennemis(u, false), false);
         let v = &self.unites[u];
@@ -2008,8 +2106,10 @@ impl<'a> Combat<'a> {
             }
             MOSSY_ELK => {
                 let cible = self.choisir_cible(u)?;
-                self.prevoir(attaque * ELAN_ESTIME, Suite::CoupDeBois(u, cible, jeton));
-                elan = Some(attaque * ELAN_ESTIME); // le mana retombe à 0 au moment du coup (lu sur la barre)
+                let avance = if reveil { REVEIL } else { 0.0 };
+                duree = ELAN_ELK + SUITE_ELK - avance;
+                self.prevoir(ELAN_ELK - avance, Suite::CoupDeBois(u, cible, jeton));
+                elan = Some(ELAN_ELK - avance); // le mana retombe à 0 au moment du coup (lu sur la barre)
             }
             FOREST_SPIRIT => {
                 duree = 1000.0 * (duree / attaque);
@@ -2017,7 +2117,8 @@ impl<'a> Combat<'a> {
                 elan = Some(0.6 * duree);
             }
             JUGGERNUT => {
-                if ennemis.is_empty() || ecart(pos, self.unites[ennemis[0]].pos()) > if t1 { 3 } else { 2 } {
+                // Filmé : il ne le lance que s'il voit quelqu'un dans son losange. Sinon il avance d'abord.
+                if !ennemis.iter().any(|&e| ecart(pos, self.vue(e)) <= if t1 { 3 } else { 2 }) {
                     return None;
                 }
                 self.prevoir(1000.0, Suite::Secousse(u, jeton));
@@ -2071,8 +2172,14 @@ impl<'a> Combat<'a> {
         }
     }
 
+    /// Filmé : deux Juggernuts qui frappent le sol au même instant s'étourdissent tous les deux.
+    fn trop_tard(&self, u: usize, jeton: u32) -> bool {
+        let v = &self.unites[u];
+        !v.vivant || !(jeton == v.jeton || (jeton + 1 == v.jeton && v.nom == JUGGERNUT && v.etourdi_a == self.t))
+    }
+
     fn vider_mana(&mut self, u: usize, jeton: u32) {
-        if !self.unites[u].vivant || jeton != self.unites[u].jeton {
+        if self.trop_tard(u, jeton) {
             return;
         }
         self.unites[u].mana = 0;
@@ -2175,16 +2282,15 @@ impl<'a> Combat<'a> {
             v.jeton += 1;
             v.a_frappe = false;
             let jeton = v.jeton;
-            // Filmé : si les deux veulent la même case, c'est le Mossy Elk qui avance.
-            self.prevoir((POUSSEE + PAS) as f64, Suite::Agir(e, jeton));
+            self.prevoir(POUSSEE as f64, Suite::Agir(e, jeton));
         }
     }
 
     fn secousse(&mut self, u: usize, jeton: u32) {
-        let v = &self.unites[u];
-        if !v.vivant || jeton != v.jeton {
+        if self.trop_tard(u, jeton) {
             return;
         }
+        let v = &self.unites[u];
         let (t1, t2, t3) = (v.a(1), v.a(2), v.a(3));
         let cases = losange(v.pos(), if t1 { 3 } else { 2 });
         for e in self.ennemis(u, true) {
@@ -2406,12 +2512,41 @@ impl<'a> Combat<'a> {
         l
     }
 
+    /// Filmé le 25/12/2026 : au même instant, de la plus proche du centre à la plus loin, puis la colonne du
+    /// milieu d'abord. Les squelettes gardent l'ordre de leurs trous.
+    fn agir_dans_l_ordre(&mut self, u: usize, jeton: u32) {
+        let suivant = |c: &Self| match c.agenda.peek() {
+            Some(r) if r.quand == c.t => match r.suite {
+                Suite::Agir(v, j) => Some((v, j)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(deuxieme) = suivant(self) else {
+            return self.agir(u, jeton); // seule à cet instant : le cas le plus courant
+        };
+        self.agenda.pop();
+        let mut groupe = vec![(u, jeton), deuxieme];
+        while let Some(autre) = suivant(self) {
+            self.agenda.pop();
+            groupe.push(autre);
+        }
+        groupe.sort_by_key(|&(u, _)| {
+            let u = &self.unites[u];
+            if u.nom == SKELETON { (1, 0, 0) } else { (0, loin_du_centre(u.pos()), (u.pos().0 - 2).abs()) }
+        });
+        for (u, jeton) in groupe {
+            self.agir(u, jeton);
+        }
+    }
+
     fn commencer(&mut self, haymakers: bool) {
         for u in self.dans_l_ordre() {
             if (self.unites[u].nom == HAYMAKER) == haymakers && self.unites[u].fin_poussee <= self.t
                 && !self.a_effet(u, ETOURDI)
             {
-                self.agir(u, self.unites[u].jeton);
+                let jeton = self.unites[u].jeton;
+                self.agir(u, jeton);
             }
         }
     }
@@ -2440,6 +2575,7 @@ impl<'a> Combat<'a> {
             Suite::Rallumer => self.rallumer(),
             Suite::Bruler(u, feu) => self.bruler(u, feu),
             Suite::Agir(u, j) => self.agir(u, j),
+            Suite::Repartir(u, e, j) => self.repartir(u, e, j),
             Suite::Frapper(u, c, o, j) => self.frapper(u, c, o, j),
             Suite::Toucher(u, e, d) => self.toucher(u, e, d),
             Suite::AvancerFleche(f, demi) => self.avancer_fleche(f, demi),
@@ -2504,12 +2640,16 @@ impl<'a> Combat<'a> {
             }
         }
         self.prevoir(100.0 + RETARD_GEAR + 3000.0, Suite::Rallumer);
-        self.prevoir((DEBUT - PAS) as f64, Suite::Commencer(true));
+        self.prevoir((DEBUT - AVANCE_FOIN) as f64, Suite::Commencer(true));
         self.prevoir(DEBUT as f64, Suite::Commencer(false));
         self.prevoir(CHRONO as f64, Suite::FinDuTemps);
         while let Some(r) = self.agenda.pop() {
             self.t = r.quand;
-            self.faire(r.suite);
+            if let Suite::Agir(u, jeton) = r.suite {
+                self.agir_dans_l_ordre(u, jeton);
+            } else {
+                self.faire(r.suite);
+            }
             let (a, b) = self.camps_vivants();
             if !(a && b) && self.agenda.peek().is_none_or(|r| r.quand > self.t) {
                 break;

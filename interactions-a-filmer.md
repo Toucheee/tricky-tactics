@@ -86,11 +86,33 @@ Petit écart restant : contre deux Scarecrows, le Batter part parfois 0,7 s trop
 | Squelettes, Strawman, Magical Hourglass | Mêmes moments, mêmes dégâts | juste |
 | 8 combats au hasard à 4 contre 4, prévus avant de filmer | Même gagnant 8 fois sur 8 | juste |
 
+## Filmées le 25/12/2026 après-midi et soir (plus de 100 combats)
+
+| Interaction | Ce que montre le jeu | Simulateur |
+|---|---|---|
+| Unité de mêlée qui marche entre deux ennemis (5 films) | Elle garde celui vers qui elle marchait, même si l'autre est devenu plus proche | corrigé |
+| Haymaker T3 qui passe sous la moitié de ses PV (5 films) | Il ralentit dès le geste en cours, et les effets s'appliquent | corrigé |
+| Haymaker qui doit marcher (10 films) | Il saute à 1,25 s, puis son premier coup prend 0,1 s de plus | corrigé |
+| Mort du Seedling (2 films) | Il explose 0,5 s après | corrigé |
+| Garden Gnome qui tue sa cible (4 films) | Il repart 0,9 s après le début de son geste, au lieu de 1,15 s | corrigé |
+| Deux Juggernuts frappent le sol au même instant | Les deux frappes comptent, tout le monde est étourdi | corrigé |
+| SPECIAL! du Juggernut, un ennemi en plein saut | Il le voit encore sur sa case de départ : il avance d'une case avant de frapper le sol | corrigé |
+| SPECIAL! du Mossy Elk juste après un étourdissement (4 films) | Il part 0,25 s plus vite | corrigé |
+| Unité projetée par un Mossy Elk ou un Haymaker (8 films) | Elle ne fait plus rien pendant 0,65 s, et sa case de départ reste prise tout ce temps | corrigé |
+| Seul le Hunter fait une pause avant de repartir | Batter et Haymaker repartent aussitôt | corrigé |
+| Vagabond à côté d'un allié projeté | L'allié compte encore sur sa case de départ | corrigé |
+| Tireur entre deux ennemis à égale distance, dont un presque mort (4 films) | Il vise le plus en avant, pas le plus blessé | juste |
+| SPECIAL! du Mossy Elk (8 films) | Le coup part après 0,6 s, et il peut agir 0,2 s plus tard | corrigé |
+| Mana qui se remplit à l'instant où l'unité choisit | Le SPECIAL! part tout de suite | corrigé |
+| Cible qui meurt juste avant un coup au contact | Le coup part dans le vide, mais il compte (bonus du Batter, mana) | corrigé |
+| Allié immobile sur le chemin | L'unité fait trois pas de plus plutôt que d'attendre derrière lui | corrigé |
+| Deux ennemis au même nombre de pas (2 films) | Une unité de contact va vers celui dont le chemin est libre | corrigé |
+| Vagabond dont l'allié voisin meurt à l'instant de son coup | L'allié compte encore : 4 dégâts, pas 8 | corrigé |
+| 12 combats au hasard, prévus avant de filmer | Même gagnant 9 fois sur 12 ; 11 sur 12 après corrections | 1 inexpliqué |
+| 11 autres, le soir | Même gagnant 10 fois sur 11 ; 11 sur 11 après corrections | juste |
+| 12 autres | Même gagnant 10 fois sur 12 ; 12 sur 12 après corrections | juste |
+| 12 autres, avec le moteur final | Même gagnant 12 fois sur 12, sans rien corriger | juste |
+
 ## Encore à filmer
 
-Chaque lien ouvre le combat dans le simulateur, prêt à lancer. Sans autre indication, la carte est **Training Field**.
-
-1. **[Haymaker T3 provoqué ou étourdi](https://toucheee.github.io/tricky-tactics/#Training%20Field~Haymaker.2.4.3.~Scarecrow.1.1..~Garden%20Gnome.2.0.2.)**  
-   Placement : Haymaker T3 en `c1`, Scarecrow en `3b`, Garden Gnome T2 en `4c`.  
-   À regarder : Les effets s'appliquent-ils quand il passe sous la moitié de ses PV ?  
-   Le simulateur : rien ne s'applique au-dessus de la moitié de ses PV, tout s'applique en dessous.
+Rien de prévu pour l'instant. Les cas inexpliqués sont dans la page Doutes du site.

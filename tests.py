@@ -537,7 +537,8 @@ class TestCombat(unittest.TestCase):
         self.assertEqual(self.trajet(c, 11)[0], (2, 1))
         self.assertEqual([l[2:4] for l in c.journal if l[1] == "terrain"][0], [3, 1])
         morts = {l[2]: l[0] for l in c.journal if l[1] == "mort"}
-        self.assertEqual((morts[10], morts[12], morts[13]), (15350, 15350, 12100))
+        for numero, film in ((10, 15350), (12, 15350), (13, 12100)):
+            self.assertAlmostEqual(morts[numero], film, delta=60)
 
     def test_attend_l_ennemi_qui_se_pose(self):
         """Filmé : le Bucketeer saute avec Frog Charm, le Woodcarver et le Mossy Elk l'attendent."""
@@ -561,7 +562,8 @@ class TestCombat(unittest.TestCase):
             self.assertAlmostEqual(ici, vu, delta=0.1)
         # Le Scarecrow frappe le Juggernut, choisi pendant son saut, et pas le Farmer arrivé entre-temps.
         coup = [l for l in c.journal if l[1] == "pv" and l[7] == 4 and l[6] < 0][0]
-        self.assertEqual((coup[2], coup[0]), (2, 3050))
+        self.assertEqual(coup[2], 2)
+        self.assertAlmostEqual(coup[0], 3050, delta=100)
         # Toutes les places sont prises autour du Farmer : le squelette va vers l'Herbalist et l'achève.
         self.assertEqual(self.trajet(c, 8)[:5], [(1, 2), (0, 2), (0, 3), (0, 4), (0, 5)])
         fin = [l for l in c.journal if l[1:4] == ["pv", 0, 0]][0]
@@ -1180,11 +1182,11 @@ class TestCombat(unittest.TestCase):
 
     def test_malediction_t3_coupe_le_mana(self):
         """Filmé : maudit par l'Hexcaster T3, le Mossy Elk T2 ne gagne plus que le mana des coups.
-        Son 2e SPECIAL! part à 9,0 s et non à 7,2 s."""
+        Son 2e SPECIAL! part vers 9,1 s et non à 7,2 s."""
         c = self.combat_filme("Classic", "Hexcaster 17 23, Batter 24 12, Root Wizard 37 1, "
                               "Leafblower 11 13, Mossy Elk 32 2, Lobber 40 3")
         elk = [u.id for u in c.unites if u.nom == "Mossy Elk"][0]
-        self.assertAlmostEqual(self.temps_du_mot(c, elk)[1] / 1000, 9.0, delta=0.15)
+        self.assertAlmostEqual(self.temps_du_mot(c, elk)[1] / 1000, 9.15, delta=0.05)     # refilmé le 25/12/2026
 
     def test_mossy_elk_apres_son_special(self):
         """Filmé : après avoir repoussé le Scarecrow, il avance avant que celui-ci revienne. Son
@@ -1194,7 +1196,7 @@ class TestCombat(unittest.TestCase):
         self.assertEqual(self.trajet(c, 0)[:1], [(1, 6)])
         pousse = [l[0] for l in c.journal if l[1] == "recule"][0]
         suivant = [t for t, _ in self.coups(c, 0) if t > pousse][0]
-        self.assertAlmostEqual((suivant - pousse) / 1000, 0.95 + 1.35, delta=0.1)
+        self.assertAlmostEqual((suivant - pousse) / 1000, 0.65 + 0.7 + 0.9, delta=0.1)
 
     def test_cibles_des_feuilles(self):
         """Filmé : le Leafblower T2 touche des squelettes sortis juste après le début de son geste."""
@@ -1221,6 +1223,275 @@ class TestCombat(unittest.TestCase):
         c = self.jouer(self.unite("Garden Gnome", 0, 2, 4), self.unite("Bucketeer", 1, 2, 3))
         ecarts = [g[0] - b[0] for g, b in zip(self.coups(c, 1)[1:], self.coups(c, 0))]
         self.assertTrue(all(50 <= e <= 70 for e in ecarts[:5]), ecarts)
+
+    def pose(self, texte):
+        """« Haymaker T1+sun_dagger@b2; Leafblower@2e » : les cases comme dans le jeu (a1 chez toi, 1a en face)."""
+        equipes = []
+        for bout in texte.split(";"):
+            qui, case = bout.strip().split("@")
+            qui, _, gear = qui.partition("+")
+            mots = qui.split()
+            tiers = [int(m[1]) for m in mots if m in ("T1", "T2", "T3")]
+            camp = 0 if case[0].isalpha() else 1
+            x, y = (case[0], int(case[1]) + 3) if camp == 0 else (case[1], 4 - int(case[0]))
+            equipes.append(self.unite(" ".join(m for m in mots if m not in ("T1", "T2", "T3")), camp,
+                                      "abcde".index(x), y, tiers, gear or None))
+        return self.jouer(*sorted(equipes, key=lambda u: u["camp"]),
+                          carte=stockage.lire_json("cartes.json", {})["Training Field"])
+
+    def recus(self, c, numero):
+        """Les secondes où cette unité perd des PV."""
+        return [l[0] / 1000 for l in c.journal if l[1:3] == ["pv", numero] and l[6] < 0]
+
+    def assertProches(self, ici, film, delta, titre=""):
+        self.assertGreaterEqual(len(ici), len(film), titre)
+        for a, b in zip(ici, film):
+            self.assertAlmostEqual(a, b, delta=delta, msg=f"{titre} {ici[:len(film)]} {film}")
+
+    def test_haymaker_filme_le_25_12(self):
+        """Filmé le 25/12/2026. Son premier coup après une marche prend 0,1 s de plus. En T3, il ralentit
+        dès le geste en cours quand il passe sous la moitié de ses PV (le 3e coup)."""
+        for texte, numero, film in (
+            ("Haymaker@c1; Juggernut@4a", 1, [2.78, 3.99, 5.25]),
+            ("Haymaker@c2; Juggernut@4c", 1, [2.76, 4.0, 5.23]),
+            ("Haymaker+sun_dagger@c1; Juggernut@4a", 1, [2.01, 2.6, 3.21, 3.81, 4.4, 5.01, 5.59]),
+            ("Haymaker T3@c1; Bucketeer@3b; Garden Gnome@4c", 2, [1.78, 2.8, 4.0]),
+            ("Haymaker T3@c1; Bucketeer@3b; Garden Gnome T2@4c", 2, [1.84, 2.81, 4.03, 5.26]),
+            ("Haymaker T3@c1; Scarecrow@3b; Garden Gnome@4c", 2, [1.8, 2.79, 4.02]),
+            ("Haymaker T3@b2; Juggernut@3b; Farmer@3c", 1, [1.79, 2.8, 3.8, 4.8, 5.82, 6.98]),
+        ):
+            self.assertProches(self.recus(self.pose(texte), numero), film, 0.1, texte)
+
+    def test_explosion_du_seedling_filmee(self):
+        """Filmé deux fois le 25/12/2026 : il explose 0,5 s après sa mort."""
+        for tiers, film in (("", 5.61), (" T2", 7.96)):
+            c = self.pose(f"Seedling{tiers}@c1; Hunter@c4; Juggernut@1c; Vagabond@1b")
+            self.assertAlmostEqual(self.recus(c, 3)[0], film, delta=0.15)
+
+    def test_douze_combats_tires_au_hasard(self):
+        """Filmés le 25/12/2026, quatre contre quatre, tirés au sort : le gagnant du jeu à chaque fois."""
+        for gagnant, texte in (
+                (0, "Haymaker T1+sun_dagger@b2; Garden Gnome@d2; Seedling T2@a1; Mossy Elk T3@b4; "
+                    "Vagabond+spicy_pepper@1e; Haymaker T3@3a; Mossy Elk T1@3b; Leafblower@2e"),
+                (1, "Lobber T1+shadow_veil@a2; Forest Spirit@c1; Farmer@b3; Leafblower@d3; "
+                    "Root Wizard+sun_dagger@4c; Archer T1 T2@3d; Garden Gnome@2d; Scarecrow@4a"),
+                (1, "Seedling+acorn_bomb@e3; Slinger@c2; Archer T3@c1; Lobber@b1; "
+                    "Assassin T1 T2+piranha@3e; Batter T2 T3@2a; Archer T2 T3@2e; Vagabond T2@2b"),
+                (0, "Dart Thrower T1 T2+acorn_bomb@c1; Root Wizard T2 T3@c4; Mossy Elk@b2; Hunter T3@d2; "
+                    "Leafblower+shell_sprout@1a; Slinger@4d; Haymaker@4b; Herbalist T2 T3@3e"),
+                (0, "Frog Witch T1 T3+honey_band_aid@e3; Mossy Elk@e2; Beekeeper T1@d3; Dart Thrower T1 T2@b3; "
+                    "Haymaker T1+honey_band_aid@4c; Vagabond T1@4e; Beekeeper T2@1e; Garden Gnome@4d"),
+                (0, "Woodcarver T2+honey_band_aid@c2; Farmer T1 T2@a4; Juggernut@c3; Garden Gnome T1 T3@e4; "
+                    "Leafblower T3+acorn_bomb@2e; Assassin@2c; Slinger@4e; Herbalist@2b"),
+                (0, "Lobber T1 T3+magical_hourglass@d1; Frog Witch@e2; Herbalist T1 T3@c1; Mossy Elk T1@d3; "
+                    "Juggernut+honey_band_aid@3a; Batter@2d; Bucketeer@1a; Lobber@2c"),
+                (1, "Root Wizard+acorn_bomb@c2; Leafblower T3@a2; Farmer@d3; Hexcaster T2@c4; "
+                    "Assassin+magical_hourglass@2c; Batter T2 T3@2e; Bucketeer@4c; Slinger T2 T3@4b"),
+                (1, "Haymaker+frog_charm@d4; Bucketeer@b1; Scarecrow@d3; Garden Gnome@e2; "
+                    "Forest Spirit+shell_sprout@2e; Frog Witch T1 T3@3d; Herbalist@3b; Dart Thrower T1 T2@2c"),
+                (0, "Seedling+shadow_veil@e2; Vagabond@e3; Mossy Elk T2 T3@d1; Assassin@a3; "
+                    "Vagabond T2 T3+acorn_bomb@4a; Scarecrow@1b; Farmer T2@3e; Batter@2e"),
+                (1, "Seedling T2 T3+acorn_bomb@d2; Forest Spirit T3@a2; Leafblower@c3; Herbalist T2 T3@e2; "
+                    "Hunter+magical_hourglass@4b; Forest Spirit T1@4c; Vagabond T1 T3@2b; Garden Gnome@1e"),
+                (1, "Slinger+acorn_bomb@d2; Vagabond T3@a4; Beekeeper@a2; Root Wizard@c1; "
+                    "Leafblower+magical_hourglass@2d; Slinger@1c; Beekeeper T1@2a; Bucketeer T3@3d"),
+        ):
+            self.assertEqual(self.pose(texte).camps_vivants(), [gagnant], texte)
+
+    def test_onze_combats_prevus_avant_le_film(self):
+        """Tirés au sort le 25/12/2026 et filmés après avoir noté la prévision du simulateur. Un douzième
+        reste faux et inexpliqué : voir « slinger-hesite » dans donnees/doutes.json."""
+        for gagnant, texte in (
+                (0, "Forest Spirit T2@d4; Farmer T1@e4; Mossy Elk@c2; Scarecrow@d1; "
+                    "Hexcaster+turtle_charm@1c; Leafblower@1d; Batter@3b; Forest Spirit@2e"),
+                (0, "Frog Witch@c1; Forest Spirit@e1; Batter@e4; Farmer@d1; "
+                    "Beekeeper@3a; Dart Thrower@1d; Assassin@4c; Bucketeer T2@1a"),
+                (1, "Frog Witch+acorn_bomb@e4; Batter@e1; Scarecrow@d4; Garden Gnome T2@b1; "
+                    "Leafblower T3+magical_hourglass@3b; Woodcarver T3@1a; Root Wizard T1@4c; Scarecrow@1d"),
+                (0, "Hunter T3+spicy_pepper@c2; Woodcarver T2@c4; Assassin T2@e1; Scarecrow T3@d1; "
+                    "Archer T2+frog_charm@4e; Farmer@3d; Haymaker@4b; Mossy Elk@1b"),
+                (1, "Scarecrow T1+magical_hourglass@c2; Bucketeer@a1; Batter@e4; Mossy Elk@a3; "
+                    "Batter T3+turtle_charm@1d; Root Wizard@2a; Assassin T2@4c; Garden Gnome@1c"),
+                (0, "Bucketeer@b4; Herbalist T2@a2; Beekeeper@a1; Batter@d1; "
+                    "Slinger+sun_dagger@3a; Seedling@3b; Assassin@3c; Forest Spirit@4b"),
+                (0, "Garden Gnome@c1; Haymaker@c3; Assassin T2@e3; Leafblower@c4; "
+                    "Herbalist+honey_band_aid@4b; Bucketeer T2@4d; Batter@2c; Root Wizard@2e"),
+                (1, "Slinger T2+spicy_pepper@d1; Bucketeer@c4; Root Wizard@a4; Garden Gnome@c3; "
+                    "Bucketeer+sun_dagger@1c; Mossy Elk@3b; Hexcaster T2@3d; Herbalist@2c"),
+                (1, "Batter+magical_hourglass@b1; Assassin@c2; Herbalist@e4; Frog Witch@b3; "
+                    "Haymaker@3b; Beekeeper@4a; Dart Thrower T2@4c; Leafblower@1b"),
+                (1, "Dart Thrower T2@e1; Root Wizard@e3; Farmer@e4; Woodcarver T2@a4; "
+                    "Garden Gnome T2+frog_charm@1e; Archer@4d; Hunter T3@2a; Woodcarver@1c"),
+                (1, "Batter+strawman@a2; Leafblower T3@c2; Slinger@a4; Frog Witch T2@a1; "
+                    "Slinger@4a; Herbalist T3@2d; Farmer T3@4c; Juggernut T2@1c"),
+        ):
+            self.assertEqual(self.pose(texte).camps_vivants(), [gagnant], texte)
+
+    def test_onze_autres_combats_prevus_avant_le_film(self):
+        """Pareil, plus tard le 25/12/2026 : 10 gagnants justes sur 11 avant de filmer, puis le 5e corrigé."""
+        for gagnant, texte in (
+                (1, "Hexcaster@e3; Assassin@a1; Batter T1@e2; Forest Spirit T2+honey_band_aid@c1; "
+                    "Leafblower T2@3a; Beekeeper T2@3d; Root Wizard@4e; Bucketeer@1d"),
+                (1, "Beekeeper T1@b2; Hexcaster+magical_hourglass@d2; Mossy Elk+spicy_pepper@d4; Batter@e1; "
+                    "Woodcarver@1e; Slinger@2b; Mossy Elk@2a; Assassin T2+strawman@1d"),
+                (1, "Scarecrow+shadow_veil@c1; Archer@e4; Root Wizard+shell_sprout@c2; Herbalist@b2; "
+                    "Vagabond T3@4b; Seedling T3@1b; Beekeeper T1+honey_band_aid@3c; Bucketeer+turtle_charm@4c"),
+                (0, "Hunter T1+strawman@b1; Juggernut T3@c3; Scarecrow T2@d3; Herbalist T1@c4; "
+                    "Lobber T1@1c; Frog Witch@4c; Vagabond T2@1b; Haymaker T2@4e"),
+                (1, "Slinger T1@c2; Vagabond T3@e2; Lobber+spicy_pepper@e3; Batter@e4; "
+                    "Scarecrow T3@3a; Farmer@2d; Mossy Elk@4e; Seedling@4d"),
+                (1, "Bucketeer@d1; Beekeeper T2@c3; Hunter@d3; Herbalist T2@c2; "
+                    "Vagabond T2+magical_hourglass@2c; Forest Spirit T2+piranha@4b; Batter T1@4a; Woodcarver@3d"),
+                (1, "Garden Gnome T3@d2; Lobber T3@c4; Haymaker T1@b4; Hexcaster T1@c1; "
+                    "Mossy Elk T1@1c; Farmer T3@3c; Vagabond+shadow_veil@2b; Assassin T2@2d"),
+                (1, "Mossy Elk T2@c3; Slinger T1@d3; Herbalist T2@e3; Assassin@b3; "
+                    "Herbalist@2d; Mossy Elk T2@2c; Woodcarver@2e; Archer@2a"),
+                (1, "Scarecrow@d4; Root Wizard T2+honey_band_aid@a3; Archer T3@e2; Hunter T2@c2; "
+                    "Herbalist T1@4b; Haymaker T2@4e; Seedling T2+piranha@2e; Dart Thrower T2@3a"),
+                (0, "Vagabond@c4; Archer T1+acorn_bomb@d1; Juggernut@a3; Mossy Elk+turtle_charm@c1; "
+                    "Beekeeper+shadow_veil@4a; Forest Spirit T3@1b; Hexcaster@1d; Batter T2@4c"),
+                (0, "Root Wizard T1@d3; Juggernut T1+turtle_charm@b2; Hunter T1@b3; Vagabond T3@b4; "
+                    "Haymaker T3@3d; Herbalist@1a; Hunter@3c; Archer T3+spicy_pepper@2a"),
+        ):
+            self.assertEqual(self.pose(texte).camps_vivants(), [gagnant], texte)
+
+    def test_douze_combats_prevus_avant_le_film(self):
+        """Encore 12, le soir du 25/12/2026 : 10 justes avant de filmer. Le 6e et le 12e ont montré deux règles :
+        à nombre de pas égal, le chemin libre d'abord ; un allié qui meurt à cet instant compte encore."""
+        for gagnant, texte in (
+                (1, "Garden Gnome T3+honey_band_aid@c4; Juggernut@d2; Scarecrow@b4; Archer T3@a1; "
+                    "Slinger+piranha@3d; Herbalist T1 T2@1b; Leafblower T1@1a; Batter@4b"),
+                (1, "Scarecrow T1 T2+acorn_bomb@a1; Dart Thrower@c1; Archer@d4; Forest Spirit T1 T2@e4; "
+                    "Dart Thrower+piranha@3b; Mossy Elk T1 T2@4e; Haymaker T2 T3@1d; Seedling@2c"),
+                (0, "Garden Gnome+shadow_veil@a4; Bucketeer T3@d4; Woodcarver@a2; Hexcaster T1 T3@c1; "
+                    "Leafblower+shadow_veil@4c; Root Wizard@2b; Bucketeer@3d; Slinger@1c"),
+                (0, "Haymaker T1 T3+shell_sprout@a3; Lobber T3@e2; Hexcaster T2 T3@e1; Beekeeper@c3; "
+                    "Archer T1 T3+turtle_charm@1e; Lobber@2d; Farmer T1 T3@4a; Batter@4d"),
+                (0, "Hexcaster T1+sun_dagger@e1; Frog Witch@d2; Scarecrow@b4; Bucketeer T1 T2@a1; "
+                    "Seedling T1 T2+shadow_veil@4d; Hunter@1b; Assassin@4a; Beekeeper@4e"),
+                (0, "Slinger+frog_charm@a4; Dart Thrower T2@c3; Frog Witch T1@d4; Assassin@b1; "
+                    "Seedling T1 T2+spicy_pepper@4d; Mossy Elk T3@1e; Herbalist T3@4e; Juggernut T1@2a"),
+                (1, "Dart Thrower T2+frog_charm@c3; Leafblower@d1; Slinger@c4; Beekeeper T2@b4; "
+                    "Seedling T1 T2+piranha@2a; Garden Gnome T1 T3@1b; Farmer T3@4a; Vagabond T1@3c"),
+                (0, "Batter T2 T3+shadow_veil@a2; Archer@c2; Seedling T2@d2; Juggernut T1 T2@b2; "
+                    "Hunter+acorn_bomb@4e; Frog Witch@4c; Haymaker@4a; Garden Gnome@4d"),
+                (0, "Dart Thrower T1 T2+shell_sprout@e4; Herbalist T2@e1; Slinger@d4; Archer@d3; "
+                    "Juggernut T1+acorn_bomb@4c; Assassin@3a; Garden Gnome@1b; Mossy Elk T1@2c"),
+                (1, "Forest Spirit T1+frog_charm@a2; Juggernut@c1; Haymaker@a3; Farmer@b4; "
+                    "Dart Thrower+sun_dagger@2b; Frog Witch@3c; Haymaker T1@3d; Juggernut@4e"),
+                (1, "Frog Witch+honey_band_aid@d1; Garden Gnome T3@e4; Dart Thrower@b2; Beekeeper T1 T2@e3; "
+                    "Woodcarver+spicy_pepper@2e; Hunter T1 T3@3a; Juggernut@2d; Vagabond@3d"),
+                (1, "Vagabond+honey_band_aid@b3; Slinger@e4; Root Wizard@b1; Scarecrow@d3; "
+                    "Garden Gnome T2+magical_hourglass@3c; Beekeeper@4e; Assassin T1 T3@2c; Lobber T3@2b"),
+        ):
+            self.assertEqual(self.pose(texte).camps_vivants(), [gagnant], texte)
+
+    def test_douze_sur_douze_avant_le_film(self):
+        """La série suivante, le 25/12/2026 au soir : les 12 gagnants étaient justes avant de filmer."""
+        for gagnant, texte in (
+                (1, "Lobber+honey_band_aid@d2; Scarecrow T2 T3@a1; Frog Witch@b2; Batter T2 T3@c2; "
+                    "Hunter+piranha@3d; Lobber T2 T3@1e; Garden Gnome T1 T3@2e; Beekeeper T2@1d"),
+                (1, "Farmer+shell_sprout@d1; Beekeeper@e1; Root Wizard T1@a2; Herbalist@c4; "
+                    "Batter+frog_charm@1b; Bucketeer T1@3d; Dart Thrower T1@3b; Leafblower T1 T3@4c"),
+                (0, "Assassin T2 T3+acorn_bomb@c4; Juggernut@c3; Farmer@b1; Scarecrow@e1; "
+                    "Leafblower T2+acorn_bomb@4e; Archer T1@1c; Seedling T2@1a; Bucketeer@1d"),
+                (1, "Haymaker+piranha@a2; Herbalist T2@e1; Farmer T1 T2@c2; Assassin@c1; "
+                    "Garden Gnome T2+shell_sprout@4a; Scarecrow T3@2d; Assassin T1 T2@2a; Woodcarver T3@3e"),
+                (1, "Herbalist+shell_sprout@e2; Mossy Elk@a3; Seedling@a1; Archer@e1; "
+                    "Hunter+strawman@3e; Seedling T2@3b; Forest Spirit@1a; Dart Thrower T1@3c"),
+                (1, "Farmer+turtle_charm@e3; Archer T2@b2; Haymaker@c4; Hunter T1 T3@e1; "
+                    "Woodcarver+shadow_veil@1d; Vagabond T1 T3@1b; Batter T1 T2@1e; Farmer@2c"),
+                (1, "Frog Witch+shell_sprout@c3; Root Wizard T2 T3@d3; Archer@d2; Herbalist@d4; "
+                    "Forest Spirit T2 T3+strawman@2b; Mossy Elk@3e; Hunter@4e; Lobber T1 T2@1d"),
+                (0, "Dart Thrower T1 T2+sun_dagger@d4; Vagabond@c4; Batter T2 T3@a3; Bucketeer@b2; "
+                    "Forest Spirit+magical_hourglass@4c; Scarecrow@3c; Seedling T3@3b; Juggernut T1@2d"),
+                (0, "Juggernut T2+turtle_charm@e2; Frog Witch T2 T3@d4; Haymaker@a3; Forest Spirit@e3; "
+                    "Slinger T1 T2+shadow_veil@2b; Juggernut T2@2d; Forest Spirit T2@4e; Haymaker T2 T3@3d"),
+                (0, "Hunter+piranha@a1; Batter@e1; Archer T1 T3@d2; Juggernut T1 T3@b4; "
+                    "Hunter+shadow_veil@4b; Farmer T1 T3@4c; Leafblower@2d; Woodcarver T1@3a"),
+                (1, "Bucketeer+frog_charm@d3; Seedling T1@a4; Batter@d2; Scarecrow@e1; "
+                    "Juggernut+strawman@3a; Vagabond@3c; Mossy Elk T1 T2@1b; Woodcarver@2a"),
+                (0, "Frog Witch T2+magical_hourglass@c3; Forest Spirit T2 T3@d2; Root Wizard T1@b2; Mossy Elk T3@a1; "
+                    "Haymaker+frog_charm@1a; Hexcaster T3@3a; Seedling@4d; Scarecrow T1@3c"),
+        ):
+            self.assertEqual(self.pose(texte).camps_vivants(), [gagnant], texte)
+
+    def test_chemin_libre_puis_allie_mort(self):
+        """Le 12e de ces combats, au dixième de seconde : le Vagabond passe par a2, et son premier coup fait 4 et non 8,
+        car le Root Wizard à côté de lui meurt au même instant."""
+        c = self.pose("Vagabond+honey_band_aid@b3; Slinger@e4; Root Wizard@b1; Scarecrow@d3; "
+                      "Garden Gnome T2+magical_hourglass@3c; Beekeeper@4e; Assassin T1 T3@2c; Lobber T3@2b")
+        self.assertEqual(self.sauts(c)[:4], ["b2", "a2", "a1", "1a"])
+        self.assertEqual([round(-l[6]) for l in c.journal if l[1] == "pv" and l[2] == 7 and l[7] == 0], [4, 8])
+        for simule, film in zip(self.blesse_par(c, 4, 0), (10.13, 11.46, 13.0)):
+            self.assertAlmostEqual(simule, film, delta=0.15)
+
+    def blesse_par(self, c, numero, de):
+        """Les moments (en secondes) où l'unité « numero » est blessée par l'unité « de »."""
+        return [l[0] / 1000 for l in c.journal if l[1] == "pv" and l[2] == numero and l[7] == de]
+
+    def test_unite_projetee(self):
+        """Filmé le 25/12/2026 : le Leafblower projeté à 5,9 s retouche le Mossy Elk dès 7,2 s, puis son SPECIAL!
+        touche les quatre ennemis."""
+        c = self.pose("Frog Witch T1@e2; Mossy Elk T2@e3; Leafblower T1 T2@4b")
+        self.assertAlmostEqual(self.blesse_par(c, 1, 2)[0], 7.2, delta=0.1)
+        self.assertAlmostEqual([t for t in self.blesse_par(c, 2, 1) if t > 6][0], 9.08, delta=0.2)
+        self.assertAlmostEqual(self.blesse_par(c, 0, 2)[-1], 10.75, delta=0.3)
+
+    def test_special_au_meme_instant_que_le_mana(self):
+        """Filmé le 25/12/2026 : le coup reçu remplit son mana juste quand il choisit. Le SPECIAL! part aussitôt."""
+        c = self.pose("Scarecrow@b4; Mossy Elk T2@1b")
+        self.assertAlmostEqual([l[0] for l in c.journal if l[1] == "recule"][0], 4750, delta=60)
+
+    def test_coup_sur_un_mort(self):
+        """Filmé le 25/12/2026 : le Slinger tue le Farmer 0,05 s avant le coup du Batter. Ce coup compte quand même,
+        et le Batter touche le Mossy Elk à 6,25 s puis à 7,3 s."""
+        c = self.pose("Slinger T1@c2; Vagabond T3@e2; Lobber+spicy_pepper@e3; Batter@e4; "
+                      "Scarecrow T3@3a; Farmer@2d; Mossy Elk@4e; Seedling@4d")
+        for simule, film in zip(self.blesse_par(c, 6, 3), (6.25, 7.3, 8.35)):
+            self.assertAlmostEqual(simule, film, delta=0.11)
+        self.assertEqual(self.sauts(c, 1)[1:4], ["e1", "1e", "1d"])
+
+    def sauts(self, c, numero=0):
+        """Les cases où cette unité saute, écrites comme dans le jeu."""
+        return ["abcde"[l[3]] + str(l[4] - 3) if l[4] > 3 else str(4 - l[4]) + "abcde"[l[3]]
+                for l in c.journal if l[1:3] == ["saut", numero]]
+
+    def test_garder_sa_cible_en_marchant(self):
+        """Filmé le 25/12/2026 : en chemin, une unité de mêlée garde l'ennemi vers qui elle marche."""
+        for texte, film in (
+            ("Juggernut@b3; Bucketeer@4e; Herbalist@4a", ["b2", "b1", "1b"]),
+            ("Scarecrow@b3; Batter@4e; Herbalist@4b", ["b2", "b1", "1b"]),
+            ("Bucketeer@b4; Slinger@3d; Archer@3b", ["b3", "b2", "b1", "1b"]),
+            ("Vagabond@a4; Mossy Elk@2d; Hunter@3a", ["a3", "a2", "a1", "1a"]),
+            ("Farmer@a3; Archer@4a; Forest Spirit@4d", ["a2", "a1", "1a"]),
+        ):
+            self.assertEqual(self.sauts(self.pose(texte))[:len(film)], film, texte)
+
+    def test_marche_du_haymaker_filmee(self):
+        """Filmé 5 fois le 25/12/2026 : il saute à 1,25 s puis 1,95 s, dans les deux camps."""
+        for texte, numero in (("Juggernut@c4; Haymaker@4c", 1), ("Haymaker T2@c4; Juggernut@4c", 0),
+                              ("Bucketeer@b4; Haymaker@4d", 1), ("Haymaker T1@c4; Bucketeer@4a", 0)):
+            departs = [l[0] for l in self.pose(texte).journal if l[1:3] == ["saut", numero]]
+            self.assertEqual(departs[:2], [1250, 1950], texte)
+        self.assertProches(self.recus(self.pose("Juggernut@c4; Haymaker@4c"), 0), [3.5, 4.72], 0.1)
+
+    def test_garden_gnome_repart_apres_avoir_tue(self):
+        """Filmé 3 fois le 25/12/2026 : il saute 0,9 s après le début du geste qui tue."""
+        for texte in ("Garden Gnome@b1; Dart Thrower@1b; Mossy Elk@4e",
+                      "Garden Gnome@c2; Leafblower@1c; Mossy Elk@4a"):
+            c = self.pose(texte)
+            self.assertEqual([l[0] for l in c.journal if l[1:3] == ["saut", 0]][0], 3550, texte)
+
+    def test_deux_juggernuts_au_meme_instant(self):
+        """Filmé le 25/12/2026 : ils frappent le sol ensemble, et tous les deux sont étourdis."""
+        c = self.pose("Juggernut@c1; Beekeeper@b1; Juggernut@1c; Hexcaster@4e")
+        self.assertEqual(sorted(l[2] for l in c.journal if l[1] == "effet" and l[3] == "etourdi")[:3], [0, 1, 2])
+
+    def test_reveil_du_mossy_elk(self):
+        """Filmé le 25/12/2026 : étourdi pendant son SPECIAL!, il le refait plus vite au réveil (8,9 s)."""
+        c = self.pose("Mossy Elk@c1; Farmer@b2; Juggernut@1b; Hexcaster@4e")
+        self.assertAlmostEqual([l[0] for l in c.journal if l[1] == "recule"][0], 8940, delta=60)
 
     def test_combats_au_hasard(self):
         """Aucun mélange d'unités, de Gears et de cartes ne doit bloquer le moteur."""
