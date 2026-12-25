@@ -144,7 +144,8 @@ def main(par_style, par_essai, suite, fin):
     for nom, cerveau, _ in finalistes:
         for v in VIEILLES:
             vieille = tous.DOSSIER / f"version-{v:04d}.bin"
-            nuit.dire(f"   contre la version {v} : {nom} {vite(cerveau, vieille):.1%}, le Kregg du site {vite(nuit.SITE, vieille):.1%}")
+            if vieille.exists():
+                nuit.dire(f"   contre la version {v} : {nom} {vite(cerveau, vieille):.1%}, le Kregg du site {vite(nuit.SITE, vieille):.1%}")
 
     # Les Kregg des jours passés rejouent contre celui du site, pour la page « Patchs ».
     def rencontre(a, b, matchs, graine):

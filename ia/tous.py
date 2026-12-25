@@ -483,7 +483,10 @@ def lancer(arguments, dire):
     def ecouter():
         for ligne in p.stdout:
             nouvelles[0] = time.time()
-            dire(ligne.rstrip())
+            try:
+                dire(ligne.rstrip())
+            except OSError as erreur:              # journal occupé un instant : il faut continuer d'écouter, sinon le programme se bloque
+                print(f"ligne pas notée ({erreur}) : {ligne.rstrip()}", flush=True)
     oreille = threading.Thread(target=ecouter, daemon=True)
     oreille.start()
     try:
