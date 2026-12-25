@@ -1,6 +1,6 @@
 // La page « Patchs » de Kregg : ce qui a changé chaque jour, et ce que ça lui a vraiment apporté. Données : ia/patchs.py.
 const enPoints = (p) => Math.round(400 * Math.log10(p / (1 - p)));                     // comme aux échecs : 55 % = +35, 76 % = +200
-const ETATS_PATCH = { "en ligne": "en-ligne", "en cours": "en-cours", "remplacé": "remplace" };
+const ETATS_PATCH = { "en ligne": "en-ligne", "en cours": "en-cours", "remplacé": "remplace", "Kregg inchangé": "remplace" };
 
 // Un progrès est sûr quand toute sa marge est au-dessus de 50 %.
 function duelPatch(d) {

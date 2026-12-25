@@ -18,7 +18,8 @@ DOSSIER = ICI / "resultats" / "patchs"
 SORTIE = ICI.parent / "static" / "ia" / "donnees"
 SITE = "20,160,4,6,3,1,1,0,1"         # la façon de réfléchir du site (REFLEXION, « vite », dans app.py)
 # Le Kregg du site à la fin de chaque étape : le jour, le commit de son cerveau, sa façon de réfléchir.
-JOURS = [("2026-12-23", "première nuit", "c1277ad", "32,160,5"), ("2026-12-23", "le soir", "cb9f133", "32,160,5"),
+# (Le soir du 23, seules les améliorations pas débloquées ont changé : ces matchs-là ne le voient pas.)
+JOURS = [("2026-12-23", "première nuit", "c1277ad", "32,160,5"),
          ("2026-12-24", "nouvelle réflexion", "cb9f133", SITE), ("2026-12-24", "nouveau juge", "628832f", SITE)]
 
 
@@ -58,8 +59,9 @@ def apprentissage():
 def ecrire():
     fichier = DOSSIER / "mesures.json"
     mesures = json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {}
+    connus = [f"{jour} {nom}" for jour, nom, _, _ in JOURS]
     donnees = {"jours": json.loads((ICI / "patchs.json").read_text(encoding="utf-8")), "apprentissage": apprentissage(),
-               "anciens": [{"jour": n["jour"], "nom": n["nom"], "matchs": n["matchs"], "gagnes": round(n["points"] / n["matchs"], 4)} for n in mesures.values() if n["matchs"]],
+               "anciens": [{"jour": n["jour"], "nom": n["nom"], "matchs": n["matchs"], "gagnes": round(n["points"] / n["matchs"], 4)} for cle, n in mesures.items() if n["matchs"] and cle in connus],
                "reference": {"jour": JOURS[-1][0], "nom": JOURS[-1][1]}}
     (SORTIE / "patchs.json").write_text(json.dumps(donnees, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
