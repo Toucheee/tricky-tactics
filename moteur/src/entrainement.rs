@@ -159,9 +159,27 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
     tout.into_inner().unwrap()
 }
 
+/// Joue une manche à l'instinct et la rend telle quelle, main par main, comme si c'était un plan réfléchi. Pour vérifier les
+/// leçons : en recopiant son propre jeu, il ne doit ni progresser ni s'affaiblir.
+fn manche_recopiee(p: &mut Partie, r: &Regles, camp: usize, c: &Cerveau, h: &mut Hasard) -> Vec<Etape> {
+    let (mut etapes, mut avant) = (Vec::new(), p.clone());
+    for _ in 0..60 {
+        let a = tirer(&c.probabilites(p, r, camp, &p.permises(r, camp)), h).unwrap_or(PRET);
+        if a == PRET || a == RELANCER {
+            etapes.push(Etape { avant: avant.clone(), apres: p.joueurs[camp], relance: a == RELANCER, valeur: 0.0, compares: Vec::new() });
+        }
+        if p.jouer(r, camp, a, h) {
+            break;
+        }
+        if a == RELANCER {
+            avant = p.clone();
+        }
+    }
+    etapes
+}
+
 /// Joue une manche à l'instinct, puis relit ses places contre « combien » équipes imaginées. Rend ce qu'il
 /// fallait faire depuis ses dernières cartes : l'instinct apprendra à trouver ces places tout seul.
-/// combien = 0 : l'instinct seul, sans relire.
 pub fn manche_relue(p: &mut Partie, r: &Regles, camp: usize, c: &Cerveau, combien: usize, h: &mut Hasard) -> Etape {
     let mut avant = p.clone();
     for _ in 0..40 {
@@ -174,14 +192,14 @@ pub fn manche_relue(p: &mut Partie, r: &Regles, camp: usize, c: &Cerveau, combie
             break;
         }
     }
-    let valeur = if combien > 0 { relire(p, r, camp, c, combien, h).1 } else { 0.0 };
+    let valeur = relire(p, r, camp, c, combien, h).1;
     avant.deplacements[camp] = 0;
     avant.quittees[camp] = [0; 6];
     Etape { avant, apres: p.joueurs[camp], relance: false, valeur, compares: Vec::new() }
 }
 
 /// Des leçons à imiter : ce que Kregg décide quand il prend son temps. Dans chaque match, une manche sur trois
-/// est jouée ainsi : en réfléchissant (reflechit fois sur 100), sinon en relisant ses places.
+/// est jouée ainsi : en réfléchissant (reflechit fois sur 100), sinon en relisant ses places. relit = 0 : en recopiant son propre jeu.
 pub fn conseils(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils: usize, reglages: Reglages, relit: usize, reflechit: usize) -> Vec<u8> {
     let suivant = AtomicUsize::new(0);
     let tout = Mutex::new(Vec::new());
@@ -207,16 +225,25 @@ pub fn conseils(r: &Regles, cerveau: &Cerveau, matchs: usize, graine: u64, fils:
                             let pense = h.entier(100) < reflechit;
                             let etapes = if pense {
                                 Recherche::new(r, cerveau, reglages).tour(&mut p, camp, &mut h)
+                            } else if relit == 0 {
+                                manche_recopiee(&mut p, r, camp, cerveau, &mut h)
                             } else {
                                 vec![manche_relue(&mut p, r, camp, cerveau, relit, &mut h)]
                             };
                             for e in &etapes {
                                 for (m, action) in e.decisions_a_sa_facon(r, camp, cerveau, &mut h) {
-                                    // Relire ses places ne dit pas s'il fallait relancer, et aucun plan ne montre quand
-                                    // jeter une carte : la leçon ne doit rien lui apprendre là-dessus.
+                                    // Une leçon compare la bonne décision à toutes celles qu'elle connaît. En cacher une (relancer, jeter)
+                                    // la rendrait plus rare : jusqu'au 25/12/2026, il apprenait ainsi à finir sans relancer.
                                     let mut permises = m.permises(r, camp);
-                                    permises[RELANCER] &= pense;
-                                    permises[JETER..].fill(false);
+                                    if !pense && relit > 0 {
+                                        // Relire ses places n'apprend qu'une chose : la case de chaque unité.
+                                        let debut = match action {
+                                            ACHETER..AMELIORER => action - (action - ACHETER) % 20,
+                                            DEPLACER..JETER => action - (action - DEPLACER) % 20,
+                                            _ => continue,
+                                        };
+                                        (0..ACTIONS).filter(|a| !(debut..debut + 20).contains(a)).for_each(|a| permises[a] = false);
+                                    }
                                     lecon(&mut octets, cerveau.general(), &m, r, camp, &permises, action, 0.0, e.valeur);
                                 }
                             }

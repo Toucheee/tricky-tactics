@@ -336,14 +336,6 @@ impl Partie {
         o
     }
 
-    /// Combien d'unités l'instinct peut encore déplacer dans cette manche.
-    pub fn deplacements_restants(&self, camp: usize) -> usize {
-        match self.deplacements[camp] {
-            0 => (MAX_DEPLACEMENTS - PREMIER_DEPLACEMENT) as usize + 1,
-            n => (MAX_DEPLACEMENTS - n) as usize,
-        }
-    }
-
     pub fn permises(&self, r: &Regles, camp: usize) -> [bool; ACTIONS] {
         let j = &self.joueurs[camp];
         let mut m = [false; ACTIONS];

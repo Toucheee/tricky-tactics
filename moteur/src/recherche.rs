@@ -1168,9 +1168,9 @@ pub fn coherent(j: &Joueur) -> bool {
 }
 
 impl Etape {
-    /// Pareil que « decisions », mais dans l'ordre que ce cerveau préfère : parmi toutes les décisions qui laissent
-    /// le plan possible, même avec un détour, on tire selon ses propres parts. Il apprend ainsi le plan, sans devoir
-    /// changer ses habitudes.
+    /// Pareil que « decisions », mais dans l'ordre que ce cerveau préfère : parmi les décisions qui avancent vers le plan, on tire
+    /// selon ses propres parts. Jamais de détour (poser ailleurs, puis déplacer). Le plan ne dit rien des cartes à jeter : là, il
+    /// garde ses habitudes, sinon la leçon « prêt » lui apprendrait à ne plus en jeter.
     pub fn decisions_a_sa_facon(&self, r: &Regles, camp: usize, c: &Cerveau, h: &mut Hasard) -> Vec<(Partie, usize)> {
         let (mut m, but, mut liste) = (self.avant.clone(), self.apres.equipe, Vec::new());
         for p in m.joueurs[camp].equipe.liste_mut() {
@@ -1181,28 +1181,16 @@ impl Etape {
         for _ in 0..40 {
             let permises = m.permises(r, camp);
             let (mut bonnes, mut bloquees) = ([false; ACTIONS], Vec::new());
-            // Les unités pas à leur place, et les déplacements qui resteraient après les y avoir mises.
-            let e = &m.joueurs[camp].equipe;
-            let mal_placees = e.liste().iter().filter(|u| u.neuve && but.unite(u.nom).is_some_and(|k| but.pieces[k].case != u.case)).count();
-            let detour = m.deplacements_restants(camp) > mal_placees;
-            let visees = but.liste().iter().fold(0u32, |v, p| v | 1 << p.case);
-            let ailleurs = |bonnes: &mut [bool; ACTIONS], debut: usize| (0..20).filter(|c| visees >> c & 1 == 0).for_each(|c| bonnes[debut + c] = true);
             for p in but.liste() {
                 let nom = p.nom as usize;
                 let Some(i) = m.joueurs[camp].equipe.unite(p.nom) else {
                     bonnes[ACHETER + nom * 20 + p.case as usize] = true;
-                    if detour {
-                        ailleurs(&mut bonnes, ACHETER + nom * 20);
-                    }
                     continue;
                 };
                 let ici = m.joueurs[camp].equipe.pieces[i];
                 if ici.neuve && ici.case != p.case {
                     let debut = if ici.offerte { DEPLACER } else { ACHETER } + nom * 20;
                     bonnes[debut + p.case as usize] = true;
-                    if detour {
-                        ailleurs(&mut bonnes, debut);
-                    }
                     bloquees.push(debut);
                 }
                 for t in 1..4 {
@@ -1223,6 +1211,11 @@ impl Etape {
                 }
             }
             let parts = c.probabilites(&m, r, camp, &permises);
+            // Une carte dont le plan ne se sert pas : il la jette aussi souvent que d'habitude, ni plus ni moins.
+            let jetees: Vec<f32> = (0..6).map(|n| if but.unite(n as u8).is_none() { parts[JETER + n] } else { 0.0 }).collect();
+            if h.part() < jetees.iter().sum::<f32>() {
+                bonnes = std::array::from_fn(|a| a >= JETER && jetees[a - JETER] > 0.0);
+            }
             let gardees: Vec<f32> = (0..ACTIONS).map(|a| if bonnes[a] && permises[a] { parts[a].max(1e-20) } else { 0.0 }).collect();
             let Some(a) = tirer(&gardees, h) else { break };
             liste.push((m.clone(), a));
