@@ -73,7 +73,7 @@ Kregg est l'IA du projet. Il a deux cerveaux :
 
 - **Toutes unités** : 24 unités, 11 Gears, 23 cartes, tout tiré au hasard. C'est lui qu'on affronte dans « Jouer contre
   Kregg » : il réfléchit avant chaque combat. Les pages « Données » viennent de lui aussi, mais à l'instinct seulement.
-- **Lineup** : le premier, qui ne connaît qu'une carte et un deck. Il reste dans « Ses matchs », « Ses habitudes » et « Ses progrès ».
+- **Lineup** : le premier, qui ne connaît qu'une carte et un deck. Il n'est plus sur le site, il sert encore à mesurer l'autre.
 
 Il joue en deux temps, comme Stockfish :
 
@@ -94,10 +94,10 @@ Ce qu'on peut faire :
   tes cartes, contre 200 équipes adverses imaginées. La pastille dit combien de chances de gagner le match tu as laissé passer : jusqu'à 2 % Meilleur (l'étoile),
   5 % Correct, 10 % OK, 20 % Imprécision, 35 % Blunder, au-delà Poubelle. Très bon : il n'a rien trouvé d'aussi bon. Brillant : et de très loin. Il met aussi une pastille sur chacun de tes coups : ce qu'une autre idée aurait donné à la place,
   le reste de ta manche ne changeant pas. Pour une relance, il imagine 10 mains : c'est sa note la moins sûre.
-- **Revoir ses matchs**, ses habitudes et ses progrès : même page.
+- **Voir ses matchs commentés**, ses pensées et ses progrès : partie « Kregg » du site.
 - **L'entraîner encore** : double-clic sur `ia/entrainer.bat`, sans internet et sans Claude. Il reprend où il en était.
 - **Voir l'entraînement en direct** : http://127.0.0.1:5050/ia/direct, avec `lancer.bat` ouvert.
-- **Mesurer les versions et mettre la meilleure sur le site** : double-clic sur `ia/evaluer.bat`.
+- **Mesurer les versions du premier Kregg** (Lineup) : double-clic sur `ia/evaluer.bat`.
 - **Toute la base** : `ia/resultats/matchs.db` (SQLite, seulement sur le PC). Les tables sont décrites dans `ia/journal.py`.
 
 | Fichier | Rôle |
@@ -118,11 +118,11 @@ Ce qu'on peut faire :
 | `moteur/src/relecture.rs` | Avant un combat, relit la place de ses unités neuves contre des équipes imaginées |
 | `donnees/officiel.json` | Les chiffres de vrais joueurs publiés par l'équipe du jeu (18 au 22 décembre 2026, et ceux d'avant). Kregg s'en sert pour imaginer un deck qu'il ne connaît pas |
 | `ia/essais_gears.py`, `moteur/src/essais.rs` | Met chacun des 11 Gears sur chacune des 24 unités dans de vrais combats de Kregg, et compte les combats gagnés en plus. À relancer si une règle du combat change |
-| `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Données » qui les montrent |
+| `ia/statistiques.py`, `static/donnees*.js`, `static/graphiques.js` | Les statistiques, et les pages « Données » et « Kregg » qui les montrent |
 | `donnees/tags.json`, `ia/etiquettes.py` | Le rôle et les tags de chaque unité |
 | `ia/reflexion.py` | Le lien entre un match en Python et la réflexion en Rust |
 | `ia/reseau.py` | L'instinct sans PyTorch |
-| `ia/journal.py`, `ia/evaluer.py` | La base de données, les mesures et la sélection pour le site |
+| `ia/journal.py`, `ia/evaluer.py` | La base de données et les mesures du premier Kregg |
 | `ia/revue.py`, `static/mes-matchs.js`, `static/remarques.js` | Revoir un match contre lui, et noter un coup bizarre |
 | `static/jugement.js`, `ia/noter.py` | La note qu'il donne à tes manches, sur le site et pour tous tes matchs d'un coup |
 | `ia/nuit_reflexion.py`, `ia/nuit-reflexion.bat` | Une nuit pour trouver comment mieux réfléchir et mieux juger. Résultat : `ia/resultats/reflexion/journal.txt` |
@@ -137,8 +137,8 @@ Ce qu'on peut faire :
 ### Données
 
 Kregg « toutes unités » rejoue 200 000 matchs contre lui-même, et tout est noté dans une base SQLite. Le site en tire
-les pages « Données » : classement des unités, placements, améliorations, Gears, duos, trios, duels, chances d'un deck, cartes,
-pensées, matchs commentés, évolution, et un laboratoire pour poser ses propres questions.
+les pages « Données » : Unités et Gears (classement, placements, améliorations, unité + Gear, duos, trios, duels), decks et départs,
+cartes, et un laboratoire pour poser ses propres questions. Ses matchs commentés, ses pensées et ses progrès sont dans « Kregg ».
 
 - **Tout refaire** : double-clic sur `ia/donnees.bat`. Rien n'est remplacé si un contrôle échoue.
 - **Ouvrir la base** : avec DB Browser for SQLite. La table `description` explique les autres, et les vues `v_...` sont

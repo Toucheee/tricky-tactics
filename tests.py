@@ -20,7 +20,7 @@ import combat
 import exporter
 import moteur
 import stockage
-from app import app, bulles, colorer_effet, image, lire_journal
+from app import app, bulles, colorer_effet, image, lire_entrainement, lire_ia, menu, recherche
 from match import Match
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
 from plateau import COLONNES, LIGNES, a_portee, dessiner_portee
@@ -56,13 +56,30 @@ class TestSite(unittest.TestCase):
             self.assertEqual(self.client.get(page).status_code, 200, page)
         self.assertEqual(self.client.get("/trickster/Inconnu").status_code, 404)
 
-    def test_journal_de_l_entrainement(self):
-        texte = ("01/01 20:00:00 version 9 | 1 min | 50 matchs | anciennes 10% | hasard 20% | erreur 0.1\n01/01 22:00:00 === nuit de 480 minutes\n"
-                 "01/01 22:05:00 version 2 | 5 min | 4096 matchs | anciennes 71% | hasard 90% | changement 0.0035\n")
-        lu = lire_journal(texte, time.time())
-        self.assertEqual((lu["matchs"], lu["versions"], lu["points"]), (4096, 2, [{"x": 4096, "elle": 0.71, "hasard": 0.9}]))
-        self.assertTrue(lu["en_cours"])
-        self.assertFalse(lire_journal(texte + "01/01 23:00:00 === terminé, 0 panne(s), juge fait", time.time())["en_cours"])
+    def test_page_entrainement(self):
+        notes = {"cycles": 1, "examens": {"comme le site": 0.6}, "duels": {"10,80,3,4,idées": {"matchs": 100, "points": 45}, "20,160,4,6,idées": {"matchs": 400, "points": 240},
+                                                                           "10,80,3,4,pas encore": {"matchs": 0, "points": 0}}}
+        lu = lire_entrainement(notes, "a\n\nb\n", time.time())
+        self.assertEqual([(d["facon"], d["finale"], d["victoires"]) for d in lu["duels"]], [("idées", True, 0.6), ("idées", False, 0.45)])
+        self.assertEqual((lu["cycle"], lu["matchs"], lu["journal"], lu["en_cours"]), (2, 500, ["a", "b"], True))
+        self.assertFalse(lire_entrainement(notes, "", time.time() - 7200)["en_cours"])
+
+    @unittest.skipUnless(lire_ia(), "Kregg pas encore mesuré")
+    def test_menu(self):
+        """Chaque lien du menu et de la recherche mène quelque part, et chaque page allume un onglet, un seul."""
+        with app.test_request_context("/"):
+            parties, trouve = menu(), recherche()
+        adresses = {p["adresse"].split("#")[0] for partie in parties for p in partie["pages"]} | {a.split("#")[0] for *_, liens in trouve for _, a in liens}
+        for adresse in adresses:
+            page = self.client.get(adresse)
+            self.assertEqual(page.status_code, 200, adresse)
+            haut = page.text.split('id="recherche"')[0]
+            self.assertEqual(haut.count('class="ici"'), 1, adresse)
+        for page in ("/unites", "/cartes", "/doutes", "/regles/gears", "/regles/capacites", "/trickster/Garden Gnome", "/jouer", "/mes-matchs"):
+            if self.client.get(page).status_code == 200:
+                sous_menu = self.client.get(page).text.split('class="sous-menu"')[1].split("</nav>")[0]
+                self.assertEqual(sous_menu.count('aria-current="page"'), 1, page)
+        self.assertEqual(len(trouve), len({(sorte, nom) for sorte, nom, *_ in trouve}))
 
     def test_virgule_et_case_vide(self):
         self.client.post("/trickster/Archer", data={"intervalle_attaque": "1,5", "intervalle_deplacement": "0"})
@@ -1419,8 +1436,8 @@ class TestDonneesKregg(unittest.TestCase):
         return json.loads((self.DOSSIER / f"{nom}.json").read_text(encoding="utf-8"))
 
     def test_la_page_et_ses_fichiers(self):
-        page = app.test_client().get("/donnees")
-        self.assertEqual(page.status_code, 200)
+        for adresse in ("/donnees", "/ia"):
+            self.assertEqual(app.test_client().get(adresse).status_code, 200)
         general, unites = self.lire("general"), self.lire("unites")
         self.assertEqual([u["nom"] for u in unites], general["noms"])
         self.assertEqual(set(general["noms"]), set(stockage.charger()["tricksters"]))
@@ -1524,7 +1541,7 @@ class TestDonneesKregg(unittest.TestCase):
 
     def test_chaque_titre_de_colonne_s_explique(self):
         dossier = Path(__file__).parent
-        for nom in ("ia", "unites", "simulateur"):
+        for nom in ("unites", "simulateur"):
             titres = re.findall(r"<th\b.*?</th>", (dossier / "templates" / f"{nom}.html").read_text(encoding="utf-8"))
             self.assertTrue(titres)
             for titre in titres:
@@ -1536,7 +1553,7 @@ class TestDonneesKregg(unittest.TestCase):
         for adresse, onglet in (("/unites", "Unités"), ("/trickster/Archer", "Unités"), ("/regles/gears", "Gears"), ("/cartes", "Cartes"), ("/regles-du-jeu", "Règles")):
             page = client.get(adresse).get_data(as_text=True)
             self.assertRegex(page, r'class="ici">Wiki</a>', adresse)
-            self.assertRegex(page, rf'class="ici">{onglet}</a>', adresse)
+            self.assertRegex(page, rf'class="ici" aria-current="page">{onglet}</a>', adresse)
         page = client.get("/").get_data(as_text=True)
         self.assertIn('id="coups-kregg"', page)
         self.assertNotIn('aria-label="Wiki"', page)

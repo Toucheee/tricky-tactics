@@ -1,18 +1,13 @@
 {% extends "base.html" %}
-{% block titre %}Entraînement en direct{% endblock %}
+{% block titre %}Entraînement{% endblock %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
-{% include "ia_menu.html" %}
-<div class="partie">
-<h1>Entraînement en direct</h1>
-<p id="etat" role="status">Lecture de la base...</p>
+<h1>Entraînement</h1>
+<p id="etat" role="status">Lecture des résultats...</p>
 <ul class="scores" id="chiffres"></ul>
-<h2>Matchs gagnés</h2>
-<p class="aide">Contre ses anciennes versions, au-dessus de 50 % veut dire qu'il progresse encore.</p>
-<div id="courbe"></div>
-<p class="aide">Pour lancer Kregg : double-clic sur ia/entrainer-toutes.bat (toutes les unités) ou ia/entrainer.bat (carte Lineup).</p>
-</div>
-<script type="application/json" id="donnees">{{ page|tojson }}</script>
-<script src="{{ url_for('static', filename='courbe.js') }}"></script>
-<script src="{{ url_for('static', filename='direct.js') }}"></script>
+<div id="duels"></div>
+<h2>Journal</h2>
+<pre id="journal-ia" class="defile"></pre>
+<p class="aide">Pour le lancer : double-clic sur ia/nuit-avance.bat. Cette page n'existe que sur ton PC.</p>
+<script src="{{ url_for('static', filename='direct.js') }}" data-source="{{ source }}"></script>
 {% endblock %}

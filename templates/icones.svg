@@ -29,4 +29,5 @@
   <symbol id="b-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h5v18H5zM14 3h5v18h-5z"/></symbol>
   <symbol id="b-stop" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16v16H4z"/></symbol>
   <symbol id="b-croix" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="b-loupe" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m12.8 12.8 4.7 4.7" stroke="currentColor" stroke-width="2.8"/></symbol>
 </svg>

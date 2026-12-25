@@ -1,28 +1,27 @@
-// L'entraînement en direct : relit la base de données toutes les 4 secondes.
+// La page « Entraînement » : relit toutes les 10 secondes où en est ia/nuit_avance.py.
 (function () {
-  const PAGE = JSON.parse(document.getElementById("donnees").textContent);
-  const el = (id) => document.getElementById(id);
+  const source = document.currentScript.dataset.source, id = (nom) => document.getElementById(nom);
   const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
-  const nombre = (n) => n.toLocaleString("fr-FR");
-  let avant = null;
+  const nombre = (n) => n.toLocaleString("fr-FR"), pourCent = (v) => (v * 100).toFixed(1).replace(".", ",") + " %";
+
+  // Une ligne par façon de réfléchir. Verte ou rouge seulement si l'écart avec 50 % dépasse la marge.
+  const ligne = (d) => creer("li", { className: d.victoires - d.marge > 0.5 ? "mieux" : d.victoires + d.marge < 0.5 ? "moins" : "" },
+    creer("span", {}, d.facon), creer("b", {}, pourCent(d.victoires)), creer("div", {}, creer("i", { style: `width:${d.victoires * 100}%` })), creer("small", {}, `± ${pourCent(d.marge)}, ${nombre(d.matchs)} matchs`));
+  const tableau = (titre, aide, duels) => (duels.length ? [creer("h2", {}, titre), creer("p", { className: "aide" }, aide), creer("ul", { className: "jauges" }, ...duels.map(ligne))] : []);
 
   async function lire() {
     try {
-      const d = await (await fetch(PAGE.source)).json();
-      const vitesse = avant && d.heure > avant.heure ? (d.matchs - avant.matchs) / (d.heure - avant.heure) : null;
-      if (!avant || d.matchs !== avant.matchs) avant = { heure: d.heure, matchs: d.matchs, vitesse: vitesse ?? null };
-      el("etat").textContent = !d.matchs ? "Aucun match pour l'instant."
-        : (d.en_cours ? "Kregg s'entraîne en ce moment. La page se met à jour toute seule." : "L'entraînement est arrêté.") + (d.toutes ? " Cerveau « toutes unités » : une nouvelle version toutes les 4 minutes environ." : "");
-      el("chiffres").replaceChildren(
-        creer("li", {}, creer("b", {}, nombre(d.matchs)), " matchs joués"),
-        creer("li", {}, creer("b", {}, nombre(d.versions)), d.versions > 1 ? " versions enregistrées" : " version enregistrée"),
-        ...(d.en_cours && avant.vitesse ? [creer("li", {}, creer("b", {}, nombre(Math.round(avant.vitesse))), " matchs par seconde")] : []));
-      courbe(el("courbe"), d.points.map((p) => ({ ...p, titre: "Vers" })),
-        [["elle", "Contre ses anciennes versions", "#199e70"], ["hasard", "Contre un joueur au hasard", "#3987e5"]]);
+      const d = await (await fetch(source)).json();
+      id("etat").textContent = !d.matchs ? "Aucun résultat pour l'instant." : d.en_cours ? `Dernier résultat il y a ${d.minutes} min.` : `Aucun résultat depuis ${nombre(d.minutes)} minutes : l'entraînement semble arrêté.`;
+      id("chiffres").replaceChildren(creer("li", {}, creer("b", {}, nombre(d.cycle)), "ᵉ cycle"), creer("li", {}, creer("b", {}, nombre(d.matchs)), " matchs joués"),
+        ...Object.entries(d.examens).map(([nom, v]) => creer("li", {}, creer("b", {}, pourCent(v)), ` contre tes vraies manches : ${nom}`)));
+      id("duels").replaceChildren(...tableau("Finales", "Avec toute la réflexion, contre le Kregg du site. C'est ce résultat qui décide.", d.duels.filter((x) => x.finale)),
+        ...tableau("Façons de réfléchir", "Réflexion rapide, contre celle du site. À 50 %, elles se valent ; en couleur, l'écart dépasse la marge.", d.duels.filter((x) => !x.finale)));
+      id("journal-ia").textContent = d.journal.join("\n");
     } catch {
-      el("etat").textContent = "Le site du PC ne répond plus. Relance lancer.bat.";
+      id("etat").textContent = "Le site du PC ne répond plus. Relance lancer.bat.";
     }
-    setTimeout(lire, 4000);
+    setTimeout(lire, 10000);
   }
   lire();
 })();

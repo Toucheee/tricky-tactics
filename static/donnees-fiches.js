@@ -1,43 +1,46 @@
-// Les pages « Gears » (tableau, classement, zones) et la fiche de chaque Gear.
-const filtresGears = { vue: "tableau" };
+// Les fiches : une unité, un Gear, ou un Gear sur une unité.
 // Des portraits d'unités, avec leur écart dans la bulle.
 const petitsPortraits = (l, texte) => l.map(([i, v]) => el("a", { href: "#unite/" + encodeURIComponent(G.noms[i]), "data-aide": `${G.noms[i]}\n${texte(v)}` }, portrait(G.noms[i])));
 
 // L'effet de chaque Gear sur chaque unité, mesuré en rejouant de vrais combats (voir ia/essais_gears.py).
 const lienEssai = (u, g) => `essai/${encodeURIComponent(G.noms[u])}/${G.gears[g]}`;
 const versEssai = (u, g, ...contenu) => el("a", { class: "unite-lien", href: "#" + lienEssai(u, g) }, contenu);
+// Revenir au tableau, à la vue où on l'avait laissé.
+const retourFiche = () => el("p", {}, el("a", { href: "#unites/" + ensemble.vue }, "Unités et Gears"));
 const aideEssai = (x) => `${points(x.effet)} points de combats gagnés (± ${virgule(x.marge * 100)})\n${nombre(x.n)} essais`;
 
-PAGES.gears = async () => {
-  const [gears, essais] = await Promise.all([charger("gears.json"), charger("essais-gears.json")]), zone = el("div"), f = filtresGears;
-  const effets = (g) => essais.unites.map((l) => l[G.gears.indexOf(g.cle)].effet), moyen = (g) => effets(g).reduce((a, b) => a + b, 0) / effets(g).length;
-  const max = Math.max(...gears.map((g) => Math.abs(g.victoires - 0.5)), 0.02);
-  const vues = {
-    tableau: () => tableau([{ titre: "Gear", valeur: (g) => NOM_GEAR(g.cle), case: (g) => lienGear(g.cle) },
-      { titre: "Victoires", n: true, valeur: (g) => g.victoires, case: (g) => pourcent(g.victoires, 1), aide: "La part des matchs gagnés quand il est dans le deck, et pas dans celui d'en face" }, { titre: "Marge", n: true, valeur: (g) => g.marge, case: (g) => "± " + virgule(g.marge * 100) },
-      { titre: "Écart", valeur: (g) => g.victoires, case: (g) => barreEcart(g.victoires - 0.5, max), aide: "La différence avec 50 % de victoires. À droite, du bleu au vert : il fait gagner. À gauche, en rouge : il fait perdre" },
-      { titre: "Usage", n: true, valeur: (g) => g.usage, case: (g) => pourcent(g.usage, 1), aide: "Sa part de tous les Gears portés dans les combats" },
-      { titre: "Posé", n: true, valeur: (g) => g.posee, case: (g) => pourcent(g.posee), aide: "La part des matchs où il finit sur une unité, quand il est dans le deck" },
-      { titre: "Survie", n: true, valeur: (g) => g.vivante, case: (g) => pourcent(g.vivante), aide: "La part des combats que son porteur finit en vie" },
-      { titre: "Ligne", n: true, valeur: (g) => g.ligne, case: (g) => virgule(g.ligne), aide: "La place moyenne de son porteur : 1 = tout devant, 4 = au fond" },
-      { titre: "Ses porteurs", case: (g) => petitsPortraits(classer(g.porteurs).slice(0, 5), (v) => `${pourcent(v)} des fois`), aide: "À qui Kregg le donne le plus souvent" },
-      { titre: "Effet moyen", n: true, valeur: moyen, case: (g) => points(moyen(g)), aide: "Les combats gagnés en plus grâce à lui, sur 100, en moyenne sur les 24 unités" },
-      { titre: "Mieux sur", case: (g) => petitsPortraits(classer(effets(g)).slice(0, 4), (v) => `${points(v)} points de combats gagnés`), aide: "Les unités à qui il fait gagner le plus de combats" },
-      { titre: "À éviter sur", case: (g) => petitsPortraits(classer(effets(g)).slice(-4).reverse(), (v) => `${points(v)} points de combats gagnés`), aide: "Les unités à qui il apporte le moins, ou qu'il fait perdre" }], gears, { tri: 1 }),
-    classement: () => el("div", { class: "rangs" }, RANGS.map(([nom, seuil, c], i) => { const l = gears.filter((g) => g.victoires - 0.5 >= seuil && (i === 0 || g.victoires - 0.5 < RANGS[i - 1][1])).sort((a, b) => b.victoires - a.victoires);
-      return el("div", { class: "rang" }, el("b", { style: "--c:" + c }, nom), el("div", {}, l.map((g) => el("a", { class: "carte-u", href: "#gear/" + g.cle, "data-aide": `${NOM_GEAR(g.cle)}\n${pourcent(g.victoires, 1)} de victoires (± ${virgule(g.marge * 100)}), ${cas(g.n)}` }, imageGear(g.cle, ""), el("span", {}, NOM_GEAR(g.cle)), el("small", {}, pourcent(g.victoires)))))); })),
-    zones: () => zones({ quoi: "Gear", points: gears.map((g) => ({ nom: NOM_GEAR(g.cle), image: D.gears[g.cle].image, lien: "gear/" + g.cle, usage: g.usage, ecart: g.combat_ecart, officiel: D.officiel.gears?.[g.cle] })) }),
-  };
-  const dessiner = () => zone.replaceChildren(...[vues[f.vue]()].flat());
+PAGES.unite = async (nom) => {
+  const [unites, cartes, pensees, essais] = await Promise.all([charger("unites.json"), charger("cartes.json"), charger("pensees.json"), charger("essais-gears.json")]);
+  const u = unites.find((x) => x.nom === nom);
+  if (!u) return PAGES.unites();
+  const moi = G.noms.indexOf(nom), rang = [...unites].sort((a, b) => b.victoires - a.victoires).indexOf(u) + 1;
+  const extremes = (valeurs, k, tete, max, aide) => { const l = classer(valeurs.map((v, i) => (i === moi && valeurs.length === 24 ? null : v))); return [l.slice(0, k).map(([i, v]) => ligneEcart(tete(i), v, max, aide?.(i))), el("hr", { style: "border:0;border-top:1px solid var(--bord)" }), l.slice(-k).map(([i, v]) => ligneEcart(tete(i), v, max, aide?.(i)))]; };
+  let mode = "cases";
+  const zone = el("div"), legende = el("div"), dessiner = () => { const m = Math.max(...u.cases); legende.replaceChildren(mode === "cases" ? echelleQuantite("rarement", "souvent") : echelle(0.1)); zone.replaceChildren(demiPlateau({ couleur: (n) => (mode === "cases" ? intensite(u.cases[n] / m) : teinte(u.cases_effet[n], 0.1)), texte: (n) => (mode === "cases" ? (u.cases[n] >= 0.015 ? Math.round(u.cases[n] * 100) : "") : u.cases_effet[n] === null ? "" : points(u.cases_effet[n], 0)), aide: (n) => `Choisie ${pourcent(u.cases[n], 1)} des fois\nEffet : ${points(u.cases_effet[n])} points` })); };
   dessiner();
-  return [titre("Gears", "Ce que vaut chaque Gear entre les mains de Kregg. Clique sur l'un d'eux pour sa fiche."),
-    el("div", { class: "filtres" }, choix([["tableau", "Tableau"], ["classement", "Classement"], ["zones", "Zones"]], f.vue, (v) => { f.vue = v; dessiner(); }, "Présentation")), zone];
+  const manches = [1, 2, 3, 4, 5], paires = ["T1 et T2", "T1 et T3", "T2 et T3"];
+  const raisons = classer(pensees.contre_qui?.[moi] ?? []), peur = pensees.espoir_ennemis?.[moi], confort = pensees.espoir_allies?.[moi];
+  return [retourFiche(),
+    el("div", { class: "tete-unite" }, portrait(nom, ""), el("div", {}, el("h1", {}, nom), etiquetteRole(u.role), el("span", { class: "tag" }, "Coût " + u.cout), el("span", { class: "tag" }, u.portee), tagsDe(u), el("div", {}, el("a", { href: D.fiches[nom] }, "Ses capacités dans le jeu"), " · ", el("a", { href: "#labo/pourquoi/" + encodeURIComponent(nom) }, "Pourquoi elle gagne ou perd")))),
+    el("div", { class: "tuiles" }, tuile(pourcent(u.victoires, 1), "de victoires", `± ${virgule(u.marge * 100)}, ${rang}ᵉ sur 24`, `Victoires\nQuand elle est dans le deck et pas en face, ${cas(u.n)}`), tuile(pourcent(u.pose_si_proposee), "posée quand Kregg la voit", `améliorée : ${pourcent(u.ameliore_si_proposee)}`),
+      tuile(virgule(u.inflige), "dégâts par combat", `${pourcent(u.part_degats)} de l'équipe`), tuile(virgule(u.recu), "dégâts reçus", `soins donnés : ${virgule(u.soigne)}`), tuile(virgule(u.eliminations, 2), "éliminations", "par combat"), tuile(pourcent(u.vivante), "de survie", `sinon, tient ${pourcent(u.tient)} du combat`)),
+    colonnes(bloc("Où Kregg la pose", "Son côté du plateau, toutes cartes mélangées : la première ligne est en haut.", el("div", { class: "filtres" }, choix([["cases", "Ses places"], ["effet", "Ce qui gagne"]], mode, (v) => { mode = v; dessiner(); }, "Quoi montrer")), zone, legende),
+      bloc("Ses améliorations", "À gauche, à la fin du match, la part des fois où l'unité l'a. L'écart compare la première amélioration choisie aux deux autres, à la même manche.",
+        [1, 2, 3].map((t) => el("div", { class: "ligne-barre", "data-aide": `T${t}\n${D.textes[nom][t - 1]}\n${cas(u.tiers_n[t - 1])} en premier` }, el("span", {}, imageTier(nom, t), ` T${t} · ${pourcent(u.tiers[t - 1])}`), barreEcart(u.tiers_effet[t - 1], 0.12), el("span", {}, points(u.tiers_effet[t - 1])))),
+        u.paires_effet.every((v) => v === null) ? null : el("h3", { style: "margin-top:14px" }, "Quand elle en a deux"), u.paires_effet.every((v) => v === null) ? null : paires.map((p, i) => ligneEcart(p, u.paires_effet[i], 0.12, `${p}\n${cas(u.paires_n[i])}`))),
+      bloc("Manche par manche", "La part des matchs où elle est sur le plateau, quand elle est dans le deck.", manches.map((m, i) => el("div", { class: "ligne-barre", "data-aide": `Manche ${m}\nPosée à cette manche : ${pourcent(u.arrivee[i])} des fois\n${pourcent(u.gagne_par_manche[i], 1)} de combats gagnés avec elle` }, "Manche " + m, barre(u.presence[i]), el("span", {}, pourcent(u.presence[i]))))),
+      bloc("Ses Gears", "Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? Clique sur un Gear pour le détail.", classer(essais.unites[moi].map((x) => x.effet)).map(([i, v]) => ligneEcart(versEssai(moi, i, imageGear(G.gears[i]), NOM_GEAR(G.gears[i])), v, 0.25, `${NOM_GEAR(G.gears[i])}\n${aideEssai(essais.unites[moi][i])}\nKregg le lui donne dans ${pourcent(u.gears[i + 1], 1)} de ses combats`))),
+      bloc("Avec qui la jouer", "En haut ses meilleures partenaires, en bas celles qui la gênent.", extremes(u.duos, 5, (i) => lienUnite(G.noms[i]), 0.05, (i) => `Avec ${G.noms[i]}\n${pourcent(u.duos_v[i], 1)} de victoires, ${cas(u.duos_n[i])}`)),
+      bloc("Contre qui la jouer", "En haut ses proies, en bas ses pires adversaires.", extremes(u.duels, 5, (i) => lienUnite(G.noms[i]), 0.05, (i) => `Contre ${G.noms[i]}\n${pourcent(u.duels_v[i], 1)} de victoires, ${cas(u.duels_n[i])}`)),
+      bloc("Pourquoi Kregg la pose", "On lui cache une unité adverse : a-t-il encore envie de poser la sienne ? +50 % = cette ennemie augmente son envie de moitié.", raisons.length ? [...raisons.slice(0, 5), ...raisons.slice(-3)].map(([i, v]) => el("div", { class: "ligne-barre" }, lienUnite(G.noms[i]), barreEcart(v, 0.8), el("span", {}, (v >= 0 ? "+" : "−") + Math.round(Math.abs(v) * 100) + " %"))) : el("p", { class: "aide" }, "Pas assez de cas notés."),
+        el("p", { class: "aide" }, peur !== null && peur !== undefined ? `En face, cette unité change les chances que Kregg s'annonce de ${points(peur)} points. Dans son équipe, de ${points(confort)} points.` : "")),
+      bloc("Sur quelles cartes", "Par rapport à sa valeur moyenne.", extremes(u.cartes.map((v) => (v === null ? null : v - u.victoires)), 6, (i) => el("a", { href: "#cartes/" + encodeURIComponent(cartes[i].nom) }, cartes[i].nom), 0.1, (i) => `${cartes[i].nom}\n${pourcent(u.cartes[i], 1)} de victoires, ${cas(u.cartes_n[i])}`)))];
 };
 
 PAGES.gear = async (cle) => {
   const [gears, cartes, unites, essais] = await Promise.all([charger("gears.json"), charger("cartes.json"), charger("unites.json"), charger("essais-gears.json")]);
   const g = gears.find((x) => x.cle === cle);
-  if (!g) return PAGES.gears();
+  if (!g) return PAGES.unites();
   const moi = G.gears.indexOf(cle), rang = [...gears].sort((a, b) => b.victoires - a.victoires).indexOf(g) + 1;
   const extremes = (valeurs, k, tete, max, aide) => { const l = classer(valeurs), ligne = ([i, v]) => ligneEcart(tete(i), v, max, aide?.(i)); return l.length <= 2 * k ? l.map(ligne) : [l.slice(0, k).map(ligne), el("hr", { class: "trait-bloc" }), l.slice(-k).map(ligne)]; };
   let mode = "cases";
@@ -47,7 +50,7 @@ PAGES.gear = async (cle) => {
     legende.replaceChildren(mode === "cases" ? echelleQuantite("rarement", "souvent") : echelle(0.1));
   };
   dessiner();
-  return [el("p", {}, el("a", { href: "#gears" }, "Tous les Gears")),
+  return [retourFiche(),
     el("div", { class: "tete-unite" }, imageGear(cle, ""), el("div", {}, el("h1", {}, NOM_GEAR(cle)), el("p", {}, D.effets_gears[cle]))),
     el("div", { class: "tuiles" }, tuile(pourcent(g.victoires, 1), "de victoires", `± ${virgule(g.marge * 100)}, ${rang}ᵉ sur 11`, `Victoires\nQuand il est dans le deck et pas en face, ${cas(g.n)}`), tuile(pourcent(g.usage, 1), "d'usage", "de tous les Gears portés"),
       tuile(pourcent(g.posee), "posé dans le match", "quand il est dans le deck"), tuile(virgule(g.inflige), "dégâts par combat", "infligés par son porteur"), tuile(virgule(g.recu), "dégâts reçus", "par son porteur"), tuile(pourcent(g.vivante), "de survie", "de son porteur")),
@@ -65,7 +68,7 @@ PAGES.gear = async (cle) => {
 // Un Gear sur une unité, en détail : selon la manche, les améliorations, la place, la carte, les ennemis...
 PAGES.essai = async (nom, cle) => {
   const u = G.noms.indexOf(nom), g = G.gears.indexOf(cle);
-  if (u < 0 || g < 0) return PAGES.gears();
+  if (u < 0 || g < 0) return PAGES.unites();
   const [essais, details] = await Promise.all([charger("essais-gears.json"), charger("essais-details.json")]);
   const x = essais.unites[u][g], d = details[u][g], rang = [...essais.unites[u]].sort((a, b) => b.effet - a.effet).indexOf(x) + 1;
   const signe = (v, n = 1) => (Math.abs(v) < 0.5 / 10 ** n ? "0" : (v > 0 ? "+" : "−") + virgule(Math.abs(v), n));
@@ -77,7 +80,7 @@ PAGES.essai = async (nom, cle) => {
     return tri.length <= 2 * combien ? tri.map(montrer) : [tri.slice(0, combien).map(montrer), el("hr", { class: "trait-bloc" }), tri.slice(-combien).map(montrer)];
   };
   const choixTiers = (i) => (i ? [1, 2, 3].filter((t) => i >> (t - 1) & 1).map((t) => "T" + t).join(" et ") : "Sans amélioration"), unite = (i) => lienUnite(G.noms[i]), nomUnite = (i) => G.noms[i];
-  return [el("p", {}, el("a", { href: "#gear/" + cle }, NOM_GEAR(cle)), " · ", el("a", { href: "#unite/" + encodeURIComponent(nom) }, nom), " · ", el("a", { href: "#combos/gears" }, "Toutes les unités et tous les Gears")),
+  return [el("p", {}, el("a", { href: "#gear/" + cle }, NOM_GEAR(cle)), " · ", el("a", { href: "#unite/" + encodeURIComponent(nom) }, nom), " · ", el("a", { href: "#unites/couples" }, "Toutes les unités et tous les Gears")),
     el("div", { class: "tete-unite" }, portrait(nom, ""), imageGear(cle, ""), el("div", {}, el("h1", {}, `${NOM_GEAR(cle)} sur ${nom}`), el("p", {}, D.effets_gears[cle]))),
     el("div", { class: "tuiles" }, tuile(points(x.effet), "points de combats gagnés", `± ${virgule(x.marge * 100)}, ${rang}${rang === 1 ? "er" : "ᵉ"} de ses 11 Gears`, "Combats gagnés en plus, sur 100\nLe même combat rejoué sans Gear, puis avec"),
       tuile(pourcent(x.sauves, 1), "de combats sauvés", "perdus sans lui, gagnés avec"), tuile(pourcent(x.gaches, 1), "de combats gâchés", "gagnés sans lui, perdus avec"), tuile(nombre(x.n), "essais", "dans de vrais combats de Kregg"),

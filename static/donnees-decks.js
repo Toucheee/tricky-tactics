@@ -1,4 +1,4 @@
-// La page « Decks » : compose un deck, estime ses chances, trouve quoi changer, et les meilleurs decks avec tes cartes.
+// La page « Decks » : compose un deck, estime ses chances, trouve quoi changer, les meilleurs decks avec tes cartes, et les départs.
 // Tout est compté en « forces » qu'on additionne (voir ia/modele.py), puis transformées en chances de gagner.
 const PLACES = [0, 1, 2, 3, 4, 5], VIDE = [null, null, null, null, null, null];
 const decks = { camps: null, gears: [[], []], carte: "", actif: 0, conseil: "deck", vue: "composer" };
@@ -7,7 +7,7 @@ const pleines = (deck) => deck.filter((u) => u !== null);
 PAGES.decks = async (...lien) => {
   const [m, unites] = await Promise.all([charger("decks.json"), charger("unites.json")]), noms = G.noms, numero = (n) => noms.indexOf(n);
   const lire = (texte) => { const l = (texte || "").split(",").map(numero).slice(0, 6).map((i, k, t) => (i < 0 || t.indexOf(i) !== k ? null : i)); return PLACES.map((i) => l[i] ?? null); };
-  if (lien[0] === "mes-cartes") decks.vue = "mes-cartes";
+  if (["mes-cartes", "departs"].includes(lien[0])) decks.vue = lien[0];
   else if (lien.length) { decks.vue = "composer"; decks.camps = [lire(lien[0]), lire(lien[1])]; decks.carte = G.cartes.includes(lien[2]) ? String(G.cartes.indexOf(lien[2])) : ""; }
   decks.camps ??= [D.deck.map(numero), [...VIDE]];
   const haut = el("div"), bas = el("div"), page = el("div");
@@ -116,11 +116,12 @@ PAGES.decks = async (...lien) => {
     montrer();
     return [el("p", { class: "aide" }, "Coche ce que tu as débloqué dans le jeu. C'est gardé dans ton navigateur, sur cet appareil seulement."), zone];
   }
-  function choisirVue() {
-    const composer = decks.vue === "composer";
-    page.replaceChildren(...[el("div", { class: "filtres" }, choix([["composer", "Composer un deck"], ["mes-cartes", "Mes cartes"]], decks.vue, (v) => { decks.vue = v; choisirVue(); }, "Partie")), composer ? [haut, bas] : mesDecks()].flat());
+  async function choisirVue() {
+    const composer = decks.vue === "composer", partie = composer ? [haut, bas] : decks.vue === "departs" ? await pageDeparts() : mesDecks();
+    if (decks.vue === "departs") history.replaceState(null, "", "#decks/departs");
+    page.replaceChildren(...[el("div", { class: "filtres" }, choix([["composer", "Composer un deck"], ["mes-cartes", "Mes cartes"], ["departs", "Départs"]], decks.vue, (v) => { decks.vue = v; choisirVue(); }, "Partie")), partie].flat(9).filter(Boolean));
     if (composer) dessiner();
   }
-  choisirVue();
-  return [titre("Decks", "Compose un deck et vois ses chances, si Kregg jouait les deux camps. Clique sur un camp pour le remplir."), page];
+  await choisirVue();
+  return [titre("Decks", "Compose un deck et vois ses chances, trouve les meilleurs avec tes cartes, et choisis tes deux unités de départ. Tout est compté comme si Kregg jouait les deux camps."), page];
 };

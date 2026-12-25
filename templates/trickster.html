@@ -2,7 +2,6 @@
 {% import "macros.html" as m %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
-{% include "wiki_menu.html" %}
 <p id="autour">
   <a href="{{ url_for('trickster', nom=precedente) }}">&larr; {{ precedente }}</a>
   <a href="{{ url_for('trickster', nom=suivante) }}">{{ suivante }} &rarr;</a>
@@ -15,6 +14,7 @@
 
   <div class="infos">
     <h1>{{ titre }}</h1>
+    {% if ia_prete %}<p><a href="{{ url_for('donnees_ia') }}#unite/{{ titre|urlencode }}">Ses statistiques : où la poser, avec qui, quel Gear</a></p>{% endif %}
     <ul class="stats">
       <li>{{ m.icone("i-pv") }}<b>{{ fiche.vie|fr }}{% if fiche.amelioration_vie %} <span class="bonus">+{{ fiche.amelioration_vie|fr }}</span>{% endif %}</b> PV</li>
       <li>{{ m.icone("i-degats") }}<b>{{ fiche.degats|fr }}</b> dégâts</li>

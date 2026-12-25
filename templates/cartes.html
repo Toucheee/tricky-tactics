@@ -2,7 +2,6 @@
 {% import "macros.html" as m %}
 {% block titre %}Cartes{% endblock %}
 {% block contenu %}
-{% include "wiki_menu.html" %}
 <h1>Cartes ({{ cartes|length }})</h1>
 <p id="legende">
   {% for lettre, nom in terrains.items() if lettre != "." %}
@@ -12,7 +11,7 @@
 <p class="aide">Le trait au milieu sépare les deux camps : le tien est en bas.</p>
 <div class="cartes">
   {% for nom, lignes in cartes.items() %}
-  <div><h3>{{ nom }}</h3>{{ m.grille(lignes, "Carte " ~ nom, terrains) }}</div>
+  <div id="{{ nom|replace(" ", "-") }}"><h3>{% if ia_prete %}<a href="{{ url_for('donnees_ia') }}#cartes/{{ nom|urlencode }}" title="Où Kregg pose ses unités, et qui y gagne">{{ nom }}</a>{% else %}{{ nom }}{% endif %}</h3>{{ m.grille(lignes, "Carte " ~ nom, terrains) }}</div>
   {% endfor %}
 </div>
 {% if not version_web %}<p class="aide">Pour corriger une carte : modifie les lettres dans donnees/cartes.json.</p>{% endif %}

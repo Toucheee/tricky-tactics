@@ -3,7 +3,6 @@
 {% block titre %}Jouer contre Kregg{% endblock %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
-{% include "ia_menu.html" %}
 <div class="partie">
 <div class="titre-partie"><h1>Jouer contre Kregg</h1><p class="aide">Version {{ page.version }}, qui connaît toutes les unités. Le premier qui perd ses 3 cœurs a perdu.</p></div>
 <div id="avant"></div>

@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block titre %}Règles{% endblock %}
 {% block contenu %}
-{% include "wiki_menu.html" %}
 <h1>Règles</h1>
 <div class="panneaux">
   {% for cle, section in sections.items() if cle != "gears" %}

@@ -13,15 +13,24 @@
 {% include "icones.svg" %}
 <div id="haut">
   <a id="logo" href="{{ url_for('simulateur') }}"><img src="{{ url_for('static', filename='img/logo.webp') }}" alt="Tricky Tactics" width="87" height="42"></a>
-  {% set ici = request.path %}
-  <a href="{{ url_for('simulateur') }}" {% if ici == '/' %}class="ici"{% endif %}>Simulateur</a>
-  <a href="{{ url_for('unites') }}" {% if ici in ('/unites', '/cartes') or ici.startswith(('/trickster', '/regles')) %}class="ici"{% endif %}>Wiki</a>
-  {% if ia_prete %}<a href="{{ url_for('donnees_ia') }}" {% if ici == '/donnees' %}class="ici"{% endif %}>Données</a>
-  <a href="{{ url_for('ia') }}" {% if ici in ('/ia', '/jouer', '/mes-matchs', '/ia/direct') %}class="ici"{% endif %}>Kregg</a>{% endif %}
-  <a href="{{ url_for('exercices') }}" {% if ici in ('/exercices', '/manches-perdues') %}class="ici"{% endif %}>Exercices</a>
+  {% for partie in menu %}
+  <a href="{{ partie.adresse }}" {% if partie.ici %}class="ici"{% endif %}>{{ partie.nom }}</a>
+  {% endfor %}
+  <div id="recherche" role="search">
+    <button type="button" aria-label="Chercher" title="Chercher"><svg class="ico" aria-hidden="true"><use href="#b-loupe"/></svg></button>
+    <input type="search" placeholder="Chercher…" aria-label="Chercher une unité, un Gear, une carte ou une page" title="Touche /" autocomplete="off">
+    <ul hidden></ul>
+  </div>
   <a id="alerte" href="{{ url_for('doutes') }}" title="Doutes à vérifier"
      aria-label="Doutes à vérifier : {{ doutes_ouverts }}">&#9888;&#xFE0E; {{ doutes_ouverts }}</a>
 </div>
+{% for partie in menu if partie.ici and partie.pages|length > 1 %}
+<nav class="sous-menu" aria-label="{{ partie.nom }}">
+  {% for page in partie.pages %}
+  <a href="{{ page.adresse }}" {% if page.ancre %}data-page="{{ page.ancre }}"{% endif %} {% if page.ici %}class="ici" aria-current="page"{% endif %}>{{ page.nom }}</a>
+  {% endfor %}
+</nav>
+{% endfor %}
 <div id="page">
   {% block contenu %}{% endblock %}
   <p id="bas" class="aide">Projet de fan non officiel, sans lien avec l'équipe du jeu.
@@ -30,5 +39,7 @@
 <div id="bulle" role="tooltip" hidden><b></b><p></p></div>
 <script type="application/json" id="mots-cles">{{ bulles|tojson }}</script>
 <script src="{{ url_for('static', filename='bulles.js') }}"></script>
+<script type="application/json" id="a-chercher">{{ recherche|tojson }}</script>
+<script src="{{ url_for('static', filename='recherche.js') }}"></script>
 </body>
 </html>

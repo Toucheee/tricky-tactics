@@ -3,10 +3,10 @@
 import hashlib
 import json
 import re
-import sqlite3
 import time
 import zlib
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 from flask import Flask, Response, abort, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
@@ -44,10 +44,52 @@ AIDES_COLONNES = {
 @app.context_processor
 def variables_communes():
     """Disponible dans toutes les pages."""
-    return {"doutes_ouverts": stockage.nombre_doutes_ouverts(),
+    return {"menu": menu(), "recherche": recherche(), "doutes_ouverts": stockage.nombre_doutes_ouverts(),
             "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image,
             "ia_prete": lire_ia() is not None,
             "bulles": bulles()}
+
+
+def menu():
+    """Les parties du site et leurs pages : [(partie, son adresse, [(page, adresse, ancre)], est-on dedans ?)].
+
+    Une page avec une ancre est affichée par static/donnees.js, qui allume lui-même son onglet.
+    """
+    parties = [("Simulateur", [("Simulateur", url_for("simulateur"), None)]),
+               ("Wiki", [("Unités", url_for("unites"), None), ("Gears", url_for("regles", cle="gears"), None), ("Cartes", url_for("cartes"), None),
+                         ("Règles", url_for("toutes_les_regles"), None), ("Doutes", url_for("doutes"), None)])]
+    exercices = [("Le nom des cases", url_for("exercices"), None)]
+    if lire_ia():
+        stats, kregg = url_for("donnees_ia"), url_for("ia")
+        parties += [("Données", [("Résumé", stats, "accueil"), ("Unités et Gears", stats, "unites"), ("Decks", stats, "decks"),
+                                 ("Cartes", stats, "cartes"), ("Laboratoire", stats, "labo")]),
+                    ("Kregg", [("Jouer contre lui", url_for("jouer_contre_ia"), None), ("Mes matchs", url_for("mes_matchs"), None),
+                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Ses progrès", kregg, "progres")]
+                     + ([] if app.config["VERSION_WEB"] else [("Entraînement", url_for("direct"), None)]))]
+        exercices.insert(0, ("Tes manches perdues", url_for("manches_perdues"), None))
+    parties.append(("Exercices", exercices))
+    # Les fiches n'ont pas d'onglet : elles allument celui de leur liste.
+    ici = unquote(request.script_root + request.path)
+    if request.endpoint == "trickster":
+        ici = url_for("unites")
+    elif request.endpoint == "regles" and request.view_args["cle"] != "gears":
+        ici = url_for("toutes_les_regles")
+    return [{"nom": nom, "adresse": pages[0][1], "ici": any(a == ici for _, a, _ in pages),
+             "pages": [{"nom": n, "adresse": a + (f"#{ancre}" if ancre else ""), "ancre": ancre, "ici": a == ici and not ancre} for n, a, ancre in pages]}
+            for nom, pages in parties]
+
+
+def recherche():
+    """Tout ce que trouve la recherche en haut du site : [sorte, nom, image, [(texte du lien, adresse)]]."""
+    donnees, stats = stockage.charger(), url_for("donnees_ia") if lire_ia() else None
+    def liens(texte, adresse, ancre):
+        return [(texte, adresse)] + ([("Statistiques", f"{stats}#{ancre}")] if stats else [])
+    return ([["Unité", nom, image("unites", nom), liens("Fiche", url_for("trickster", nom=nom), "unite/" + quote(nom))] for nom in donnees["tricksters"]]
+            + [["Gear", c["nom"], image("gears-plats", c["nom"]), liens("Effet", url_for("regles", cle="gears", _anchor=c["cle"]), "gear/" + c["cle"])]
+               for c in SECTIONS["gears"]["champs"]]
+            + [["Carte", nom, None, liens("Plan", url_for("cartes", _anchor=nom.replace(" ", "-")), "cartes/" + quote(nom))] for nom in stockage.lire_json("cartes.json", {})]
+            + [["Page", page["nom"] if page["nom"] == partie["nom"] else f"{partie['nom']} : {page['nom']}", None, [("Ouvrir", page["adresse"])]]
+               for partie in menu() for page in partie["pages"]])
 
 
 def image(dossier, nom, suffixe=""):
@@ -298,7 +340,7 @@ def doutes():
 
 # --- Kregg -----------------------------------------------------------------------------
 
-BASE_IA = Path(__file__).parent / "ia" / "resultats" / "matchs.db"
+ENTRAINEMENT = Path(__file__).parent / "ia" / "resultats" / "avance"        # l'entraînement en cours (ia/nuit_avance.py)
 
 
 def images_ia(donnees, noms):
@@ -311,20 +353,9 @@ def images_ia(donnees, noms):
 
 
 def lire_ia():
-    """La sélection fabriquée par ia/evaluer.py, ou None si Kregg n'a pas encore été mesurée."""
+    """Le deck et la carte du premier Kregg (ia/evaluer.py), ou None si Kregg n'a pas encore été mesuré."""
     fichier = Path(app.static_folder) / "ia" / "index.json"
     return json.loads(fichier.read_text(encoding="utf-8")) if fichier.is_file() else None
-
-
-@app.get("/ia")
-def ia():
-    donnees, index = stockage.charger(), lire_ia()
-    if index is None:
-        abort(404)
-    carte = stockage.lire_json("cartes.json", {})[index["carte"]]
-    page = {"ia": index, "carte": carte, "dossier": url_for("static", filename="ia/"),
-            "simulateur": url_for("simulateur"), **images_ia(donnees, index["deck"])}
-    return render_template("ia.html", ia=index, page=page)
 
 
 def version_moteur():
@@ -369,15 +400,17 @@ def mes_matchs():
     return render_template("mes-matchs.html", page=page_match())
 
 
-@app.get("/donnees")
-def donnees_ia():
-    """Toutes les statistiques de Kregg (voir ia/statistiques.py et static/donnees.js)."""
-    general = Path(app.static_folder) / "ia" / "donnees" / "general.json"
-    if not general.is_file():
+def page_statistiques(partie):
+    """Les statistiques de Kregg (voir ia/statistiques.py et static/donnees.js). partie : « donnees » ou « kregg »."""
+    dossier = Path(app.static_folder) / "ia" / "donnees"
+    if not (dossier / "general.json").is_file():
         abort(404)
     donnees = stockage.charger()
     fiches = donnees["tricksters"]
-    page = {"deck": lire_ia()["deck"], "dossier": url_for("static", filename="ia/donnees/"), "version": zlib.crc32(general.read_bytes()),
+    # Le navigateur garde ces fichiers en mémoire : ce numéro change dès que l'un d'eux est refait.
+    version = zlib.crc32(b"".join((dossier / nom).read_bytes() for nom in ("general.json", "essais-gears.json")))
+    page = {"partie": partie, "adresses": {"donnees": url_for("donnees_ia"), "kregg": url_for("ia")},
+            "deck": lire_ia()["deck"], "dossier": url_for("static", filename="ia/donnees/"), "version": version,
             "simulateur": url_for("simulateur"), "fiches": {nom: url_for("trickster", nom=nom) for nom in fiches},
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
             "plateaux": stockage.lire_json("cartes.json", {}), "officiel": stockage.lire_json("officiel.json", {}),
@@ -385,48 +418,40 @@ def donnees_ia():
     return render_template("donnees.html", page=page)
 
 
+@app.get("/donnees")
+def donnees_ia():
+    """Ce que valent les unités, les Gears, les decks et les cartes."""
+    return page_statistiques("donnees")
+
+
+@app.get("/ia")
+def ia():
+    """Kregg lui-même : ses matchs commentés, ses pensées, ses progrès."""
+    return page_statistiques("kregg")
+
+
 @app.get("/ia/direct")
 def direct():
-    """L'entraînement en direct. Seulement sur le PC : la base n'est pas sur internet."""
-    donnees = stockage.charger()
-    return render_template("direct.html", page={"source": url_for("direct_json"),
-                                                **images_ia(donnees, donnees["tricksters"])})
+    """L'entraînement en cours. Seulement sur le PC : ses résultats ne sont pas sur internet."""
+    return render_template("direct.html", source=url_for("direct_json"))
 
 
-JOURNAL_IA = BASE_IA.parent / "tous" / "journal.txt"        # l'entraînement « toutes unités » (ia/tous.py)
-
-
-def lire_journal(texte, modifie):
-    """Les versions du dernier entraînement : « version 5 | 11 min | 724992 matchs | anciennes 71% | hasard 90% | ... »"""
-    dernier = texte[texte.rfind("=== nuit"):] if "=== nuit" in texte else texte
-    points = [{"x": int(m), "elle": int(a) / 100, "hasard": int(h) / 100}
-              for m, a, h in re.findall(r"version \d+ \| \d+ min \| (\d+) matchs \| anciennes (\d+)% \| hasard (\d+)%", dernier)]
-    versions = re.findall(r"version (\d+)", dernier)
-    return {"matchs": points[-1]["x"] if points else 0, "versions": int(versions[-1]) if versions else 0, "points": points, "heure": time.time(),
-            "toutes": True, "en_cours": "=== terminé" not in dernier and time.time() - modifie < 900}
+def lire_entrainement(notes, journal, modifie):
+    """Où en est l'entraînement de nuit-avance.bat : les duels du cycle, et les dernières lignes utiles du journal."""
+    duels = [{"facon": cle.split(",", 4)[-1], "finale": cle.startswith("20,"), "matchs": d["matchs"], "victoires": d["points"] / d["matchs"],
+              "marge": 0.98 / d["matchs"] ** 0.5} for cle, d in notes["duels"].items() if d["matchs"] and "," in cle]
+    return {"cycle": notes["cycles"] + 1, "matchs": sum(d["matchs"] for d in duels), "duels": sorted(duels, key=lambda d: -d["victoires"]),
+            "examens": notes["examens"], "journal": [l for l in journal.splitlines() if l.strip()][-12:],
+            "minutes": round((time.time() - modifie) / 60), "en_cours": time.time() - modifie < 3600}      # un bloc peut durer longtemps
 
 
 @app.get("/ia/direct.json")
 def direct_json():
-    vide = {"matchs": 0, "versions": 0, "points": [], "en_cours": False, "heure": time.time()}
-    if JOURNAL_IA.is_file() and (not BASE_IA.is_file() or JOURNAL_IA.stat().st_mtime > BASE_IA.stat().st_mtime):
-        return lire_journal(JOURNAL_IA.read_text(encoding="utf-8"), JOURNAL_IA.stat().st_mtime)
-    if not BASE_IA.is_file():
-        return vide
-    base = sqlite3.connect(f"file:{BASE_IA.as_posix()}?mode=ro", uri=True)
-    try:
-        # Une leçon = 4096 matchs. On les regroupe pour garder environ 150 points sur la courbe.
-        nombre, derniere = base.execute("select count(*), max(heure) from lecons").fetchone()
-        points = [dict(zip(("x", "elle", "hasard"), p)) for p in base.execute(
-            "select max(matchs), avg(contre_anciennes), avg(contre_hasard) from lecons group by id / ? order by 1",
-            (nombre // 150 + 1,))]
-        matchs, versions = base.execute("select max(matchs), count(*) from versions").fetchone()
-        return {"matchs": max([matchs or 0] + [p["x"] for p in points]), "versions": versions, "points": points,
-                "heure": time.time(), "en_cours": time.time() - (derniere or 0) < 60}
-    except sqlite3.OperationalError:          # base vide, ou d'avant l'entraînement en Rust
-        return vide
-    finally:
-        base.close()
+    notes, journal = ENTRAINEMENT / "tournoi.json", ENTRAINEMENT / "journal.txt"
+    if not (notes.is_file() and journal.is_file()):
+        return {"cycle": 0, "matchs": 0, "duels": [], "examens": {}, "journal": [], "minutes": 0, "en_cours": False}
+    return lire_entrainement(json.loads(notes.read_text(encoding="utf-8")), journal.read_text(encoding="utf-8"),
+                             max(notes.stat().st_mtime, journal.stat().st_mtime))
 
 
 @app.post("/doutes/<id>")

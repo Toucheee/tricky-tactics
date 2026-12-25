@@ -31,7 +31,6 @@
 #vu em { position: absolute; z-index: 2; left: 3px; top: 1px; padding: 0 3px; font: bold 11px Verdana, sans-serif; color: #000; background: var(--jaune); }
 .pion { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: radial-gradient(closest-side, #2f7ee0 78%, #0a0c10 80%, #0a0c10 84%, transparent 86%); }
 .pion.rouge { background: radial-gradient(closest-side, #c22747 78%, #0a0c10 80%, #0a0c10 84%, transparent 86%); }
-.pion.fantome { outline: 3px dashed #0a0c10; outline-offset: -3px; }
 .pion > img:first-child { display: block; width: 100%; height: 100%; padding: 12%; object-fit: contain; }
 .pion .tiers { position: absolute; left: 0; right: 0; bottom: 1px; display: flex; justify-content: center; gap: 1px; }
 .pion .tiers img { width: 28%; }
@@ -50,9 +49,6 @@
 /* Ses matchs : tous les coups en icônes */
 #lecteur { display: flex; align-items: center; gap: 8px; margin: 0; }
 #lecteur button { height: 36px; margin: 0; }
-#defiler { min-width: 130px; padding: 7px 12px; font: 16px "Lilita One", Verdana, sans-serif; background: #2f8a45; }
-#defiler:hover { background: #3aa856; }
-#film-match { margin: 10px 0 4px; }
 .manche { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px; margin-bottom: 4px; padding: 4px 8px; background: var(--panneau); border-left: 5px solid #c22747; }
 .manche.gagne { border-left-color: #2f8a45; }
 .manche > b { font: 14px/1.2 "Lilita One", Verdana, sans-serif; }
@@ -87,26 +83,13 @@
 .main-ia > * { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 88px; min-height: 84px; padding: 6px 4px; text-align: center; background: var(--panneau); border: 1px solid var(--bord); }
 .main-ia img { width: 48px; height: 48px; object-fit: contain; }
 .main-ia .vide { color: var(--discret); border-style: dashed; }
-.main-ia .gear-main { background: none; }
 
 /* Ses habitudes */
-.unites-ia { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(410px, 100%), 1fr)); gap: 14px; }
-.unites-ia article { padding: 10px 14px 14px; background: var(--panneau); border: 1px solid var(--bord); }
-.unites-ia h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
-.unites-ia h2 a { color: #fff; text-decoration: none; }
-.unites-ia .corps { display: flex; gap: 18px; }
 .places { flex: none; margin: 0; }
 .places td { width: 36px; height: 36px; background: var(--fond-case); }
 .places td b { font: 14px "Lilita One", Verdana, sans-serif; }
 .places tr:nth-child(4) td { border-bottom: 1px solid #2c363b; }
 .places tr:first-child td { border-top: 3px solid var(--jaune); }
-.unites-ia dl { margin: 0; }
-.unites-ia dt { color: var(--discret); font-size: 11px; }
-.unites-ia dd { margin: 0 0 6px; }
-.tiers-ia { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.tiers-ia span { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.tiers-ia img { width: 22px; height: 22px; }
-#par-manche { width: auto; }
 
 /* Ses progrès */
 .jauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -122,13 +105,6 @@
 .legende { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .legende span { display: flex; align-items: center; gap: 7px; }
 .legende i { width: 16px; height: 3px; }
-#courbe { padding: 10px 14px; background: var(--panneau); border: 1px solid var(--bord); }
-#courbe svg { display: block; max-width: 100%; }
-#courbe text { fill: var(--discret); font-size: 11px; }
-#courbe .repere { stroke: var(--bord); }
-#courbe .viseur { stroke: var(--texte); }
-.equipe-fin span { display: inline-flex; align-items: center; margin-right: 12px; }
-.equipe-fin img:not(.mini) { width: 20px; height: 20px; }
 
 /* Jouer contre lui */
 .energie { display: flex; align-items: center; justify-content: center; width: 32px; height: 34px; margin: -4px 0; padding-top: 1px; font: 18px "Lilita One", Verdana, sans-serif;
@@ -178,21 +154,15 @@
   #revoir, #partie { --case: min(calc((100vw - 28px) / 5), 64px); display: flex; flex-direction: column; align-items: center; }
   #choix-match, #pensee, #commandes { width: 100%; }
   #pensee, #commandes { margin-top: 12px; }
-  .unites-ia .corps { gap: 12px; }
   .places td { width: 30px; height: 30px; }
 }
 /* Les achats comparés */
-.icones-achats { display: flex; gap: 2px; }
-.icones-achats > img { width: 26px; height: 26px; object-fit: contain; }
-.barres li:has(.icones-achats) { grid-template-columns: auto 1fr 46px; }
-.barres li:has(.icones-achats) > div { grid-column: 1 / -1; }
 .etapes { max-width: 760px; padding-left: 22px; line-height: 1.6; }
 .compares td:last-child { text-align: right; }
 .compares .choisi { font-weight: bold; }
 /* Jamais plus large que le plateau, même avec un long nom */
 .bandeau { box-sizing: border-box; width: 0; min-width: 100%; }
 .bandeau > :last-child { min-width: 0; }
-#astuce-portees { width: 0; min-width: 100%; }
 /* Avant un match : la carte et le deck */
 #avant { display: grid; grid-template-columns: minmax(0, 1000px) minmax(0, 700px); gap: 0 40px; align-items: start; }
 #avant .reglages { grid-column: 1 / -1; }

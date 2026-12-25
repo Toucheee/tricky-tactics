@@ -1,5 +1,0 @@
-{# Le menu des exercices. #}
-<nav class="sous-menu" aria-label="Exercices">
-  {% if ia_prete %}<a href="{{ url_for('manches_perdues') }}" {% if request.path == '/manches-perdues' %}class="ici"{% endif %}>Tes manches perdues</a>{% endif %}
-  <a href="{{ url_for('exercices') }}" {% if request.path == '/exercices' %}class="ici"{% endif %}>Le nom des cases</a>
-</nav>

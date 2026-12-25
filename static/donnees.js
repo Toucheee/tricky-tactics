@@ -1,9 +1,12 @@
-// Les pages « Données » : la navigation, l'accueil, les duos, les cartes, l'évolution et la base.
+// Les statistiques : la navigation, le résumé, les départs, les cartes et la base.
 // L'adresse après # dit quelle page montrer : #unites, #unite/Hunter, #matchs/12...
+// Deux parties du site s'en servent : « Données » (/donnees) et « Kregg » (/ia).
 const D = JSON.parse(document.getElementById("donnees").textContent);
 const fichiers = {}, PAGES = {};
-const MENU = [["accueil", "Vue d'ensemble"], ["unites", "Unités"], ["gears", "Gears"], ["departs", "Départs"], ["combos", "Combos et duels"], ["decks", "Decks"], ["cartes", "Cartes"], ["labo", "Laboratoire"],
-  ["pensees", "Ses pensées"], ["matchs", "Matchs commentés"], ["evolution", "Évolution"], ["base", "La base"]];
+const CHEZ_KREGG = ["matchs", "pensees", "progres"];                                   // le reste est dans « Données »
+const DANS_LE_MENU = { unite: "unites", gear: "unites", essai: "unites", base: "accueil" };   // quel onglet allumer pour les autres pages
+// Les anciennes adresses mènent toujours au bon endroit.
+const ANCIENNES = { gears: () => { ensemble.quoi = "gears"; return "unites/classement"; }, combos: (vue) => "unites/" + ({ gears: "couples", trios: "trios", duels: "duels" }[vue] ?? "duos"), departs: () => "decks/departs", evolution: () => "progres" };
 const ROLES = { Tank: 0, Combattant: 1, Soutien: 2, "Contrôle": 3, Tireur: 4 };
 const NOM_GEAR = (cle) => D.gears[cle]?.nom ?? cle;
 
@@ -30,11 +33,17 @@ const ligneEcart = (tete, v, max, aide) => el("div", { class: "ligne-barre", "da
 const classer = (valeurs) => valeurs.map((v, i) => [i, v]).filter(([, v]) => v !== null && v !== undefined).sort((a, b) => b[1] - a[1]);
 
 async function afficher() {
-  const [page, ...reste] = decodeURIComponent(location.hash.slice(1) || "accueil").split("/");
-  const nom = PAGES[page] ? page : "accueil", boite = document.getElementById("donnees-page");
-  const onglet = { unite: "unites", gear: "gears", essai: "gears" }[nom] ?? nom;
-  document.getElementById("menu-donnees").replaceChildren(...MENU.map(([cle, texte]) => el("a", { href: "#" + cle, class: cle === onglet ? "ici" : null, "aria-current": cle === onglet ? "page" : null }, texte)));
-  document.querySelector("#menu-donnees .ici")?.scrollIntoView({ block: "nearest", inline: "center" });
+  let adresse = decodeURIComponent(location.hash.slice(1));
+  const [vieille, ...suite] = adresse.split("/");
+  if (ANCIENNES[vieille]) { adresse = ANCIENNES[vieille](...suite); history.replaceState(null, "", "#" + adresse); }
+  const [page, ...reste] = adresse.split("/"), nom = PAGES[page] ? page : D.partie === "kregg" ? "matchs" : "accueil", boite = document.getElementById("donnees-page");
+  // Une page de l'autre partie du site : on y va.
+  const partie = CHEZ_KREGG.includes(nom) ? "kregg" : "donnees";
+  if (partie !== D.partie) { location.replace(D.adresses[partie] + location.hash); return; }
+  const onglet = DANS_LE_MENU[nom] ?? nom;
+  document.querySelectorAll(".sous-menu [data-page]").forEach((a) => { a.classList.toggle("ici", a.dataset.page === onglet); if (a.dataset.page === onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  document.querySelector(".sous-menu .ici")?.scrollIntoView({ block: "nearest", inline: "center" });
+  document.title = `${{ unite: reste[0], gear: NOM_GEAR(reste[0]), essai: `${NOM_GEAR(reste[1])} sur ${reste[0]}` }[nom] ?? document.querySelector(`.sous-menu [data-page="${onglet}"]`)?.textContent ?? "Données"} - Tricky Tactics`;
   const demande = (afficher.numero = (afficher.numero || 0) + 1);
   try {
     G ??= await charger("general.json");
@@ -68,10 +77,10 @@ function aRetenir(unites, gears, cartes, combos, pensees) {
   ajouter("#unite/" + encodeURIComponent(pire.nom), [portrait(pire.nom)], `${pire.nom} est la plus faible entre les mains de Kregg : ${pourcent(pire.victoires)} de victoires.`);
   const sur = (d) => Math.abs(d.bonus ?? 0) > 2 * erreurType(0.5, d.n);
   const duos = combos.duos.filter(sur).sort((a, b) => b.bonus - a.bonus);
-  if (duos[0]?.bonus > 0) ajouter("#combos", duos[0].unites.map((i) => portrait(G.noms[i])), `${duos[0].unites.map((i) => G.noms[i]).join(" et ")} s'entendent le mieux : ${points(duos[0].bonus)} points de plus que prévu.`);
-  if (duos[duos.length - 1]?.bonus < 0) { const d = duos[duos.length - 1]; ajouter("#combos", d.unites.map((i) => portrait(G.noms[i])), `${d.unites.map((i) => G.noms[i]).join(" et ")} se gênent : ${points(d.bonus)} points.`); }
+  if (duos[0]?.bonus > 0) ajouter("#unites/duos", duos[0].unites.map((i) => portrait(G.noms[i])), `${duos[0].unites.map((i) => G.noms[i]).join(" et ")} s'entendent le mieux : ${points(duos[0].bonus)} points de plus que prévu.`);
+  if (duos[duos.length - 1]?.bonus < 0) { const d = duos[duos.length - 1]; ajouter("#unites/duos", d.unites.map((i) => portrait(G.noms[i])), `${d.unites.map((i) => G.noms[i]).join(" et ")} se gênent : ${points(d.bonus)} points.`); }
   const duel = unites.flatMap((u, i) => u.duels.map((v, j) => [v, i, j, u.duels_n[j]])).filter(([v, i, j, n]) => i !== j && v !== null && v > 2 * erreurType(0.5, n)).sort((a, b) => b[0] - a[0])[0];
-  if (duel) ajouter("#combos/duels", [portrait(G.noms[duel[1]]), portrait(G.noms[duel[2]])], `${G.noms[duel[1]]} est le meilleur remède contre ${G.noms[duel[2]]} : ${points(duel[0])} points.`);
+  if (duel) ajouter("#unites/duels", [portrait(G.noms[duel[1]]), portrait(G.noms[duel[2]])], `${G.noms[duel[1]]} est le meilleur remède contre ${G.noms[duel[2]]} : ${points(duel[0])} points.`);
   const g = [...gears].sort((a, b) => b.victoires - a.victoires)[0];
   ajouter("#gear/" + g.cle, [imageGear(g.cle)], `${NOM_GEAR(g.cle)} est le Gear qui rapporte le plus : ${pourcent(g.victoires, 1)} de victoires.`);
   const e = unites.flatMap((u) => u.tiers_effet.map((v, t) => [v, u.nom, t + 1, u.tiers_n[t]])).filter(([v, , , n]) => v !== null && n > 300).sort((a, b) => b[0] - a[0])[0];
@@ -85,60 +94,20 @@ function aRetenir(unites, gears, cartes, combos, pensees) {
 
 PAGES.accueil = async () => {
   const [unites, gears, cartes, combos, pensees] = await Promise.all(["unites", "gears", "cartes", "combos", "pensees"].map((n) => charger(n + ".json")));
-  return [titre("Données", `Tout vient de ${nombre(G.matchs)} matchs que Kregg a joués contre lui-même : 24 unités, 11 Gears et 23 cartes, tirés au hasard à chaque match. Ce sont ses chiffres, pas ceux des vrais joueurs. C'est son nouveau cerveau « toutes unités » ; dans « Jouer contre Kregg », tu affrontes encore celui de la carte Lineup.`),
-    el("div", { class: "tuiles" }, tuile(nombre(G.matchs), "matchs analysés"), tuile(nombre(G.manches), "combats"), tuile(nombre(G.poses), "unités suivées", "une ligne par unité et par combat"),
-      tuile(nombre(G.coups), "décisions notées", "avec ce qu'il a écarté"), tuile(virgule(G.duree) + " s", "par combat", "en moyenne"), tuile(nombre(G.entrainement), "matchs d'entraînement", `version ${G.version}`)),
+  return [titre("Résumé", `Tout vient de ${nombre(G.matchs)} matchs que Kregg a joués contre lui-même, d'instinct : 24 unités, 11 Gears et 23 cartes, tirés au hasard à chaque match. Ce sont ses chiffres, pas ceux des vrais joueurs.`),
     el("h2", {}, "À retenir"), aRetenir(unites, gears, cartes, combos, pensees),
-    el("h2", {}, "Le classement des unités"),
-    el("p", { class: "aide" }, "Victoires quand l'unité est dans le deck et pas dans celui d'en face. Les decks sont tirés au hasard : le chiffre dit donc bien ce que l'unité apporte, jouée par Kregg. S : 57 % et plus. A : 52,5 %. B : autour de 50 %. C : moins de 47,5 %. D : moins de 43 %."),
-    classement(unites),
     colonnes(bloc("Combien de manches dure un match ?", null, G.longueur.map((v, i) => (v ? el("div", { class: "ligne-barre" }, `${i + 1} manche${i ? "s" : ""}`, barre(v), el("span", {}, pourcent(v))) : null))),
       bloc("Agir en premier, ça compte ?", "Au même instant, un camp agit avant l'autre. Il est tiré au sort à chaque combat.",
-        el("div", { class: "tuiles" }, tuile(pourcent(G.premier, 1), "de combats gagnés", "par celui qui agit en premier"), tuile(pourcent(G.premier_change, 1), "des combats", "auraient tourné autrement si l'autre avait commencé"))))];
+        el("div", { class: "tuiles" }, tuile(pourcent(G.premier, 1), "de combats gagnés", "par celui qui agit en premier"), tuile(pourcent(G.premier_change, 1), "des combats", "auraient tourné autrement si l'autre avait commencé")))),
+    el("h2", {}, "D'où viennent ces chiffres"),
+    el("div", { class: "tuiles" }, tuile(nombre(G.matchs), "matchs analysés"), tuile(nombre(G.manches), "combats", `${virgule(G.duree)} s en moyenne`), tuile(nombre(G.poses), "unités suivies", "une ligne par unité et par combat"),
+      tuile(nombre(G.coups), "décisions notées", "avec ce qu'il a écarté"), tuile((G.faite_le ?? "").replace(/^le /, "").split(" à ")[0], "dernière mise à jour", `Kregg version ${G.version}`)),
+    el("p", {}, el("a", { href: "#base" }, "Voir la base de données et ses contrôles"))];
 };
 
-// --- Combos et duels ----------------------------------------------------------------------------
+// --- Départs : les deux unités posées dès le début, dans « Decks » --------------------------------------------------
 
-PAGES.combos = async (mode = "duos") => {
-  const [unites, combos, essais] = await Promise.all([charger("unites.json"), charger("combos.json"), charger("essais-gears.json")]);
-  const noms = G.noms, ordre = [...unites].map((u, i) => [u, i]).sort((a, b) => b[0].victoires - a[0].victoires).map(([, i]) => i), zone = el("div");
-  const enTete = (i) => el("a", { href: "#unite/" + encodeURIComponent(noms[i]), "data-aide": noms[i] }, portrait(noms[i], ""));
-  const modes = {
-    duos: () => {
-      const sur = combos.duos.filter((d) => d.bonus !== null), tri = [...sur].sort((a, b) => b.bonus - a.bonus);
-      const table = (l) => tableau([{ titre: "Duo", case: (d) => d.unites.map((i) => lienUnite(noms[i], " ")) }, { titre: "Bonus", n: true, valeur: (d) => d.bonus, case: (d) => points(d.bonus) },
-        { titre: "Victoires", aide: "La part des matchs gagnés avec ces deux unités dans le deck", n: true, valeur: (d) => d.victoires, case: (d) => pourcent(d.victoires, 1) }, { titre: "Marge", n: true, valeur: (d) => -d.n, case: (d) => "± " + virgule(erreurType(d.victoires, d.n) * 100) }], l, { tri: 1, sens: l[0]?.bonus > 0 ? -1 : 1 });
-      return [el("p", { class: "aide" }, "Le bonus d'un duo : ses victoires quand les deux sont dans le deck, moins ce qu'on attendrait en additionnant la valeur de chacune. Du bleu au vert : elles s'entraident. Rouge : elles se gênent. Le chiffre est en points ; une case sans chiffre vaut presque zéro."),
-        el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ titre: "Bonus de chaque duo", lignes: ordre, colonnes: ordre, enTete, max: 0.05, valeur: (i, j) => (i === j ? null : unites[ordre[i]].duos[ordre[j]]),
-          aide: (i, j) => (i === j ? noms[ordre[i]] : `${noms[ordre[i]]} et ${noms[ordre[j]]}\nBonus : ${points(unites[ordre[i]].duos[ordre[j]])} points\n${pourcent(unites[ordre[i]].duos_v[ordre[j]], 1)} de victoires, ${cas(unites[ordre[i]].duos_n[ordre[j]])}`) }),
-        echelle(0.05)), colonnes(bloc("Les meilleurs duos", null, table(tri.slice(0, 12))), bloc("Les duos à éviter", null, table(tri.slice(-12).reverse()))))];
-    },
-    duels: () => [el("p", { class: "aide" }, "En ligne, ton unité. En colonne, celle d'en face. Du bleu au vert : ton unité fait mieux que prévu contre elle. Rouge : elle souffre."),
-      matrice({ titre: "Chaque unité contre chaque unité", lignes: ordre, colonnes: ordre, enTete, max: 0.05, valeur: (i, j) => (i === j ? null : unites[ordre[i]].duels[ordre[j]]),
-        aide: (i, j) => (i === j ? noms[ordre[i]] : `${noms[ordre[i]]} contre ${noms[ordre[j]]}\nÉcart : ${points(unites[ordre[i]].duels[ordre[j]])} points\n${pourcent(unites[ordre[i]].duels_v[ordre[j]], 1)} de victoires, ${cas(unites[ordre[i]].duels_n[ordre[j]])}`) }), echelle(0.05)],
-    trios: () => {
-      const table = (l, s) => tableau([{ titre: "Trio", case: (d) => d.unites.map((i) => lienUnite(noms[i], " ")) }, { titre: "Victoires", n: true, valeur: (d) => d.victoires, case: (d) => pourcent(d.victoires, 1) },
-        { titre: "Bonus", aide: "Ce que le trio ajoute, en plus de ses trois duos", n: true, valeur: (d) => d.bonus, case: (d) => points(d.bonus) }, { titre: "Cas", n: true, valeur: (d) => d.n, case: (d) => nombre(d.n) }], l, { tri: 2, sens: s, max: 25 });
-      return [el("p", { class: "aide" }, `Parmi ${nombre(combos.trios_total)} trios possibles. Avec autant de trios, les premiers doivent toujours un peu à la chance : leurs bonus sont déjà réduits pour en tenir compte.`),
-        colonnes(bloc("Ils se renforcent", null, table(combos.trios.slice(0, 25), -1)), bloc("Ils se gênent", null, table(combos.trios.slice(-20), 1)))];
-    },
-    gears: () => {
-      const cles = G.gears, combosGears = essais.unites.flatMap((l, u) => l.map((x, g) => ({ ...x, u, g }))).sort((a, b) => b.effet - a.effet);
-      const table = (l, sens) => tableau([{ titre: "Combo", case: (x) => versEssai(x.u, x.g, portrait(noms[x.u]), imageGear(cles[x.g]), `${NOM_GEAR(cles[x.g])} sur ${noms[x.u]}`) }, { titre: "Effet", aide: "Les combats gagnés en plus, sur 100", n: true, valeur: (x) => x.effet, case: (x) => points(x.effet) }], l, { tri: 1, sens });
-      return [el("p", { class: "aide" }, "Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? " + nombre(essais.essais) + " essais, faits exprès sur toutes les unités. Clique sur une case pour le détail."),
-        el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes: ordre, colonnes: cles, enTete: (x) => (typeof x === "number" ? enTete(x) : el("a", { href: "#gear/" + x, "data-aide": NOM_GEAR(x) }, imageGear(x, ""))), max: 0.2, valeur: (i, j) => essais.unites[ordre[i]][j].effet, clic: (i, j) => { location.hash = lienEssai(ordre[i], j); },
-          aide: (i, j) => `${NOM_GEAR(cles[j])} sur ${noms[ordre[i]]}\n${aideEssai(essais.unites[ordre[i]][j])}` }), echelle(0.2)), colonnes(bloc("Les meilleurs combos", null, table(combosGears.slice(0, 15), -1)), bloc("Les combos à éviter", null, table(combosGears.slice(-15), 1))))];
-    } };
-  const montrer = (m) => { history.replaceState(null, "", "#combos/" + m); zone.replaceChildren(...[modes[m]()].flat().filter(Boolean)); };
-  mode = modes[mode] ? mode : "duos";
-  zone.append(...[modes[mode]()].flat());
-  return [titre("Combos et duels", "Quelles unités jouer ensemble, contre qui, et avec quel Gear. Les unités sont rangées de la meilleure à la moins bonne."),
-    el("div", { class: "filtres" }, choix([["duos", "Duos"], ["trios", "Trios"], ["duels", "Duels"], ["gears", "Unité et Gear"]], mode, montrer, "Quoi comparer")), zone];
-};
-
-// --- Départs : les deux unités posées dès le début --------------------------------------------------
-
-PAGES.departs = async () => {
+async function pageDeparts() {
   const { unites, paires } = await charger("departs.json"), noms = G.noms, zone = el("div"), choisi = { but: "match", avec: "" };
   const TITRES = { match: "Matchs gagnés", manche1: "Manche 1 gagnée" };
   const colonne = (cle) => ({ titre: TITRES[cle], n: true, valeur: (d) => d[cle], case: (d) => pourcent(d[cle], 1) });
@@ -153,10 +122,10 @@ PAGES.departs = async () => {
           { ...colonne("match"), aide: "Quand elle est au départ" }, { ...colonne("manche1"), aide: "Quand elle est au départ" }], unites.map((u, i) => ({ ...u, nom: noms[i] })), { tri: 1 })));
   };
   montrer();
-  return [titre("Départs", `Les deux unités posées dès le début, 7 d'énergie au plus : ${paires.length} paires possibles. D'après ${nombre(G.matchs)} matchs de Kregg contre lui-même, avec des decks et des départs tirés au hasard. Chaque chiffre est à 2,5 points près.`),
+  return [el("p", { class: "aide" }, `Les deux unités posées dès le début, 7 d'énergie au plus : ${paires.length} paires possibles. D'après ${nombre(G.matchs)} matchs de Kregg contre lui-même, avec des decks et des départs tirés au hasard. Chaque chiffre est à 2,5 points près.`),
     el("div", { class: "filtres" }, choix([["match", "Pour gagner le match"], ["manche1", "Pour gagner la manche 1"]], choisi.but, (v) => { choisi.but = v; montrer(); }, "Classer par"),
       liste([["", "Toutes les unités"], ...noms.map((n, i) => [i, n])], "", (v) => { choisi.avec = v; montrer(); }, "Avec cette unité")), zone];
-};
+}
 
 // --- Cartes -------------------------------------------------------------------------------------
 
@@ -178,31 +147,6 @@ PAGES.cartes = async (choisie) => {
   dessiner();
   return [titre("Cartes", "Où Kregg place ses unités sur chaque carte, et les trois unités qui y gagnent le plus en valeur. Clique sur une carte pour le détail."),
     el("div", { class: "filtres" }, choix([["cases", "Ses places"], ["effet", "Ce qui gagne"]], mode.v, (v) => { mode.v = v; dessiner(); }, "Quoi montrer")), legende, zone];
-};
-
-// --- Évolution ----------------------------------------------------------------------------------
-
-PAGES.evolution = async () => {
-  const [e, unites] = await Promise.all([charger("evolution.json"), charger("unites.json")]);
-  const tri = unites.map((u, i) => [u.victoires, i]).sort((a, b) => b[0] - a[0]).map(([, i]) => i), choisies = [tri[0], tri[1], tri[2], tri[tri.length - 1]];
-  const mesures = { victoires: ["Victoires dans le deck", 0.5], presence: ["Présence à la fin du match"], equipee: ["Porte un Gear"], ligne: ["Place moyenne (1 = devant)"] };
-  let mesure = "victoires";
-  const X = (v) => (v >= 1e6 ? virgule(v / 1e6) + " M" : nombre(v / 1000) + " k") + " matchs", graphe = el("div"), liste_ = el("div", { class: "filtres" });
-  const dessiner = () => {
-    graphe.replaceChildren(courbes({ titreX: "Entraînement", titreY: mesures[mesure][0], lireX: X, lireY: (v) => (mesure === "ligne" ? virgule(v) : pourcent(v)), repere: mesures[mesure][1], hauteur: 320,
-      series: choisies.map((i, k) => ({ nom: G.noms[i], couleur: COULEURS[k], valeurs: e.map((p) => ({ x: p.matchs, y: p[mesure][i] })) })) }));
-    liste_.replaceChildren(...choisies.map((i, k) => el("button", { type: "button", class: "tag role", style: "--c:" + COULEURS[k], onclick: () => { if (choisies.length > 1) { choisies.splice(k, 1); dessiner(); } } }, G.noms[i] + " ×")),
-      choisies.length < 5 ? liste([["", "Ajouter une unité…"], ...G.noms.map((n, i) => [i, n]).filter(([i]) => !choisies.includes(i)).sort((a, b) => a[1].localeCompare(b[1]))], "", (v) => { choisies.push(+v); dessiner(); }, "Ajouter une unité") : null);
-  };
-  dessiner();
-  const seule = (nom, aide, cle, lire, reste = {}) => bloc(nom, aide, courbes({ titreX: "Entraînement", titreY: nom, lireX: X, lireY: lire, series: [{ nom, couleur: COULEURS[0], valeurs: e.map((p) => ({ x: p.matchs, y: p[cle] ?? null })) }], hauteur: 210, ...reste }));
-  return [titre("Évolution", `Comment son jeu a changé pendant l'entraînement, sur ${e.length} versions. Chacune a rejoué ${nombre(e[0]?.sur ?? 0)} matchs pour ces mesures.`),
-    bloc("Ses goûts, unité par unité", "Compare jusqu'à cinq unités. Clique sur un nom pour l'enlever.", el("div", { class: "filtres" }, choix(Object.entries(mesures).map(([k, v]) => [k, v[0]]), mesure, (v) => { mesure = v; dessiner(); }, "Mesure")), liste_, graphe),
-    colonnes(seule("Son niveau", "Comme aux échecs : 200 points de plus = environ 76 % de victoires. La première version mesurée vaut 0.", "niveau", (v) => Math.round(v)),
-      seule("Ses hésitations", "En bits : 1 = il hésite entre 2 choix, 3 = entre 8. Plus c'est bas, plus il est sûr de lui.", "hesitation", (v) => virgule(v)),
-      seule("Sa lucidité", "0 % : ses estimations ne valent pas mieux qu'un pile ou face. 100 % : il devinerait toujours le gagnant, ce qui est impossible sans voir le jeu d'en face.", "confiance", (v) => pourcent(v)),
-      seule("Relances par match", "Combien de fois il change ses cartes.", "relances", (v) => virgule(v)),
-      seule("Durée d'un combat", "En secondes.", "duree", (v) => virgule(v)), seule("Longueur d'un match", "En manches.", "manches", (v) => virgule(v, 2)))];
 };
 
 // --- La base ------------------------------------------------------------------------------------

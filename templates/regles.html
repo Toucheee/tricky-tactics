@@ -2,14 +2,13 @@
 {% import "macros.html" as m %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
-{% include "wiki_menu.html" %}
 <h1>{{ titre }}</h1>
 {% if titre == "Gears" %}
 <div id="gears">
   {% for champ in groupes[titre] %}
-  <div class="gear">
+  <div class="gear" id="{{ champ.cle }}">
     <img src="{{ image('gears', champ.nom) }}" alt="" loading="lazy">
-    <div><h3>{{ champ.nom }}</h3><p class="texte">{% if valeurs[champ.cle] %}{{ valeurs[champ.cle]|effet }}{% else %}Effet pas encore relevé.{% endif %}</p></div>
+    <div><h3>{{ champ.nom }}</h3><p class="texte">{% if valeurs[champ.cle] %}{{ valeurs[champ.cle]|effet }}{% else %}Effet pas encore relevé.{% endif %}</p>{% if ia_prete %}<p><a href="{{ url_for('donnees_ia') }}#gear/{{ champ.cle }}">Ses statistiques</a></p>{% endif %}</div>
   </div>
   {% endfor %}
 </div>
@@ -18,7 +17,10 @@
 {% if titre != "Gears" %}{{ m.lecture(groupes, valeurs) }}{% endif %}
 <p><a href="{{ depot }}/edit/main/donnees/jeu.json">Modifier les données sur GitHub</a></p>
 {% else %}
-<p class="aide">Laisse vide ce que tu ne sais pas.</p>
-{{ m.formulaire(groupes, valeurs, erreurs) }}
+<details {% if erreurs or titre != "Gears" %}open{% endif %}>
+  <summary>Modifier ces textes</summary>
+  <p class="aide">Laisse vide ce que tu ne sais pas.</p>
+  {{ m.formulaire(groupes, valeurs, erreurs) }}
+</details>
 {% endif %}
 {% endblock %}

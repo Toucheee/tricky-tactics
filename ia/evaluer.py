@@ -1,10 +1,10 @@
-"""Mesure les versions de Kregg, note des matchs en détail et prépare les pages de Kregg sur le site.
+"""Mesure les versions du premier Kregg (une seule carte, un seul deck) et choisit la meilleure.
 
     python evaluer.py [matchs détaillés contre chaque adversaire] [numéro de version à garder]
 
 1. Toutes les versions jouent les unes contre les autres (en Rust) : cela donne leur niveau, comme aux échecs.
-2. La meilleure devient le Kregg du site. Il réfléchit avant chaque combat (voir reflexion.py).
-3. Il joue des matchs neufs, notés coup par coup dans la base, et une sélection va dans static/ia/.
+2. La meilleure réfléchit avant chaque combat (voir reflexion.py).
+3. Elle joue des matchs neufs, notés coup par coup dans la base. Ses notes vont dans static/ia/index.json.
 
 Le Kregg qu'on affronte sur le site est l'autre, « toutes unités » : son cerveau est copié par donnees.py.
 """
@@ -17,18 +17,15 @@ import os
 import random
 import subprocess
 import sys
-from collections import Counter
 from pathlib import Path
 
 import numpy as np
 
 import monde    # en premier : il indique où se trouve le reste du projet
 import bots
-import combat
 import journal
 import moteur
 import vue
-from match import tourner
 from reseau import Cerveau
 
 BOTS = {"hasard": bots.bot_hasard, "simple": bots.bot_simple, "calcul": bots.bot_calcul}
@@ -126,58 +123,6 @@ def victoires(resultats):
 
 # --- Ce que Kregg aime faire ---------------------------------------------------------------
 
-def habitudes(matchs):
-    """Des chiffres sur sa façon de jouer, calculés sur les équipes de fin et les décisions."""
-    unites = {}
-    for nom in monde.NOMS:
-        avec = [(d, u) for d in matchs for u in d["manches"][-1]["equipe"] if u[0] == nom]
-        achat = [c["manche"] for d in matchs for c in d["decisions"] if c["choix"].startswith(f"Poser {nom} en ")]
-        cases = Counter((u[1], u[2]) for _, u in avec)
-        unites[nom] = {
-            "presence": round(len(avec) / len(matchs), 3),
-            "victoires": victoires([d["resultat"] for d, _ in avec]) if avec else None,
-            "achat": round(sum(achat) / len(achat), 1) if achat else None,
-            "tiers": [round(sum(t in u[3] for _, u in avec) / max(1, len(avec)), 3) for t in (1, 2, 3)],
-            "gear": round(sum(u[4] is not None for _, u in avec) / max(1, len(avec)), 3),
-            "cases": [round(cases[c] / max(1, len(avec)), 3) for c in monde.CASES]}
-    manches = []
-    for n in range(1, 6):
-        jouees = [d["manches"][n - 1] for d in matchs if len(d["manches"]) >= n]
-        if jouees:
-            manches.append({"manche": n, "gagnees": round(sum(m["gagnant"] == 1 for m in jouees) / len(jouees), 3),
-                            "energie": round(sum(m["energie"] for m in jouees) / len(jouees), 1),
-                            "unites": round(sum(len(m["equipe"]) for m in jouees) / len(jouees), 1), "nombre": len(jouees)})
-    relances = sum(c["choix"] == "Relancer les cartes" for d in matchs for c in d["decisions"])
-    return {"unites": unites, "manches": manches, "matchs": len(matchs), "relances": round(relances / len(matchs), 1)}
-
-
-# --- La sélection pour le site ------------------------------------------------------------
-
-def choisir(matchs):
-    """Des matchs variés contre chaque adversaire : défaites, matchs serrés et victoires nettes."""
-    choix = []
-    for nom in dict.fromkeys(d["adversaire"] for d in matchs):
-        les_siens = [d for d in matchs if d["adversaire"] == nom]
-        defaites = [d for d in les_siens if d["resultat"] != 1]
-        serres = [d for d in les_siens if d["resultat"] == 1 and len(d["manches"]) == 5]
-        nets = [d for d in les_siens if d["resultat"] == 1 and len(d["manches"]) == 3]
-        choix += defaites[:3] + serres[:3] + nets[:2]
-    return choix
-
-
-def solidite(d):
-    """Pour chaque combat : le gagnant change-t-il si l'autre camp joue en premier ?"""
-    for m in d["manches"]:
-        equipes = []
-        for camp, cle in enumerate(("equipe", "equipe_adverse")):
-            for nom, x, y, tiers, gear in m[cle]:
-                x, y = tourner(x, y) if camp else (x, y)
-                equipes.append({"nom": nom, "camp": camp, "x": x, "y": y, "tiers": tiers, "gear": gear})
-        c = combat.Combat(monde.STATS, equipes, monde.PLATEAU, 1, 0, False)
-        m["simulateur"] = {None: 0, 0: 1, 1: -1}[c.jouer()]     # le gagnant montré par le simulateur du site
-    return d
-
-
 def ecrire(nom, contenu):
     texte = json.dumps(contenu, ensure_ascii=False, separators=(",", ":"))
     (SITE / nom).write_text(texte, encoding="utf-8", newline="\n")
@@ -211,19 +156,7 @@ def main():
     print(notes, flush=True)
 
     SITE.mkdir(parents=True, exist_ok=True)
-    for ancien in SITE.glob("*.json"):            # fichiers fabriqués par ce programme
-        ancien.unlink()
-    liste = []
-    for d in choisir(matchs):
-        ecrire(f"match-{d['id']}.json", solidite(d))
-        liste.append({"id": d["id"], "version": d["version"], "adversaire": d["adversaire"], "resultat": d["resultat"],
-                      "gagnees": sum(m["gagnant"] == 1 for m in d["manches"]),
-                      "perdues": sum(m["gagnant"] == -1 for m in d["manches"]), "manches": len(d["manches"])})
-    progres = [{"version": n, "matchs": matchs_joues, "minutes": minutes, "niveau": niveau[n]} for n, matchs_joues, minutes in
-               base.execute("select numero, matchs, minutes from versions order by numero") if n in niveau]
-    ecrire("index.json", {"meilleure": meilleure, "ancienne": ancienne, "carte": monde.CARTE, "deck": monde.NOMS, "gears": monde.GEARS,
-                          "notes": notes, "progres": progres, "habitudes": habitudes(matchs), "matchs": liste})
-    print(len(liste), "matchs pour le site")
+    ecrire("index.json", {"meilleure": meilleure, "ancienne": ancienne, "carte": monde.CARTE, "deck": monde.NOMS, "gears": monde.GEARS, "notes": notes})
 
 
 if __name__ == "__main__":
