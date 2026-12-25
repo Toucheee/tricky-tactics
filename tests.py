@@ -173,7 +173,7 @@ class TestVersionWeb(unittest.TestCase):
                 # Chaque lien interne doit mener à un fichier qui existe.
                 for lien in re.findall(r'(?:href|src)="(/[^"#]*)', html):
                     self.assertTrue(lien.startswith(exporter.PREFIXE + "/"), lien)
-                    self.assertTrue(exporter.fichier_pour(lien, sortie).is_file(), lien)
+                    self.assertTrue(exporter.fichier_pour(lien.split("?")[0], sortie).is_file(), lien)
         self.assertFalse(app.config["VERSION_WEB"])
 
 

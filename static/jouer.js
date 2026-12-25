@@ -85,7 +85,7 @@
   // L'arène en 3D, la même que dans le simulateur (voir arene/plateau.js). Elle charge à part : le match peut commencer sans l'attendre.
   let scene = null, arene = null, zonesVues = [], caseVue = null, matchVu = null, mancheVue = 0;
   const cadreVu = el("vu").parentNode;
-  import(PAGE.static + "arene/plateau.js").then((m) => {
+  import(PAGE.arene).then((m) => {
     arene = m;
     scene = m.creerScene(cadreVu, el("vu"), { gear: (cle) => PAGE.gears[cle].image, symbole: (nom, n) => PAGE.tiers[nom][n - 1] });
     peindre();

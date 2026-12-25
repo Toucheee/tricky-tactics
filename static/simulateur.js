@@ -651,7 +651,7 @@
   const initiales = (nom) => nom.split(" ").map((m) => m[0]).join("");
   // Le petit Strawman n'a pas d'image à lui : celle de son Gear.
   const imageDe = (nom) => (nom === "Strawman" ? PAGE.gears.strawman.image : PAGE.unites[nom]?.image);
-  import(PAGE.static + "arene/plateau.js").then((m) => {
+  import(PAGE.arene).then((m) => {
     P = m.creerPlateau(el("cadre"), el("plateau"), {
       gear: (cle) => PAGE.gears[cle].image, symbole: (nom, n) => PAGE.unites[nom].capacites.find((c) => c.nom === "T" + n)?.image,
       effet: (nom) => PAGE.static + "img/effets-combat/" + nom + ".svg", redessiner: () => { if (!joue) dessiner(); },

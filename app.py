@@ -41,13 +41,30 @@ AIDES_COLONNES = {
 }
 
 
+@app.url_defaults
+def numeroter(page, valeurs):
+    """Ajoute à l'adresse des programmes et des styles un numéro qui change avec leur contenu.
+
+    Sans lui, le navigateur garde l'ancien programme quelques minutes après une mise en ligne, et la nouvelle page ne marche pas avec.
+    """
+    fichier = Path(app.static_folder) / valeurs.get("filename", "")
+    if page == "static" and fichier.suffix in (".js", ".css") and fichier.is_file():
+        valeurs["v"] = zlib.crc32(fichier.read_bytes().replace(b"\r\n", b"\n"))
+
+
+def fichiers_arene():
+    """Les fichiers de l'arène s'appellent entre eux : cette liste donne au navigateur leur adresse numérotée (voir base.html)."""
+    fichiers = sorted((Path(app.static_folder) / "arene").glob("*.js"))
+    return {"imports": {url_for("static", filename="") + f"arene/{f.name}": url_for("static", filename=f"arene/{f.name}") for f in fichiers}}
+
+
 @app.context_processor
 def variables_communes():
     """Disponible dans toutes les pages."""
     return {"menu": menu(), "recherche": recherche(), "doutes_ouverts": stockage.nombre_doutes_ouverts(),
             "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image,
             "ia_prete": lire_ia() is not None,
-            "bulles": bulles()}
+            "bulles": bulles(), "arene": fichiers_arene()}
 
 
 def menu():
@@ -205,7 +222,7 @@ def simulateur():
         kregg = {cle: tout[cle] for cle in ("noms", "cles_gears", "cerveau", "moteur", "regles")}
     page = {"unites": unites, "stats": stats, "gears": gears, "kregg": kregg,
             "cartes": stockage.lire_json("cartes.json", {}), "terrains": TERRAINS,
-            "moteur": url_for("moteur", nom="combat"), "static": url_for("static", filename="")}
+            "moteur": url_for("moteur", nom="combat"), "static": url_for("static", filename=""), "arene": url_for("static", filename="arene/plateau.js")}
     return render_template("simulateur.html", page=page)
 
 
@@ -385,7 +402,7 @@ def page_match():
             # Un deck et une carte pour commencer, puis les coûts de toutes les unités : chaque match donne ensuite les siens.
             "regles": moteur_rapide.regles(donnees["tricksters"], couts, cartes.get(index["carte"]) or ["....."] * 8,
                                            {"unites": index["deck"], "gears": index["gears"]}) + [couts[nom] for nom in noms],
-            "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""),
+            "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""), "arene": url_for("static", filename="arene/plateau.js"),
             "simulateur": url_for("simulateur"), **images_ia(donnees, noms)}
 
 
@@ -411,7 +428,7 @@ def page_statistiques(partie):
     version = zlib.crc32(b"".join((dossier / nom).read_bytes() for nom in ("general.json", "essais-gears.json")))
     page = {"partie": partie, "adresses": {"donnees": url_for("donnees_ia"), "kregg": url_for("ia")},
             "deck": lire_ia()["deck"], "dossier": url_for("static", filename="ia/donnees/"), "version": version,
-            "static": url_for("static", filename=""),
+            "static": url_for("static", filename=""), "arene": url_for("static", filename="arene/plateau.js"),
             "vies": {nom: [f[cle] for cle in ("vie", "amelioration_vie", "mana_depart", "mana_max")] for nom, f in fiches.items()},
             "simulateur": url_for("simulateur"), "fiches": {nom: url_for("trickster", nom=nom) for nom in fiches},
             "textes": {nom: [f[f"t{t}"] for t in (1, 2, 3)] for nom, f in fiches.items()},
