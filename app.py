@@ -64,7 +64,7 @@ def menu():
         parties += [("Données", [("Résumé", stats, "accueil"), ("Unités et Gears", stats, "unites"), ("Decks", stats, "decks"),
                                  ("Cartes", stats, "cartes"), ("Laboratoire", stats, "labo")]),
                     ("Kregg", [("Jouer contre lui", url_for("jouer_contre_ia"), None), ("Mes matchs", url_for("mes_matchs"), None),
-                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Ses progrès", kregg, "progres")]
+                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Patchs", kregg, "patchs"), ("Ses progrès", kregg, "progres")]
                      + ([] if app.config["VERSION_WEB"] else [("Entraînement", url_for("direct"), None)]))]
         exercices.insert(0, ("Tes manches perdues", url_for("manches_perdues"), None))
     parties.append(("Exercices", exercices))

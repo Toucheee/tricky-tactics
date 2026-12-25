@@ -34,7 +34,7 @@ import monde
 import moteur
 import vue
 
-DOSSIER = Path(__file__).parent / "resultats" / "tous"
+DOSSIER = Path(os.environ.get("VERSIONS") or Path(__file__).parent / "resultats" / "tous")      # un autre dossier pour un Kregg d'un autre style
 UNITES, GEARS = moteur.NOMS[:24], moteur.GEARS[1:]
 PAR_UNITE = 24 + 24 * 3 + 11 + 20 + 7
 COMMUN = 48
@@ -42,17 +42,23 @@ PLATEAU, TERRAINS = 40, 6       # les cases de la carte, et ce qu'il peut y avoi
 LECTEUR, CACHE = 96, 256        # la taille du réseau
 MATCHS = 4096
 PAQUET = 16384
-PASSAGES = 3
+PASSAGES = int(os.environ.get("PASSAGES") or 3)      # combien de fois il étudie chaque leçon
 LECONS_PAR_VERSION = 50
-ENTROPIE = (0.012, 0.004)
+ENTROPIE = tuple(float(x) for x in (os.environ.get("ENTROPIE") or "0.012,0.004").split(","))     # l'envie d'essayer, au début puis à la fin
 VITESSE = (5e-4, 1e-4)
-REPRISE = 3e-4                  # la première vitesse, quand il continue un entraînement
-FILS_MATCHS, FILS_CONSEILS = 6, 0       # avec des conseils (6 et 5, par exemple), le processeur est partagé. 0 : coupés
+REPRISE = float(os.environ.get("REPRISE") or 3e-4)                  # la première vitesse, quand il continue un entraînement
+FILS_MATCHS, FILS_CONSEILS = [int(x) for x in (os.environ.get("FILS_PARTAGES") or "6,0").split(",")]       # avec des conseils (6 et 5, par exemple), le processeur est partagé. 0 : coupés
 # Un conseil : équipes adverses, plans essayés, mains imaginées, équipes pour relire ses places, puis sur 100
-# manches, combien se jouent en réfléchissant (les autres en relisant les places).
-REGLAGES_CONSEILS = [16, 80, 2, 16, 15]
+# manches, combien se jouent en réfléchissant (les autres en relisant les places). Ensuite, comme sur le site : finalistes, malins,
+# prévoit, logique, polit (voir Reglages dans moteur/src/recherche.rs).
+REGLAGES_CONSEILS = [int(x) for x in (os.environ.get("REGLAGES_CONSEILS") or "16,80,3,16,70,4,3,1,1,1").split(",")]
 MEMOIRE_CONSEILS = 600_000      # les décisions conseillées qu'il garde en tête : les plus récentes
-POIDS_CONSEILS = 0.5            # leur importance à côté de ses propres matchs
+POIDS_CONSEILS = float(os.environ.get("POIDS_CONSEILS") or 0.5)            # leur importance à côté de ses propres matchs
+# Le style (voir STYLE dans moteur/src/entrainement.rs) : gagner en gardant des PV, perdre de justesse, gagner vite. À côté : le match = 1.
+STYLE = [float(x) for x in (os.environ.get("STYLE") or "0,0,0").split(",")]
+STYLE_PASSAGER = os.environ.get("STYLE_PASSAGER") == "1"        # le style s'efface peu à peu : à la fin, seul le match compte
+# Des adversaires d'un autre style (des cerveaux, séparés par « ; »), et la part des matchs contre eux.
+RIVAUX, PART_RIVAUX = [f for f in (os.environ.get("RIVAUX") or "").split(";") if f], float(os.environ.get("PART_RIVAUX") or 0.3)
 CURIOSITE = 0.002               # pour essayer chaque Gear sur chaque unité
 RELECTURES = 6                  # combien de fois il étudie chaque conseil, en moyenne
 FORMAT = np.dtype([("unites", "u1", (12, 8)), ("commun", "<f4", COMMUN), ("carte", "u1", PLATEAU), ("permises", "u1", 25),
@@ -322,23 +328,29 @@ def entrainer(minutes, deja=0.0):
     rapide, lente = REPRISE if version else VITESSE[0], VITESSE[1]
     optimiseur = torch.optim.Adam(reseau.parameters(), lr=rapide, eps=1e-5)
     hasard = a_plat(Reseau())
-    anciennes = [np.fromfile(f, "<f4") for f in sorted(DOSSIER.glob("version-*.bin"))[-20:]]
+    # Les 20 dernières, et une sur dix parmi les plus vieilles : elles jouent autrement, et il ne doit pas oublier comment les battre.
+    toutes = sorted(Path(os.environ.get("ANCIENNES") or DOSSIER).glob("version-*.bin"))
+    anciennes = [np.fromfile(f, "<f4") for f in toutes[:-20][9::10] + toutes[-20:]]
     anciennes = [poids for poids in anciennes if len(poids) == len(hasard)]
     r = regles()
+    rivaux = [np.fromfile(f, "<f4")[:len(hasard)] for f in RIVAUX]
+    moteur._lib.regler_style.argtypes = [ctypes.c_float] * 3
 
     def jouer(cerveau, lecons):
         """Une leçon de matchs : souvent contre lui-même, sinon contre une ancienne version."""
         choisies = [hasard] + random.sample(anciennes[-4:], min(2, len(anciennes))) + random.sample(anciennes, min(4, len(anciennes)))
         def tirer():
+            if rivaux and random.random() < PART_RIVAUX:
+                return len(choisies) + random.randint(1, len(rivaux))
             x = random.random()
             return 1 if x > 0.98 else 0 if x < 0.6 or len(choisies) == 1 else random.randint(2, len(choisies))
         adversaires = np.array([tirer() for _ in range(MATCHS)], np.int32)
-        poids, notes = np.concatenate([cerveau] + choisies), np.zeros(MATCHS, np.float32)
-        n = moteur._lib.generer(ptr(r), len(r), ptr(poids), len(hasard), len(choisies) + 1, ptr(adversaires), MATCHS,
+        poids, notes = np.concatenate([cerveau] + choisies + rivaux), np.zeros(MATCHS, np.float32)
+        n = moteur._lib.generer(ptr(r), len(r), ptr(poids), len(hasard), len(choisies) + len(rivaux) + 1, ptr(adversaires), MATCHS,
                                 ctypes.c_int64(random.getrandbits(60)), FILS_MATCHS if conseils else apprendre.FILS, ptr(lecons), len(lecons), ptr(notes))
         if n <= 0:
             raise RuntimeError("le moteur n'a rien joué")
-        return lecons[:n], [(notes[k].mean() + 1) / 2 if k.any() else np.nan for k in (adversaires > 1, adversaires == 1)]
+        return lecons[:n], [(notes[k].mean() + 1) / 2 if k.any() else np.nan for k in ((adversaires > 1) & (adversaires <= len(choisies)), adversaires == 1, adversaires > len(choisies))]
 
     # Les matchs de la leçon suivante se jouent pendant qu'il étudie la précédente.
     pages = [np.zeros(MATCHS * 200, FORMAT) for _ in range(2)]
@@ -350,6 +362,7 @@ def entrainer(minutes, deja=0.0):
     while (part := (time.time() - debut) / (minutes * 60)) < 1:
         for g in optimiseur.param_groups:
             g["lr"] = rapide + (lente - rapide) * part
+        moteur._lib.regler_style(*[x * (max(0, 1 - 1.4 * part) if STYLE_PASSAGER else 1) for x in STYLE])
         lecons, resultats = suivante.result()
         lecon += 1
         suivante = assistant.submit(jouer, a_plat(reseau), pages[lecon % 2])
@@ -367,7 +380,7 @@ def entrainer(minutes, deja=0.0):
             anciennes.append(a_plat(reseau))
             c, contre = [np.nanmean(x) if np.isfinite(x).any() else np.nan for x in np.array(contre, float).T], []
             print(f"version {version} | {(time.time() - debut) / 60:.0f} min | {matchs} matchs | anciennes {c[0]:.0%} | hasard {c[1]:.0%}"
-                  f" | changement {suivi[0]:.4f} | variete {suivi[1]:.2f} | erreur {suivi[2]:.3f}"
+                  + (f" | autres styles {c[2]:.0%}" if rivaux else "") + f" | changement {suivi[0]:.4f} | variete {suivi[1]:.2f} | erreur {suivi[2]:.3f}"
                   + (f" | conseils {recus}, suivis {suivi[3]:.0%}" if conseils else ""), flush=True)
             recus = 0
             if version % 10 == 0:

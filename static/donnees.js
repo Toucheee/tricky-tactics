@@ -3,7 +3,7 @@
 // Deux parties du site s'en servent : « Données » (/donnees) et « Kregg » (/ia).
 const D = JSON.parse(document.getElementById("donnees").textContent);
 const fichiers = {}, PAGES = {};
-const CHEZ_KREGG = ["matchs", "pensees", "progres"];                                   // le reste est dans « Données »
+const CHEZ_KREGG = ["matchs", "pensees", "patchs", "progres"];                                  // le reste est dans « Données »
 const DANS_LE_MENU = { unite: "unites", gear: "unites", essai: "unites", base: "accueil" };   // quel onglet allumer pour les autres pages
 // Les anciennes adresses mènent toujours au bon endroit.
 const ANCIENNES = { gears: () => { ensemble.quoi = "gears"; return "unites/classement"; }, combos: (vue) => "unites/" + ({ gears: "couples", trios: "trios", duels: "duels" }[vue] ?? "duos"), departs: () => "decks/departs", evolution: () => "progres" };

@@ -151,6 +151,12 @@ pub unsafe extern "C" fn generer(
     n as i32
 }
 
+/// Le style des prochains matchs d'entraînement (voir entrainement::STYLE).
+#[no_mangle]
+pub extern "C" fn regler_style(garder: f32, resister: f32, vite: f32) {
+    entrainement::regler_style([garder, resister, vite]);
+}
+
 /// Les leçons du juge (voir entrainement::apres_combats). Rend leur nombre. manques : 1 pour des joueurs à qui il manque des améliorations.
 ///
 /// # Safety
@@ -174,10 +180,10 @@ pub unsafe extern "C" fn generer_apres(
 
 /// Ce que Kregg décide quand il prend son temps (voir entrainement::conseils). Rend le nombre de leçons.
 /// reglages : équipes adverses, plans essayés, mains imaginées, équipes pour relire ses places, puis sur 100
-/// manches, combien se jouent en réfléchissant (les autres en relisant les places).
+/// manches, combien se jouent en réfléchissant (les autres en relisant les places), finalistes, malins, prévoit, logique, polit.
 ///
 /// # Safety
-/// Les tableaux doivent avoir la taille annoncée. reglages : 5 nombres.
+/// Les tableaux doivent avoir la taille annoncée. reglages : 10 nombres.
 #[no_mangle]
 pub unsafe extern "C" fn generer_conseils(
     regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32, matchs: i32, graine: i64, fils: i32,
@@ -187,8 +193,11 @@ pub unsafe extern "C" fn generer_conseils(
     let Some(cerveau) = reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) else {
         return -1;
     };
-    let n: Vec<usize> = std::slice::from_raw_parts(reglages, 5).iter().map(|&v| v as usize).collect();
-    let choix = recherche::Reglages { adversaires: n[0], essais: n[1], mains: n[2], ..Default::default() };
+    let n: Vec<usize> = std::slice::from_raw_parts(reglages, 10).iter().map(|&v| v as usize).collect();
+    let choix = recherche::Reglages {
+        adversaires: n[0], essais: n[1], mains: n[2], finalistes: n[5], malins: n[6], prevoit: n[7] == 1, logique: n[8] == 1, polit: n[9] == 1,
+        ..Default::default()
+    };
     let octets = entrainement::conseils(&r, &cerveau, matchs as usize, graine as u64, fils as usize, choix, n[3], n[4]);
     let taille = if cerveau.general() { entrainement::LECON_GENERALE } else { entrainement::LECON };
     let n = (octets.len() / taille).min(place as usize);

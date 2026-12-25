@@ -233,14 +233,20 @@ impl Partie {
 
     /// Joue le combat. Rend le gagnant et la part de PV qui lui reste.
     pub fn combat(&self, r: &Regles, premier: u8) -> (i8, f32) {
+        let (gagnant, pv, _) = self.combat_minute(r, premier);
+        (gagnant, pv)
+    }
+
+    /// Pareil, avec en plus la durée du combat, en millisecondes.
+    pub fn combat_minute(&self, r: &Regles, premier: u8) -> (i8, f32, i64) {
         let mut c = Combat::new(&r.fiches, &self.pions(r), &r.carte, 1, premier);
-        let Some(g) = c.jouer() else { return (-1, 0.0) };
+        let Some(g) = c.jouer() else { return (-1, 0.0, c.t) };
         let (mut pv, mut total) = (0.0, 0);
         for u in c.unites.iter().filter(|u| u.camp == g) {
             pv += u.pv.max(0.0);
             total += u.pv_max;
         }
-        (g as i8, pv as f32 / total.max(1) as f32)
+        (g as i8, pv as f32 / total.max(1) as f32, c.t)
     }
 
     /// Après le combat. Les cartes jouées sont remplacées par des inconnues : appeler ensuite « remplir ».

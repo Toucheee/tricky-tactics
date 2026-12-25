@@ -1,6 +1,6 @@
 //! Des milliers de matchs de Kregg contre lui-même, pour l'entraînement (ia/apprendre.py).
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use crate::jeu::*;
@@ -54,16 +54,40 @@ pub fn lecon(sortie: &mut Vec<u8>, general: bool, p: &Partie, r: &Regles, camp: 
     sortie.extend(b.to_le_bytes());
 }
 
+/// Le style de l'élève : ce qu'un combat lui rapporte en plus du match. Tout à 0 : seul le match compte.
+/// 1. gagner en gardant des PV ; 2. perdre de justesse plutôt que largement ; 3. gagner vite. Changé par « regler_style ».
+static STYLE: [AtomicU32; 3] = [const { AtomicU32::new(0) }; 3];
+/// Le chrono d'un combat, en millisecondes : gagner à la fin ne rapporte rien pour la vitesse.
+const LENT: f32 = 30_000.0;
+
+pub fn regler_style(style: [f32; 3]) {
+    for (garde, v) in STYLE.iter().zip(style) {
+        garde.store(v.to_bits(), Ordering::Relaxed);
+    }
+}
+
+/// Ce que ce combat rapporte à ce camp. pv : la part de PV qui reste au gagnant.
+fn recompense(style: [f32; 3], camp: usize, gagnant: i8, pv: f32, duree: i64) -> f32 {
+    match gagnant {
+        -1 => 0.0,
+        g if g == camp as i8 => style[0] * pv + style[2] * (1.0 - duree as f32 / LENT).max(0.0),
+        _ => -style[1] * pv,
+    }
+}
+
 struct Pas {
     /// La leçon déjà écrite ; ses 8 derniers octets (avantage, résultat) sont remplis à la fin du match.
     octets: Vec<u8>,
     valeur: f32,
+    /// Ce que le combat qui suit cette décision rapporte (voir STYLE).
+    gain: f32,
 }
 
 /// Joue des matchs. adversaires[n] : le cerveau en face au match n (0 = le même, les deux côtés
 /// donnent alors des leçons). Rend les leçons et la note de chaque match.
 pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u64, fils: usize) -> (Vec<u8>, Vec<f32>) {
     let suivant = AtomicUsize::new(0);
+    let style = [0, 1, 2].map(|i| f32::from_bits(STYLE[i].load(Ordering::Relaxed)));
     let tout = Mutex::new((Vec::new(), vec![0.0f32; adversaires.len()]));
     std::thread::scope(|s| {
         for _ in 0..fils {
@@ -91,14 +115,19 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                                 if apprend {
                                     let mut octets = Vec::with_capacity(LECON_GENERALE);
                                     lecon(&mut octets, c.general(), &p, r, camp, &permises, action, 0.0, 0.0);
-                                    pas[camp].push(Pas { octets, valeur: c.valeur(&p, r, camp) });
+                                    pas[camp].push(Pas { octets, valeur: c.valeur(&p, r, camp), gain: 0.0 });
                                 }
                                 if p.jouer(r, camp, action, &mut h) {
                                     break;
                                 }
                             }
                         }
-                        let (gagnant, _) = p.combat(r, h.entier(2) as u8);
+                        let (gagnant, pv, duree) = p.combat_minute(r, h.entier(2) as u8);
+                        for camp in 0..2 {
+                            if let Some(dernier) = pas[camp].last_mut() {
+                                dernier.gain = recompense(style, camp, gagnant, pv, duree);
+                            }
+                        }
                         p.finir_manche(gagnant);
                         p.remplir(0, &mut h);
                         p.remplir(1, &mut h);
@@ -107,7 +136,7 @@ pub fn generer(r: &Regles, cerveaux: &[Cerveau], adversaires: &[i32], graine: u6
                         let (mut avantage, mut apres) = (0.0, p.note(camp));
                         let mut a = vec![0.0; pas[camp].len()];
                         for (i, e) in pas[camp].iter().enumerate().rev() {
-                            avantage = apres - e.valeur + LAMBDA * avantage;
+                            avantage = e.gain + apres - e.valeur + LAMBDA * avantage;
                             a[i] = avantage;
                             apres = e.valeur;
                         }

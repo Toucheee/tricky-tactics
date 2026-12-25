@@ -7,6 +7,7 @@ Méthode : PPO, écrit ici en entier. À chaque leçon, Kregg joue des milliers 
 lui-même et ses anciennes versions, puis renforce les décisions qui ont mieux marché que prévu.
 """
 
+import os
 import ctypes
 import random
 import sys
@@ -24,7 +25,7 @@ import vue
 
 DOSSIER = Path(__file__).parent / "resultats"
 MATCHS = 4096                   # matchs par leçon
-FILS = 11
+FILS = int(os.environ.get("FILS") or 11)
 PAQUET = 16384                  # décisions étudiées à la fois
 PASSAGES = 3                    # combien de fois il relit chaque leçon
 LECONS_PAR_VERSION = 60
