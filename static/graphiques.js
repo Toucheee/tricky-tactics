@@ -239,19 +239,21 @@ function uneZone({ points: lot, visible, quoi = "unité" }) {
   const dessiner = () => {
     const officiel = reglageZones.source === "officiel";
     const l = lot.map((p) => ({ ...p, x: officiel ? (p.officiel ? p.officiel[0] / 100 : null) : p.usage, y: officiel ? (p.officiel ? p.officiel[1] / 100 : null) : p.ecart })).filter((p) => p.x !== null && p.y !== null && p.x !== undefined && p.y !== undefined);
-    const L = Math.max(300, boite.clientWidth || 800), H = Math.min(620, Math.max(380, L * 0.56)), g = 52, d = 14, h = 14, b = 46, t = L > 700 ? 42 : 30;
+    const L = Math.max(300, boite.clientWidth || 800), H = Math.min(660, Math.max(440, L * 0.62)), g = 52, d = 14, h = 14, etroit = L < 520, b = etroit ? 62 : 46, titres = 44, t = L > 700 ? 42 : 30;
     const milieu = 1 / lot.length, usages = [...l.map((p) => p.x), milieu], large = Math.max(...usages) - Math.min(...usages), x1 = Math.max(...usages) + large * 0.08, x0 = Math.max(0, Math.min(...usages) - large * 0.08), bas = Math.min(...l.map((p) => p.y), -0.02) - 0.015, haut = Math.max(...l.map((p) => p.y), 0.02) + 0.015;
-    const X = (v) => g + ((v - x0) / (x1 - x0)) * (L - g - d), Y = (v) => h + ((haut - v) / (haut - bas)) * (H - h - b);
+    const X = (v) => g + ((v - x0) / (x1 - x0)) * (L - g - d), Y = (v) => h + titres + ((haut - v) / (haut - bas)) * (H - h - b - 2 * titres);     // une bande libre en haut et en bas, pour les titres
     const svg = el("svg", { width: L, height: H, role: "img", "aria-label": "Victoires selon l'usage" });
     svg.append(el("rect", { x: g, y: h, width: L - g - d, height: Y(0) - h, class: "fond-bon" }), el("rect", { x: g, y: Y(0), width: L - g - d, height: H - b - Y(0), class: "fond-mauvais" }));
     const pasY = haut - bas > 0.25 ? 0.05 : 0.02, pasX = x1 - x0 > 0.2 ? 0.05 : x1 - x0 > 0.09 ? 0.02 : 0.01;
     for (let k = Math.ceil(bas / pasY); k * pasY <= haut; k++) svg.append(el("text", { x: g - 7, y: Y(k * pasY) + 4, "text-anchor": "end" }, k ? points(k * pasY, 0) : "0"));
-    for (let k = Math.ceil(x0 / pasX - 1e-9); k * pasX <= x1; k++) svg.append(el("text", { x: X(k * pasX), y: H - b + 16, "text-anchor": "middle" }, pourcent(k * pasX)));
-    svg.append(el("line", { x1: X(milieu), x2: X(milieu), y1: h, y2: H - b, class: "axe" }), el("line", { x1: g, x2: L - d, y1: Y(0), y2: Y(0), class: "axe" }));
-    const e = quoi === "unité" ? "e" : "", zone = (x, y, ancre, texte) => svg.append(el("text", { x, y, "text-anchor": ancre, class: "zone" }, texte));
-    zone(g + 8, h + 20, "start", `Trop peu joué${e}`); zone(L - d - 8, h + 20, "end", `Trop fort${e} ?`);
-    zone(g + 8, H - b - 10, "start", `Faible et peu joué${e}`); zone(L - d - 8, H - b - 10, "end", `Trop joué${e}`);
-    svg.append(el("text", { x: L - d, y: H - 8, "text-anchor": "end" }, quoi === "unité" ? "Usage : sa part de toutes les unités posées" : "Usage : sa part de tous les Gears portés"), el("text", { x: g, y: H - 8 }, "En hauteur : combats gagnés, en points d'écart avec 50 %"));
+    for (let k = Math.ceil(x0 / pasX - 1e-9) + 0; k * pasX <= x1; k++) svg.append(el("text", { x: X(k * pasX), y: H - b + 16, "text-anchor": "middle" }, pourcent(k * pasX)));
+    svg.append(el("line", { x1: X(milieu), x2: X(milieu), y1: etroit ? h + titres : h, y2: etroit ? H - b - titres : H - b, class: "axe" }), el("line", { x1: g, x2: L - d, y1: Y(0), y2: Y(0), class: "axe" }));
+    // Les quatre coins : l'usage par rapport à la ligne verticale, puis la force par rapport à 50 %.
+    const e = quoi === "unité" ? "e" : "";
+    for (const [x, ancre, usage] of [[g + 10, "start", "Sous-utilisé"], [L - d - 10, "end", "Sur-utilisé"]])
+      for (const [y, force] of [[h + 19, `trop fort${e}`], [H - b - 27, "trop faible"]])
+        svg.append(el("text", { x, y, "text-anchor": ancre, class: "zone" }, usage + e), el("text", { x, y: y + 18, "text-anchor": ancre, class: "zone" }, "et " + force));
+    svg.append(el("text", { x: L - d, y: H - 8, "text-anchor": "end" }, quoi === "unité" ? "Usage : sa part de toutes les unités posées" : "Usage : sa part de tous les Gears portés"), el("text", { x: g, y: etroit ? H - 24 : H - 8 }, etroit ? "En hauteur : combats gagnés, écart avec 50 %" : "En hauteur : combats gagnés, en points d'écart avec 50 %"));
     // Les images trop proches s'écartent ; un trait les relie à leur vraie place.
     const poses = l.map((p) => ({ p, vx: X(p.x), vy: Y(p.y), x: X(p.x), y: Y(p.y) }));
     for (let tour = 0; tour < 250; tour++) {
@@ -260,17 +262,18 @@ function uneZone({ points: lot, visible, quoi = "unité" }) {
         const dx = c.x - a.x || 0.01 * (i + 1), dy = c.y - a.y || 0.01, loin = Math.hypot(dx, dy), manque = t * 0.92 - loin;
         if (manque > 0) { bouge = true; const kx = (dx / loin) * manque * 0.5, ky = (dy / loin) * manque * 0.5; a.x -= kx; a.y -= ky; c.x += kx; c.y += ky; }
       }));
-      poses.forEach((a) => { a.x = Math.max(g + t / 2, Math.min(L - d - t / 2, a.x)); a.y = Math.max(h + t / 2, Math.min(H - b - t / 2, a.y)); });
+      poses.forEach((a) => { a.x = Math.max(g + t / 2, Math.min(L - d - t / 2, a.x)); a.y = Math.max(h + titres + t / 2, Math.min(H - b - titres - t / 2, a.y)); });
       if (!bouge) break;
     }
     // Quand on cherche, seules les images trouvées restent. Les axes et les places ne bougent pas.
     for (const { p, vx, vy, x, y } of poses.filter(({ p }) => !visible || visible(p))) {
       const infos = { "data-aide": `${p.nom}\nUsage : ${pourcent(p.x, 1)}\n${points(p.y)} points de combats gagnés`, onclick: () => { location.hash = p.lien; } };
       if (Math.hypot(x - vx, y - vy) > 6) svg.append(el("line", { x1: vx, y1: vy, x2: x, y2: y, class: "trait" }), el("circle", { cx: vx, cy: vy, r: 3, fill: degrade(p.y >= 0 ? 0.9 : -0.9) }));
-      svg.append(p.image ? el("image", { x: x - t / 2, y: y - t / 2, width: t, height: t, href: p.image, ...infos }) : el("text", { x, y: y + 4, "text-anchor": "middle", class: "nom-serie cible", ...infos }, p.nom));
+      svg.append(p.image ? el("image", { x: x - t / 2, y: y - t / 2, width: t, height: t, href: p.image, ...infos }) : el("g", { class: "cible", ...infos }, el("rect", { x: x - t * 0.4, y: y - t * 0.4, width: t * 0.8, height: t * 0.8, fill: "#2f8a45" }),
+        el("text", { x, y: y + 4, "text-anchor": "middle", class: "nom-serie" }, p.nom.split(" ").map((m) => m[0]).join(""))));
     }
     boite.replaceChildren(svg);
-      };
+  };
   new ResizeObserver(() => { if (boite.clientWidth && boite.dataset.largeur !== String(boite.clientWidth)) { boite.dataset.largeur = boite.clientWidth; dessiner(); } }).observe(boite);
   return { boite, dessiner };
 }

@@ -224,7 +224,7 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
 .signe-vide { font: 20px "Lilita One", Verdana, sans-serif; color: var(--discret); }
 
 /* Les zones : usage et victoires */
-.zones text.zone { font: 15px "Lilita One", Verdana, sans-serif; fill: #6d788a; }
+.zones text.zone { font: 15px "Lilita One", Verdana, sans-serif; fill: #aab4c4; }
 .zones .trait { stroke: var(--discret); }
 .zones .fond-bon { fill: #1a2a3f; }
 .zones .fond-mauvais { fill: #2f1c20; }
