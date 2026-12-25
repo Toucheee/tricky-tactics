@@ -1,6 +1,6 @@
 // La page « Unités et Gears » : chacun (classement, tableau, zones), puis ensemble (Gears, duos, trios, duels).
 // L'adresse dit quelle vue montrer : #unites/tableau, #unites/couples... Les filtres servent à toutes les vues.
-const ensemble = { vue: "classement", mien: false, quoi: "", tag: "", texte: "", gear: "" };
+const ensemble = { vue: "classement", mien: false, quoi: "", tag: "", texte: "", gear: "", par: "gear" };
 const VUES = [["classement", "Classement"], ["tableau", "Tableau"], ["zones", "Zones"], ["couples", "Unité + Gear"], ["duos", "Duos"], ["trios", "Trios"], ["duels", "Duels"]];
 const CHACUN = ["classement", "tableau", "zones"];           // les vues qui montrent aussi les Gears seuls
 

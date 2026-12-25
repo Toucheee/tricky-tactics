@@ -16,17 +16,38 @@ function rangees(unites, garder) {
   return { colonnes, lignes: colonnes.filter((i) => garder(unites[i])) };
 }
 
+// Un Gear puis les unités avec qui il va, ou une unité puis ses Gears. unites, gears : ceux qui passent les filtres.
+const NET = 0.01;     // un effet compte à partir de 1 combat gagné ou perdu sur 100
+function compatibilites(essais, unites, gears) {
+  const boite = el("section", { class: "bloc" });
+  const dessiner = () => {
+    const parGear = ensemble.par === "gear", max = parGear ? 8 : 5;     // 24 unités possibles, mais 11 Gears
+    const groupes = (parGear ? gears : unites).map((a) => {
+      const l = (parGear ? unites : gears).map((b) => { const [u, g] = parGear ? [b, a] : [a, b]; return { ...essais.unites[u][g], u, g }; }).sort((x, y) => y.effet - x.effet);
+      return { a, bien: l.filter((x) => x.effet >= NET).slice(0, max), mal: l.filter((x) => x.effet <= -NET).slice(-max).reverse(), moyenne: l.reduce((s, x) => s + x.effet, 0) / l.length };
+    });
+    if (parGear) groupes.sort((x, y) => y.moyenne - x.moyenne);     // les unités restent dans l'ordre du tableau de gauche
+    // Une image et son effet dessous ; un clic ouvre le détail du combo.
+    const puce = (x) => el("a", { href: "#" + lienEssai(x.u, x.g), "aria-label": `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}, ${points(x.effet)}`, "data-aide": `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}\n${aideEssai(x)}` },
+      parGear ? portrait(G.noms[x.u], "") : imageGear(G.gears[x.g], ""), el("b", { style: peindre(teinte(x.effet, 0.2)) }, points(x.effet, 0)));
+    const puces = (l, titre) => el("td", { "data-titre": titre }, l.length ? el("div", { class: "puces-combo" }, l.map(puce)) : el("span", { class: "aide" }, "aucun"));
+    boite.replaceChildren(el("h2", {}, "Qui va avec quoi"),
+      el("div", { class: "filtres" }, choix([["gear", "Par Gear"], ["unite", "Par unité"]], ensemble.par, (v) => { ensemble.par = v; dessiner(); }, "Regrouper")),
+      el("div", { class: "defile" }, el("table", { class: "liste compatibles" }, el("thead", {}, el("tr", {}, [parGear ? "Gear" : "Unité", "Va bien avec", "À éviter"].map((t) => el("th", {}, t)))),
+        el("tbody", {}, groupes.map(({ a, bien, mal }) => el("tr", {}, el("td", {}, parGear ? lienGear(G.gears[a]) : lienUnite(G.noms[a])), puces(bien, "Va bien avec"), puces(mal, "À éviter")))))));
+  };
+  dessiner();
+  return boite;
+}
+
 const ENSEMBLE = {
   couples: ({ unites, essais, garder }) => {
     const { lignes } = rangees(unites, garder), gears = G.gears.map((_, g) => g).filter((g) => ensemble.gear === "" || g === +ensemble.gear), cles = gears.map((g) => G.gears[g]);
-    const l = lignes.flatMap((u) => gears.map((g) => ({ ...essais.unites[u][g], u, g }))).sort((a, b) => b.effet - a.effet);
-    const table = (l, sens) => tableau([{ titre: "Combo", case: (x) => versEssai(x.u, x.g, portrait(G.noms[x.u]), imageGear(G.gears[x.g]), `${NOM_GEAR(G.gears[x.g])} sur ${G.noms[x.u]}`) }, { titre: "Effet", aide: "Les combats gagnés en plus, sur 100", n: true, valeur: (x) => x.effet, case: (x) => points(x.effet) },
-      { titre: "", case: (x) => barreEcart(x.effet, 0.25) }], l, { tri: 1, sens });
     const enTete = (x) => (typeof x === "number" ? enTeteUnite(x) : el("a", { href: "#gear/" + x, "data-aide": NOM_GEAR(x) }, imageGear(x, "")));
     return [el("p", { class: "aide" }, `Le même combat rejoué sans Gear, puis avec : combien de combats gagnés en plus, sur 100 ? ${nombre(essais.essais)} essais, faits exprès sur toutes les unités. Clique sur une case pour le détail.`),
-      l.length ? el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes, colonnes: cles, enTete, max: 0.2, valeur: (i, j) => essais.unites[lignes[i]][gears[j]].effet, clic: (i, j) => { location.hash = lienEssai(lignes[i], gears[j]); },
+      lignes.length ? el("div", { class: "cote-a-cote" }, el("div", {}, matrice({ tout: true, titre: "Chaque Gear sur chaque unité", lignes, colonnes: cles, enTete, max: 0.2, valeur: (i, j) => essais.unites[lignes[i]][gears[j]].effet, clic: (i, j) => { location.hash = lienEssai(lignes[i], gears[j]); },
         aide: (i, j) => `${NOM_GEAR(cles[j])} sur ${G.noms[lignes[i]]}\n${aideEssai(essais.unites[lignes[i]][gears[j]])}` }), echelle(0.2)),
-      meilleursEtPires(l, (x) => x.effet, table, ["Les meilleurs combos", "Les combos à éviter", "Tous ces combos"], 15)) : el("p", { class: "aide" }, "Rien ne correspond à ces filtres.")];
+      compatibilites(essais, lignes, gears)) : el("p", { class: "aide" }, "Rien ne correspond à ces filtres.")];
   },
   duos: ({ unites, combos, garder }) => {
     const { lignes, colonnes: toutes } = rangees(unites, garder), noms = G.noms;

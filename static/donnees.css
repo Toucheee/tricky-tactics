@@ -372,3 +372,17 @@ pre.requete { overflow-x: auto; margin: 6px 0 14px; padding: 10px 12px; font: 12
 .liste .contre { display: inline-block; margin: 0 10px 0 0; vertical-align: middle; }
 .liste .contre ~ .unite-lien, .liste .unite-lien:has(~ .contre) { vertical-align: middle; }
 .etapes-kregg { margin-bottom: 14px; }
+/* Un Gear et ses unités, ou une unité et ses Gears */
+.compatibles td { vertical-align: middle; }
+.puces-combo { display: flex; flex-wrap: wrap; gap: 5px; }
+.puces-combo a { display: block; width: 40px; text-align: center; color: #fff; text-decoration: none; background: var(--ligne); }
+.puces-combo a:hover { outline: 2px solid var(--jaune); }
+.puces-combo :is(img, .sans-image) { display: flex; width: 36px; height: 36px; margin: 2px; object-fit: contain; font-size: 13px; }
+.puces-combo b { display: block; font-size: 12px; line-height: 18px; }
+@media (max-width: 640px) {
+  .compatibles thead { display: none; }
+  .compatibles :is(tbody, tr, td) { display: block; }
+  .compatibles tr { padding: 6px 0; }
+  .compatibles td { border: 0; }
+  .compatibles td[data-titre]::before { content: attr(data-titre); display: block; margin-bottom: 4px; font-size: 11px; color: var(--discret); }
+}
