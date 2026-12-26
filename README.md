@@ -130,6 +130,7 @@ Ce qu'on peut faire :
 | `ia/nuit_avance.py`, `ia/nuit-avance.bat` | Une nuit pour savoir si Kregg joue mieux en imaginant un adversaire qui réfléchit, en jouant plusieurs manches d'avance, et en gardant ses cartes. Sans heure de fin. Résultat : `ia/resultats/avance/journal.txt` |
 | `ia/decks_faibles.py` | Essaie chaque unité avec toutes les autres et chaque Gear, pour trouver des synergies, pendant cette nuit |
 | `ia/examen.py` | Son examen : rejouer les manches de tes vrais matchs |
+| `ia/banc.py` | Le banc d'essai : quatre adversaires figés, 2 000 matchs réfléchis par paires, un Elo. Résultats dans `ia/resultats/banc` |
 | `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
 | `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |
 | `static/ensemble.js` | Plusieurs Kregg réfléchissent ensemble, un par cœur du processeur, et choisissent à la moyenne de leurs notes |

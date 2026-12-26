@@ -8,7 +8,7 @@ Chaque cycle :
 1. Un tournoi. Chaque façon de réfléchir affronte celle du site : imaginer un adversaire qui réfléchit, jouer 1 ou 2 manches
    d'avance ou jusqu'à la fin du match, garder ses cartes et bloquer le Garden Gnome. Les meilleures jouent plus.
    Un bloc sur deux essaie aussi toutes les unités, tous les Gears et leurs couples, au moins un peu chacun (decks_faibles.py).
-2. Pendant ce temps, son juge (ses pourcentages) réapprend avec tous ces matchs. Gardé s'il se trompe moins et ne perd pas.
+2. Pendant ce temps, son juge (ses pourcentages) réapprend avec tous ces matchs. Gardé s'il se trompe moins et gagne nettement.
 3. Une finale : les deux meilleures façons, avec toute la réflexion du site, contre le Kregg du site.
 4. L'examen : la meilleure rejoue les manches de ses vrais matchs contre le joueur.
 
@@ -119,16 +119,16 @@ def cycle(cahier, cerveau, fond):
     nuit.dire("tournoi, contre la façon du site (réflexion légère)")
     cahier.classement(LEGERE)
 
-    # Le nouveau juge : il doit aussi ne pas perdre contre le précédent.
+    # Le nouveau juge : il doit aussi gagner nettement contre le précédent.
     if appris and nuit.reste():
         try:
             neuf = appris.result()
             if neuf:
                 cle = f"juge {cahier.notes['cycles']}"
-                for _ in range(3):
+                for _ in range(max(1, nuit.MATCHS_JUGE // BLOC)):
                     cahier.jouer(cle, f"{neuf}@{LEGERE + SITE}", f"{cerveau}@{LEGERE + SITE}")
                 r = duels.get(cle)
-                garde = bool(r) and r["points"] / r["matchs"] >= 0.5
+                garde = bool(r) and r["points"] / r["matchs"] - 2 * nuit.marge(0, r["matchs"]) > 0.5
                 nuit.dire(f"nouveau juge contre le précédent, {'gardé' if garde else 'refusé'} :")
                 if r:
                     nuit.dire(ligne(cle, r))

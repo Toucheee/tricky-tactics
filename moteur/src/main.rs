@@ -98,6 +98,8 @@ fn main() {
     // SECONDES : après ce temps, il ne commence plus de match (ceux en cours se terminent).
     let limite: f32 = std::env::var("SECONDES").ok().and_then(|v| v.parse().ok()).unwrap_or(f32::MAX);
     let finis = AtomicUsize::new(0);
+    // Les points de A dans chaque paire de matchs (mêmes decks, camps échangés) : une paire gagnée des deux côtés dépend moins des decks.
+    let paires: Mutex<std::collections::HashMap<usize, Vec<f64>>> = Mutex::default();
     let total = Mutex::new((0.0f32, 0usize, 0usize, 0usize));     // points de A, combats simulés, manches, leçons
     // Pour A : combats perdus, dont sauvés par la relecture, combats gagnés, dont gâchés par elle.
     let relus = Mutex::new([0usize; 4]);
@@ -265,6 +267,7 @@ fn main() {
                     c[3] += combats_a as f64;
                 }
                 finis.fetch_add(1, Ordering::Relaxed);
+                paires.lock().unwrap().entry(n / 2).or_default().push((p.note(camp_a) as f64 + 1.0) / 2.0);
                 let mut t = total.lock().unwrap();
                 t.0 += (p.note(camp_a) + 1.0) / 2.0;
                 t.1 += combats;
@@ -278,6 +281,11 @@ fn main() {
     if let Some(p) = &places {
         eprintln!("{:?}", p.lock().unwrap());
     }
-    println!("{{\"gagnes\": {:.4}, \"matchs\": {matchs}, \"secondes\": {secondes:.1}, \"combats\": {}, \"manches\": {}, \"lecons\": {}, \"relus\": {:?}, \"confiance\": {:?}, \"gaches\": {:?}}}",
-             t.0 / matchs as f32, t.1, t.2, t.3, relus.lock().unwrap(), confiance.lock().unwrap(), gaches.lock().unwrap());
+    // Les paires finies : combien, leur moyenne, et deux fois l'incertitude de cette moyenne.
+    let l: Vec<f64> = paires.lock().unwrap().values().filter(|v| v.len() == 2).map(|v| (v[0] + v[1]) / 2.0).collect();
+    let moyenne = l.iter().sum::<f64>() / l.len().max(1) as f64;
+    let ecart = l.iter().map(|v| (v - moyenne).powi(2)).sum::<f64>() / l.len().saturating_sub(1).max(1) as f64;
+    let marge = 2.0 * (ecart / l.len().max(1) as f64).sqrt();
+    println!("{{\"paires\": [{}, {moyenne:.4}, {marge:.4}], \"gagnes\": {:.4}, \"matchs\": {matchs}, \"secondes\": {secondes:.1}, \"combats\": {}, \"manches\": {}, \"lecons\": {}, \"relus\": {:?}, \"confiance\": {:?}, \"gaches\": {:?}}}",
+             l.len(), t.0 / matchs as f32, t.1, t.2, t.3, relus.lock().unwrap(), confiance.lock().unwrap(), gaches.lock().unwrap());
 }

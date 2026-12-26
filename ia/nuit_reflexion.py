@@ -44,6 +44,7 @@ ACTUELLE = "16,80,4,0,0,0"
 FACONS = ["24,160,4,6,3,1,1", "24,160,4,6,3,1,0", "24,320,4,6,3,1,0", "40,160,4,6,3,1,0", "40,160,4,0,0,0"]
 RAPIDE = "8,24,2,0,0,0"                      # il réfléchit peu, pour donner beaucoup de matchs au juge
 BLOC = int(os.environ.get("BLOC") or 240)    # matchs par rencontre. Un petit bloc laisse le processeur attendre ses derniers matchs
+MATCHS_JUGE = int(os.environ.get("MATCHS_JUGE") or 2400)     # le duel d'un nouveau juge contre l'ancien
 FILS = int(os.environ.get("FILS") or 10)     # après minuit
 FILS_SOIR = min(FILS, 4)                     # de midi à minuit
 JEU = "VALORANT-Win64-Shipping.exe"
@@ -264,19 +265,19 @@ def choisir(resultats):
 
 
 def essayer_juge(cerveau, facon, numero):
-    """Un nouveau juge, gardé pour la suite s'il ne perd pas nettement contre celui de départ. Rend le cerveau à utiliser."""
+    """Un nouveau juge, gardé pour la suite seulement s'il gagne nettement contre celui de départ. Rend le cerveau à utiliser."""
     neuf = nouveau_juge(8, cerveau)
     if not neuf or not reste(3):
         return cerveau
     points = matchs = 0
-    for k in range(2):
+    for k in range(MATCHS_JUGE // BLOC):
         r = rencontre(f"{neuf}@{facon}", f"{cerveau}@{facon}", BLOC, 700_000 + 10 * numero + k)
         if r:
             points, matchs = points + r["gagnes"] * BLOC, matchs + BLOC
     if not matchs:
         return cerveau
-    # Son erreur sur des matchs jamais appris a déjà baissé, et c'est la mesure la plus sûre : le duel sert à écarter un accident.
-    garde = points / matchs >= 0.47
+    # Le bas de sa marge doit dépasser 50 %. Avant (47 % suffisait), il pouvait reculer un peu chaque nuit.
+    garde = points / matchs - 2 * marge(0, matchs) > 0.5
     dire(f"nouveau juge contre le précédent : {points / matchs:.1%} ± {2 * marge(0, matchs):.1%} sur {matchs} matchs, {'gardé' if garde else 'refusé'}")
     if garde:
         os.replace(neuf, DOSSIER / "juge.bin")
