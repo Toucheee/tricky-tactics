@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% block titre %}Simulateur{% endblock %}
+{% block tete %}{% if version_web %}<script>if (window.parent === window || location.search !== "?match") location.replace({{ url_for("simulateur")|tojson }});</script>{% endif %}{% endblock %}
 {% block contenu %}
 <div id="simu">
   <section id="reserve" aria-label="Unités à poser">

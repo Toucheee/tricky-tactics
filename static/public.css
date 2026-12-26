@@ -1,0 +1,120 @@
+/* La version des testeurs : les mêmes pages, avec des couleurs plus douces et des coins arrondis.
+   Chargé après style.css et ia.css, qui restent ceux de la version complète. */
+:root {
+  --fond: #1b2333; --panneau: #253046; --ligne: #2d3951; --bord: #42506d;
+  --texte: #f0f3f9; --discret: #b4bfd1; --lien: #a3cfff;
+  --rouge: #26344d; --bleu: #3a70b5; --jaune: #ffd76e; --vert: #86e39a;
+  --survol: #35445f; --corail: #b9566a; --menthe: #3a9560;
+  --rond: 10px; --gros-rond: 16px;
+}
+body { font: 14px/1.55 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+.aide { font-size: 13px; }
+
+/* Le haut du site */
+#haut { gap: 6px; padding-block: 7px; border-bottom: 0; }
+#haut a { border-radius: 999px; }
+#haut #logo { border-radius: 0; padding-block: 0; }
+#haut a:hover { background: #35476a; }
+#haut a.ici { color: #2a2205; background: var(--jaune); }
+#haut a:not(#logo) { min-height: 38px; align-self: center; }
+#recherche input { padding: 0 14px; color: var(--texte); background: #1b2333; border-color: var(--bord); border-radius: 999px; }
+#recherche input::placeholder { color: var(--discret); }
+#recherche ul { overflow: hidden; background: var(--panneau); border-color: var(--bord); border-radius: var(--gros-rond); }
+#recherche li { border-radius: var(--rond); }
+.sous-menu { gap: 6px; padding-block: 8px; border-bottom: 0; }
+.sous-menu a { padding: 5px 15px 6px; border-radius: 999px; }
+.sous-menu a:hover { background: var(--survol); }
+.sous-menu a.ici { background: var(--bleu); }
+
+/* Boutons, champs et cadres */
+button, input, select, textarea, summary, .gros-bouton { border-radius: var(--rond); }
+button { border-color: transparent; }
+button:hover:enabled { background: #4a83cc; }
+.tri, .tri:hover:enabled { background: none; }
+input, select, textarea { background: #1b2333; border-color: var(--bord); }
+summary { background: var(--ligne); }
+.panneau, .gear, .capacite, .portrait, #troupes, .jugement, .main-ia > *, .grille-tiers > div { border-radius: var(--gros-rond); }
+.stats li, .remarque, .suggestion, .ma-remarque, #message, .troupe, .choix-tier, .gear-choix { border-radius: var(--rond); }
+.stats li { padding-inline: 10px 14px; }
+.portrait { overflow: hidden; border-color: transparent; }
+.etiquette { border-radius: 6px; }
+.tuile { overflow: hidden; border-color: transparent; border-radius: var(--gros-rond); }
+.tuile:hover { background: #4a83cc; }
+.tuile-nom { background: #1b2333; }
+.grille { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: var(--rond); }
+.defile { border-radius: var(--rond); }
+.liste tr:hover td { background: var(--survol); }
+.gros-bouton, #pret, #suite { color: #fff; background: var(--menthe); border: 0; border-radius: 14px; }
+.gros-bouton:hover:not(:disabled), #pret:hover:enabled, #suite:hover:enabled { background: #45aa6f; }
+.second-bouton { display: inline-block; padding: 9px 18px; font: 18px "Lilita One", "Segoe UI", sans-serif; color: var(--texte); text-decoration: none; background: var(--ligne); border-radius: 14px; }
+.second-bouton:hover { background: var(--survol); }
+
+/* Le match : la même page, en plus doux */
+.bandeau { border-radius: 0 0 var(--gros-rond) var(--gros-rond); }
+.bandeau.rouge { background: var(--corail); border-radius: var(--gros-rond) var(--gros-rond) 0 0; }
+.cadre-arene { border-color: #4f8f62; }
+.coeurs i { color: #ff8095; }
+#manches li { border-radius: var(--rond); overflow: hidden; border-bottom-width: 3px; }
+#manches .gagne { border-color: var(--menthe); }
+#manches .perdu { border-color: var(--corail); }
+#message { border-left-width: 4px; }
+#troupes { border-top: 0; }
+.troupe { background: var(--ligne); }
+#main button { border-color: transparent; }
+.deck-match button, .reserve-match button { border-color: transparent; border-radius: var(--rond); }
+.deck-match .vide { border-radius: var(--rond); }
+.deck-match .depart > :first-child { border-color: var(--jaune); }
+:is(#main button, .reserve-match button, .mes-decks button, .gear-choix)[aria-pressed="true"] { background: #8a6d1c; border-color: var(--jaune); }
+.mes-decks > div { gap: 4px; }
+.choix-case { overflow: hidden; border-radius: var(--rond); }
+.choix-case button { border-radius: 0; }
+#vu button { border-radius: 8px; }
+.drapeau { border-radius: 8px; }
+
+/* Les pastilles : plus grandes, c'est ici l'essentiel */
+.pastilles { gap: 6px; }
+.pastille { width: 30px; height: 30px; border-radius: 50%; font-size: 14px; }
+.pastille svg { width: 18px; height: 18px; }
+#manches .pastille { width: 18px; height: 18px; }
+.coup-kregg { margin-bottom: 9px; }
+#revue .coup-kregg > .pastilles:has(> :nth-child(3)), #historique .coup-kregg > .pastilles:has(> :nth-child(3)) { display: flex; margin: 5px 0 0; }      /* le choix entier : sur sa propre ligne */
+
+/* Mes matchs */
+.titre-partie .barre { gap: 8px; }
+.titre-partie .barre input { width: 150px; height: 42px; }
+#liste-matchs button { border-left: 0; border-radius: var(--rond); box-shadow: inset 5px 0 0 var(--corail); padding-left: 15px; }
+#liste-matchs button.gagne { box-shadow: inset 5px 0 0 var(--menthe); }
+#liste-matchs button:hover:enabled, #liste-matchs button[aria-pressed="true"] { background: var(--survol); }
+
+/* L'accueil */
+.accueil { max-width: 1060px; margin: 0 auto; padding-top: 34px; }
+.bienvenue { padding: 34px 36px 30px; text-align: center; background: var(--panneau); border-radius: 24px; }
+.bienvenue h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 42px); text-wrap: balance; }
+.bienvenue p { max-width: 60ch; margin: 8px auto; font-size: 16px; }
+.bienvenue .barre { justify-content: center; gap: 10px; margin-top: 22px; }
+.bienvenue .gros-bouton { padding: 12px 26px; font-size: 21px; }
+.bienvenue .second-bouton { padding: 12px 22px; font-size: 21px; }
+.etapes-accueil { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 34px 8px; padding: 0; list-style: none; counter-reset: etape; }
+.etapes-accueil li { position: relative; padding-left: 52px; counter-increment: etape; }
+.etapes-accueil li::before { content: counter(etape); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 38px; height: 38px; font: 20px "Lilita One", sans-serif; color: #2a2205; background: var(--jaune); border-radius: 50%; }
+.etapes-accueil h2 { margin: 6px 0 4px; }
+.etapes-accueil p { margin: 0; color: var(--discret); }
+#les-pastilles { margin: 0 8px; }
+#les-pastilles ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 4px 28px; }
+#les-pastilles li { align-items: flex-start; margin-top: 6px; }
+#les-pastilles li > span { padding-top: 4px; }
+@media (max-width: 760px) {
+  .accueil { padding-top: 14px; }
+  .bienvenue { padding: 24px 16px; border-radius: 18px; }
+  .etapes-accueil { grid-template-columns: 1fr; gap: 18px; margin-inline: 2px; }
+}
+@media (max-width: 640px) {
+  #haut { flex-wrap: nowrap; }
+  #haut a:not(#logo) { padding: 0 10px; min-height: 34px; white-space: nowrap; }
+}
+@media (max-width: 430px) { #haut #logo { display: flex; } #logo img { width: 48px; } #haut a:not(#logo) { font-size: 14px; } }
+/* Les petits cadres autour d'un bouton suivent son arrondi */
+#tour-kregg { border-radius: 999px; }
+#manches li button { border-radius: 0; }
+.titre-partie .barre input { padding: 0 14px; }
+.legende-pastilles { margin-bottom: 14px; }

@@ -41,7 +41,7 @@ const remarques = {
   },
   // Le petit formulaire. valider reçoit ton commentaire, annuler ferme.
   formulaire(creer, titre, commentaire, valider, annuler) {
-    const champ = creer("textarea", { value: commentaire || "", rows: 2, maxLength: 1000, placeholder: "Pourquoi c'est bizarre ou mauvais ?" });
+    const champ = creer("textarea", { value: commentaire || "", rows: 2, maxLength: 1000, placeholder: "Pourquoi ?" });
     champ.setAttribute("aria-label", titre);
     const f = creer("form", { className: "remarque", onsubmit: (ev) => { ev.preventDefault(); valider(champ.value.trim()); } },
       creer("b", {}, titre), champ, creer("div", { className: "barre" }, creer("button", { type: "submit" }, "Enregistrer"), creer("button", { type: "button", onclick: annuler }, "Annuler")));

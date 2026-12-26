@@ -49,7 +49,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue(all(valeur is None for valeur in fiche.values()))
 
     def test_toutes_les_pages_s_affichent(self):
-        pages = ["/", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes", "/exercices", "/manches-perdues",
+        pages = ["/", "/film", "/404", "/combat.py", "/unites", "/regles-du-jeu", "/cartes", "/doutes", "/exercices", "/manches-perdues",
                  "/match.py", "/vue.py", "/reflexion.py", "/revue.py", "/partie.py", "/ia/direct", "/ia/direct.json"] + [f"/regles/{cle}" for cle in SECTIONS]
         pages += [f"/trickster/{nom}" for nom in stockage.charger()["tricksters"]]
         for page in pages:
@@ -174,7 +174,24 @@ class TestVersionWeb(unittest.TestCase):
                 for lien in re.findall(r'(?:href|src)="(/[^"#]*)', html):
                     self.assertTrue(lien.startswith(exporter.PREFIXE + "/"), lien)
                     self.assertTrue(exporter.fichier_pour(lien.split("?")[0], sortie).is_file(), lien)
+            self.verifier_public(sortie)
         self.assertFalse(app.config["VERSION_WEB"])
+
+    def verifier_public(self, sortie):
+        """La version des testeurs ne contient que le Wiki, « Jouer contre Kregg » et « Mes matchs »."""
+        self.assertEqual({f.stem for f in sortie.glob("*.html")}, {"index", "404", "film", "jouer", "mes-matchs", "unites", "cartes", "regles-du-jeu"})
+        self.assertEqual({f.name for f in sortie.iterdir() if f.is_dir()}, {"static", "trickster", "regles"})
+        self.assertEqual([f.name for f in (sortie / "regles").iterdir()], ["gears.html"])
+        self.assertEqual([f.name for f in (sortie / "static" / "ia" / "donnees").iterdir()], ["decks.json"])      # il compose son deck avec
+        self.assertFalse([f.name for f in (sortie / "static").glob("donnees*")])
+        for page in sortie.rglob("*.html"):
+            html = page.read_text(encoding="utf-8")
+            for mot in ("/donnees", "/doutes", "/exercices", "/ia/direct", "manches-perdues", "github.com", "statistiques", "Laboratoire"):
+                self.assertNotIn(mot, re.sub(r"static/ia/donnees/decks", "", html), page.name)
+            self.assertEqual(html.count('class="ici">'), 0 if page.stem in ("index", "404", "film") else 1, page.name)
+        regles = (sortie / "regles-du-jeu.html").read_text(encoding="utf-8")
+        self.assertNotRegex(regles, r"\([^()]*film")
+        self.assertIsNone(json.loads(re.search(r'id="donnees">(.*?)</script>', (sortie / "film.html").read_text(encoding="utf-8"), re.S)[1])["kregg"])
 
 
 class TestAffichage(unittest.TestCase):

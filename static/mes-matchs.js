@@ -2,6 +2,7 @@
 // Tout est calculé ici, dans ton navigateur.
 (function () {
   const PAGE = JSON.parse(document.getElementById("donnees").textContent);
+  const PUBLIQUE = PAGE.publique;            // la version des testeurs : revoir ses matchs, noter Kregg, envoyer. Sans les analyses.
   const el = (id) => document.getElementById(id);
   const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
   const initiales = (nom) => nom.split(" ").map((mot) => mot[0]).join("");
@@ -21,8 +22,8 @@
     };
     return (genre, contenu = {}) => new Promise((ok, non) => { attentes[++numero] = { ok, non }; ouvrier.postMessage({ genre, numero, ...contenu }); });
   }
-  const demanderKregg = kreggs(ouvrir);
-  const kreggPret = demanderKregg("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles });
+  const demanderKregg = PUBLIQUE ? null : kreggs(ouvrir);
+  const kreggPret = PUBLIQUE ? null : demanderKregg("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles });
   let demander = null, reglesPretes = null;            // les règles en Python : chargées seulement si tu demandes un conseil
   function chargerRegles() {
     if (!demander) {
@@ -35,6 +36,7 @@
   // ---------------------------------------------------------------- Les notes de Kregg sur tes manches
   const noter = jugement.preparer(PAGE);
   async function toutNoter(match) {
+    if (PUBLIQUE) return;
     for (let n = 0; n < match.manches.length && match === choisi; n++) {
       const deja = match.manches[n].jugement;
       let j = null;
@@ -109,16 +111,19 @@
   function liste() {
     const heure = (d) => new Date(d).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" }), neufs = mesMatchs.nouveaux().map((m) => m.date);
     boutonNeufs.disabled = !neufs.length;
-    boutonNeufs.textContent = neufs.length ? `Télécharger les nouveaux (${neufs.length})` : "Tout est téléchargé";
+    boutonNeufs.textContent = PUBLIQUE ? (neufs.length ? `Télécharger mes avis (${neufs.length} match${neufs.length > 1 ? "s" : ""})` : "Avis déjà téléchargés")
+      : neufs.length ? `Télécharger les nouveaux (${neufs.length})` : "Tout est téléchargé";
     const sessions = mesMatchs.sessions(matchs).reverse();
     el("liste-matchs").replaceChildren(...sessions.flatMap((session, i) => {
       const dernier = session[session.length - 1], d = creer("button", { type: "button", title: "Télécharger cette session", onclick: () => telecharger(session) }, dessin("garder"));
       d.setAttribute("aria-label", d.title);
+      const coupsNotes = (m) => m.manches.reduce((s, x) => s + (x.remarques || []).filter((r) => r.note).length, 0);
       return [creer("li", { className: "session" }, creer("span", {}, creer("b", {}, new Date(dernier.date).toLocaleDateString("fr", { weekday: "short", day: "numeric", month: "short" }) + ", " + heure(session[0].date)),
-        creer("small", {}, `Kregg ${session[0].version}, moteur ${session[0].moteur || "d'avant"}`)), d), ...[...session].reverse().map((m) => {
+        ...(PUBLIQUE ? [] : [creer("small", {}, `Kregg ${session[0].version}, moteur ${session[0].moteur || "d'avant"}`)])), ...(PUBLIQUE ? [] : [d])), ...[...session].reverse().map((m) => {
       const points = (g) => m.manches.filter((x) => x.gagnant === g).length, notes = m.manches.reduce((s, x) => s + (x.remarques || []).length, 0);
       const b = creer("button", { type: "button", className: m.gagnant === 0 ? "gagne" : "", onclick: () => { choisi = m; numero = 0; liste(); montrer(); toutNoter(m); } }, creer("b", {}, `${points(0)} - ${points(1)}`),
-        creer("span", {}, m.carte, creer("small", {}, `${issue(m)}, ${new Date(m.date).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" })}${neufs.includes(m.date) ? ", nouveau" : ""}`)), ...(notes ? [creer("span", { className: "drapeau pose", title: `${notes} remarque${notes > 1 ? "s" : ""}` }, dessin("drapeau"))] : []));
+        creer("span", {}, m.carte, creer("small", {}, `${issue(m)}, ${new Date(m.date).toLocaleTimeString("fr", { hour: "2-digit", minute: "2-digit" })}${m.joueur ? `, ${m.joueur}` : ""}${PUBLIQUE ? "" : neufs.includes(m.date) ? ", nouveau" : ""}`),
+          ...(PUBLIQUE ? [creer("small", {}, coupsNotes(m) ? `${coupsNotes(m)} coup${coupsNotes(m) > 1 ? "s" : ""} noté${coupsNotes(m) > 1 ? "s" : ""}` : "pas encore noté")] : [])), ...(notes ? [creer("span", { className: "drapeau pose", title: `${notes} remarque${notes > 1 ? "s" : ""}` }, dessin("drapeau"))] : []));
       b.setAttribute("aria-pressed", String(m === choisi));
       return creer("li", {}, b);
     })]; }));
@@ -136,14 +141,22 @@
     el("deck-toi").replaceChildren(...cartes(match.toi));
     el("deck-kregg").replaceChildren(...cartes(match.kregg));
     el("manches").replaceChildren(...match.manches.map((m, i) => creer("li", { className: m.gagnant === 0 ? "gagne" : "perdu" },
-      Object.assign(creer("button", { type: "button", onclick: () => { numero = i; montrer(); } }, `Manche ${i + 1}`, ...(m.jugement ? [jugement.rond(creer, m.jugement.note)] : [])), { ariaPressed: String(i === numero) }))));
+      Object.assign(creer("button", { type: "button", onclick: () => { numero = i; montrer(); } }, `Manche ${i + 1}`, ...(m.jugement && !PUBLIQUE ? [jugement.rond(creer, m.jugement.note)] : [])), { ariaPressed: String(i === numero) }))));
     filmer(manche.equipes, "");
     const issueManche = manche.gagnant === 0 ? "Tu gagnes cette manche." : manche.gagnant === 1 ? "Kregg gagne cette manche." : "Égalité.";
     const analyse = creer("div"), conseil = creer("div"), moments = creer("div", { id: "moments" });
-    revue.replaceChildren(creer("p", { className: "issue-manche" }, creer("b", { className: manche.gagnant === 0 ? "bonus" : "adverse" }, issueManche), ` Avant le combat, Kregg pensait gagner le match à ${pourcent(manche.chances_kregg)}.`),
+    const resultat = creer("p", { className: "issue-manche" }, creer("b", { className: manche.gagnant === 0 ? "bonus" : "adverse" }, issueManche), ` Avant le combat, Kregg pensait gagner le match à ${pourcent(manche.chances_kregg)}.`);
+    const boutonMoment = creer("button", { type: "button", onclick: () => remarques.noterMoment(creer, moments, el("film"), manche, () => { garder(); liste(); }) }, dessin("drapeau"), " Remarque sur ce moment");
+    const coups = manche.coups_kregg ? [creer("h2", {}, PUBLIQUE ? "Note les coups de Kregg" : "Ce que Kregg a fait"),
+      creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); }, { PAGE, image, match }))), remarques.legende(creer)] : [];
+    if (PUBLIQUE) {
+      revue.replaceChildren(resultat, ...coups, boutonMoment, moments);
+      remarques.montrerMoments(creer, moments, manche);
+      return;
+    }
+    revue.replaceChildren(resultat,
       creer("div", { id: "note-kregg" }, creer("p", { className: "aide" }, "Kregg note ta manche...")),
-      creer("button", { type: "button", onclick: () => remarques.noterMoment(creer, moments, el("film"), manche, () => { garder(); liste(); }) }, dessin("drapeau"), " Remarque sur ce moment"), moments, analyse, conseil,
-      ...(manche.coups_kregg ? [creer("h2", {}, "Ce que Kregg a fait"), creer("ol", {}, ...manche.coups_kregg.map((texte, i) => remarques.coup(creer, dessin, manche, i, texte, () => { garder(); liste(); }, { PAGE, image, match }))), remarques.legende(creer)] : []));
+      boutonMoment, moments, analyse, conseil, ...coups);
     remarques.montrerMoments(creer, moments, manche);
     if (manche.jugement) montrerNote(manche.jugement);
     montrerConseil(conseil, match, numero);
@@ -193,21 +206,25 @@
   // ---------------------------------------------------------------- Les fichiers
   // La page garde les mêmes matchs que le navigateur : tes remarques en cours ne se perdent pas.
   function telecharger(l) { mesMatchs.telecharger(creer, l); liste(); }
-  const boutonNeufs = creer("button", { type: "button", onclick: () => { const dates = mesMatchs.nouveaux().map((m) => m.date); telecharger(matchs.filter((m) => dates.includes(m.date))); } });
+  const boutonNeufs = creer("button", { type: "button", onclick: () => { const dates = mesMatchs.nouveaux().map((m) => m.date); telecharger(matchs.filter((m) => dates.includes(m.date)));
+    if (PUBLIQUE) el("message").textContent = "Fichier téléchargé. Il ne reste qu'à l'envoyer à la personne qui t'a donné ce lien."; } });
   const correct = (m) => mesMatchs.correct(PAGE, m);
   function charger(texte) {
     matchs = mesMatchs.lire().filter(correct).sort((a, b) => a.date.localeCompare(b.date));
     choisi = matchs.find((m) => choisi && m.date === choisi.date) || matchs[matchs.length - 1] || null;
     el("revoir").hidden = !choisi;
-    el("message").textContent = texte || (choisi ? "" : "Aucun match pour l'instant. Joue contre Kregg, ou ouvre un fichier téléchargé.");
+    el("message").textContent = texte || (choisi ? "" : PUBLIQUE ? "Aucun match pour l'instant. Joue contre Kregg, puis reviens ici pour noter ses coups." : "Aucun match pour l'instant. Joue contre Kregg, ou ouvre un fichier téléchargé.");
     if (choisi) { numero = Math.min(numero, choisi.manches.length - 1); liste(); montrer(); toutNoter(choisi); }
   }
-  const champ = creer("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: async () => {
+  const champ = creer("input", { type: "file", multiple: true, accept: ".json,application/json", hidden: true, onchange: async () => {
     let n = 0;
     try { for (const f of champ.files) for (const m of JSON.parse(await f.text())) if (correct(m)) { mesMatchs.garder(m, false); n++; } } catch (erreur) { console.error(erreur); }
     champ.value = "";
     charger(n ? `${n} match${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""}.` : "Ce fichier ne contient aucun match.");
   } });
-  el("fichiers").append(creer("button", { type: "button", onclick: () => champ.click() }, "Ouvrir un fichier"), boutonNeufs, creer("button", { type: "button", onclick: () => telecharger(matchs) }, "Tout télécharger"), champ);
+  const pseudo = creer("input", { type: "text", maxLength: 24, value: mesMatchs.pseudo(), placeholder: "Ton pseudo", title: "Écrit dans le fichier, pour savoir de qui vient l'avis", oninput: () => mesMatchs.changerPseudo(pseudo.value) });
+  pseudo.setAttribute("aria-label", "Ton pseudo, écrit dans le fichier");
+  if (PUBLIQUE) boutonNeufs.className = "gros-bouton";
+  el("fichiers").append(...(PUBLIQUE ? [pseudo] : [creer("button", { type: "button", onclick: () => champ.click() }, "Ouvrir un fichier")]), boutonNeufs, creer("button", { type: "button", onclick: () => telecharger(matchs) }, "Tout télécharger"), champ);
   charger();
 })();

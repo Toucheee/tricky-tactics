@@ -1,4 +1,4 @@
-# À chaque envoi sur GitHub : vérifie le projet, fabrique la version web et la publie.
+# À chaque envoi sur GitHub : vérifie le projet, fabrique la version des testeurs et la publie.
 name: Site web
 on:
   push:

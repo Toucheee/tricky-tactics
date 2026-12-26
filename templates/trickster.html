@@ -41,7 +41,7 @@
     {{ m.grille(dessin, "Cases à portée de l'unité") }}
     <p class="aide">U = l'unité, en bleu = à portée</p>
     {% endif %}
-    {% if doutes %}
+    {% if doutes and not version_web %}
     <h2>Doutes</h2>
     {% for doute in doutes %}
     <p class="note">&#9888;&#xFE0E; <a href="{{ url_for('doutes', _anchor=doute.id) }}">{{ doute.titre }}</a></p>
@@ -50,9 +50,7 @@
   </div>
 </div>
 
-{% if version_web %}
-<p><a href="{{ depot }}/edit/main/donnees/jeu.json">Modifier les données sur GitHub</a></p>
-{% else %}
+{% if not version_web %}
 <details {% if erreurs or fiche.vie is none %}open{% endif %}>
   <summary>Modifier cette fiche</summary>
   <p class="aide">Laisse vide ce que tu ne sais pas.</p>

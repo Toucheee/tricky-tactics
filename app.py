@@ -21,10 +21,9 @@ from plateau import dessiner_portee
 
 app = Flask(__name__)
 
-# True pendant la fabrication de la version web (voir exporter.py) :
-# cette version est en lecture seule, les formulaires sont remplacés par des liens GitHub.
+# True pendant la fabrication de la version publique (voir exporter.py), celle des testeurs :
+# seulement le Wiki, « Jouer contre Kregg » et « Mes matchs ». Tout le reste n'existe que sur le PC.
 app.config["VERSION_WEB"] = False
-DEPOT = "https://github.com/Toucheee/tricky-tactics"
 
 # Les colonnes du tableau des unités : clé dans les données -> titre affiché.
 COLONNES = {
@@ -62,8 +61,8 @@ def fichiers_arene():
 def variables_communes():
     """Disponible dans toutes les pages."""
     return {"menu": menu(), "recherche": recherche(), "doutes_ouverts": stockage.nombre_doutes_ouverts(),
-            "version_web": app.config["VERSION_WEB"], "depot": DEPOT, "image": image,
-            "ia_prete": lire_ia() is not None,
+            "version_web": app.config["VERSION_WEB"], "image": image,
+            "ia_prete": lire_ia() is not None and not app.config["VERSION_WEB"],      # les liens vers les statistiques
             "bulles": bulles(), "arene": fichiers_arene()}
 
 
@@ -72,6 +71,10 @@ def menu():
 
     Une page avec une ancre est affichée par static/donnees.js, qui allume lui-même son onglet.
     """
+    if app.config["VERSION_WEB"]:
+        return ranger([("Jouer", [("Jouer", url_for("jouer_contre_ia"), None)]), ("Mes matchs", [("Mes matchs", url_for("mes_matchs"), None)]),
+                       ("Wiki", [("Unités", url_for("unites"), None), ("Gears", url_for("regles", cle="gears"), None), ("Cartes", url_for("cartes"), None),
+                                 ("Règles", url_for("toutes_les_regles"), None)])])
     parties = [("Simulateur", [("Simulateur", url_for("simulateur"), None)]),
                ("Wiki", [("Unités", url_for("unites"), None), ("Gears", url_for("regles", cle="gears"), None), ("Cartes", url_for("cartes"), None),
                          ("Règles", url_for("toutes_les_regles"), None), ("Doutes", url_for("doutes"), None)])]
@@ -81,10 +84,15 @@ def menu():
         parties += [("Données", [("Résumé", stats, "accueil"), ("Unités et Gears", stats, "unites"), ("Decks", stats, "decks"),
                                  ("Cartes", stats, "cartes"), ("Laboratoire", stats, "labo")]),
                     ("Kregg", [("Jouer contre lui", url_for("jouer_contre_ia"), None), ("Mes matchs", url_for("mes_matchs"), None),
-                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Patchs", kregg, "patchs"), ("Ses progrès", kregg, "progres")]
-                     + ([] if app.config["VERSION_WEB"] else [("Entraînement", url_for("direct"), None)]))]
+                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Patchs", kregg, "patchs"), ("Ses progrès", kregg, "progres"),
+                               ("Entraînement", url_for("direct"), None)])]
         exercices.insert(0, ("Tes manches perdues", url_for("manches_perdues"), None))
     parties.append(("Exercices", exercices))
+    return ranger(parties)
+
+
+def ranger(parties):
+    """Prépare le menu pour base.html, et trouve l'onglet de la page affichée."""
     # Les fiches n'ont pas d'onglet : elles allument celui de leur liste.
     ici = unquote(request.script_root + request.path)
     if request.endpoint == "trickster":
@@ -98,7 +106,7 @@ def menu():
 
 def recherche():
     """Tout ce que trouve la recherche en haut du site : [sorte, nom, image, [(texte du lien, adresse)]]."""
-    donnees, stats = stockage.charger(), url_for("donnees_ia") if lire_ia() else None
+    donnees, stats = stockage.charger(), url_for("donnees_ia") if lire_ia() and not app.config["VERSION_WEB"] else None
     def liens(texte, adresse, ancre):
         return [(texte, adresse)] + ([("Statistiques", f"{stats}#{ancre}")] if stats else [])
     return ([["Unité", nom, image("unites", nom), liens("Fiche", url_for("trickster", nom=nom), "unite/" + quote(nom))] for nom in donnees["tricksters"]]
@@ -177,6 +185,14 @@ def bulles():
     return resultat
 
 
+@app.template_filter("propre")
+def sans_nos_notes(texte):
+    """Pour la version publique : enlève les parenthèses qui disent comment on l'a su. « ... tombe en dernier (filmé). »"""
+    if not isinstance(texte, str) or not app.config["VERSION_WEB"]:
+        return texte
+    return re.sub(r" ?\((?:[^()]*\b)?(?:film|mesur|vérifi|trajets|vue? (?:avec|sur))[^()]*\)|^Déduit [^\n]*\n", "", texte)
+
+
 @app.template_filter("fr")
 def format_francais(valeur):
     """1.5 -> 1,5 et une valeur inconnue -> ?"""
@@ -197,6 +213,22 @@ def dps(fiche):
 @app.get("/")
 def simulateur():
     """La page d'accueil. Le combat est calculé dans le navigateur (static/simulateur.js)."""
+    return render_template("accueil.html") if app.config["VERSION_WEB"] else page_simulateur()
+
+
+@app.get("/film")
+def film():
+    """Les combats montrés dans « Jouer contre Kregg » et « Mes matchs » de la version publique : le simulateur, sans rien autour."""
+    return page_simulateur()
+
+
+@app.get("/404")
+def introuvable():
+    """GitHub montre cette page quand une adresse n'existe pas (ou plus)."""
+    return render_template("introuvable.html")
+
+
+def page_simulateur():
     donnees = stockage.charger()
     unites, stats = {}, {}
     for nom, fiche in donnees["tricksters"].items():
@@ -217,7 +249,7 @@ def simulateur():
                             "texte": colorer_effet(donnees["gears"][champ["cle"]])}
              for champ in SECTIONS["gears"]["champs"]}
     kregg = None
-    if lire_ia():      # pour l'analyse en direct
+    if lire_ia() and not app.config["VERSION_WEB"]:      # pour l'analyse en direct
         tout = page_match()
         kregg = {cle: tout[cle] for cle in ("noms", "cles_gears", "cerveau", "moteur", "regles")}
     page = {"unites": unites, "stats": stats, "gears": gears, "kregg": kregg,
@@ -406,7 +438,7 @@ def page_match():
             "regles": moteur_rapide.regles(donnees["tricksters"], couts, cartes.get(index["carte"]) or ["....."] * 8,
                                            {"unites": index["deck"], "gears": index["gears"]}) + [couts[nom] for nom in noms],
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""), "arene": url_for("static", filename="arene/plateau.js"),
-            "simulateur": url_for("simulateur"), **images_ia(donnees, noms)}
+            "publique": app.config["VERSION_WEB"], "simulateur": url_for("film" if app.config["VERSION_WEB"] else "simulateur"), **images_ia(donnees, noms)}
 
 
 @app.get("/jouer")

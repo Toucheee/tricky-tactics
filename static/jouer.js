@@ -438,6 +438,7 @@
       creer("p", { className: "issue " + (e.gagnant === 0 ? "bonus" : "adverse") }, e.gagnant === 0 ? "Tu gagnes le match !" : e.gagnant === 1 ? "Kregg gagne le match." : "Match nul."),
       creer("p", { className: "aide" }, "Son deck :"),
       creer("div", { className: "deck-fin" }, ...match.kregg.unites.map((nom) => image(PAGE.images[nom], nom)), ...match.kregg.gears.map((g) => image(PAGE.gears[g].image, PAGE.gears[g].nom, "gear-fin"))),
+      ...(PAGE.publique ? [creer("p", {}, creer("a", { className: "bouton-lien", href: "mes-matchs" }, "Revoir ce match et envoyer mes avis"))] : []),
       boutonIcone("relancer", "Nouveau match", { id: "suite", onclick: () => { arene?.retirerFin(el("scene")); el("partie").hidden = true; preparer(); } }));
   }
 

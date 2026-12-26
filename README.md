@@ -10,10 +10,16 @@ Projet personnel non officiel, sans lien avec les développeurs du jeu.
 **Sur le PC** : double-clic sur `lancer.bat`. Le site s'ouvre sur http://127.0.0.1:5050.
 Fermer la fenêtre noire l'arrête.
 
-C'est la version complète, avec les formulaires.
+C'est la version complète : simulateur, données, laboratoire, exercices, pensées de Kregg... Elle n'existe que sur ce PC,
+donc sans mot de passe.
 
-**Sur le web** : https://toucheee.github.io/tricky-tactics/, en lecture seule. GitHub la refait tout seul
-à chaque envoi sur la branche `main`, si les tests passent (onglet **Actions**).
+**Sur le web** : https://toucheee.github.io/tricky-tactics/, la version des testeurs. Seulement « Jouer contre Kregg »,
+« Mes matchs » (noter ses coups, télécharger son avis) et le Wiki. GitHub la refait tout seul à chaque envoi sur la branche
+`main`, si les tests passent (onglet **Actions**). Les fichiers mis en ligne sont listés dans `exporter.py`, le style plus doux
+est dans `static/public.css`.
+
+**Lire l'avis d'un testeur** : sur le PC, « Mes matchs », bouton « Ouvrir un fichier ». Ses matchs portent son pseudo et ne
+comptent pas dans tes scores.
 
 **Version complète ailleurs que sur le PC** : bouton **Code**, onglet **Codespaces** (pas encore testé).
 
@@ -64,7 +70,7 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 | `static/exercices.js`, `static/cases.js` | La page « Exercices » : apprendre le nom des cases |
 | `static/manches-perdues.js` | L'exercice qui te fait refaire les manches perdues contre Kregg, avec les mêmes cartes |
 | `interactions-a-filmer.md` | Les combats rares que le simulateur devine encore, à filmer dans le Tactics Hub |
-| `exporter.py` | Fabrique la version web dans `site/` |
+| `exporter.py` | Fabrique la version des testeurs dans `site/` |
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
 

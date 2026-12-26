@@ -12,6 +12,11 @@ const mesMatchs = {
     }
     return l;
   },
+  // Le pseudo du testeur, s'il en a donné un : il part avec son fichier, pour savoir de qui vient l'avis.
+  pseudo() { try { return localStorage.getItem("pseudo") || ""; } catch { return ""; } },
+  changerPseudo(nom) { try { localStorage.setItem("pseudo", nom.trim()); } catch { /* tant pis */ } },
+  // Un match ouvert depuis le fichier d'un testeur ne compte pas dans tes scores ni dans tes manches perdues.
+  aMoi(m) { return !m.joueur || m.joueur === this.pseudo(); },
   // Ce match est-il complet et lisible ?
   correct: (PAGE, m) => Boolean(m && typeof m.date === "string" && PAGE.cartes[m.carte] && [m.toi, m.kregg].every((d) => d && Array.isArray(d.unites) && d.unites.every((u) => PAGE.noms.includes(u)) && Array.isArray(d.gears) && d.gears.every((g) => PAGE.gears[g]))
     && Array.isArray(m.manches) && m.manches.length && m.manches.every((x) => Array.isArray(x.equipes) && Array.isArray(x.gestes) && x.equipes.every((u) => PAGE.noms.includes(u.nom) && Array.isArray(u.tiers)))),
@@ -37,8 +42,8 @@ const mesMatchs = {
   },
   telecharger(creer, liste) {
     if (!liste.length) return;
-    const d = new Date(), deux = (n) => String(n).padStart(2, "0"), nom = `kregg-${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
-    const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(liste)], { type: "application/json" })), download: nom });
+    const joueur = this.pseudo(), d = new Date(), deux = (n) => String(n).padStart(2, "0"), nom = `kregg-${joueur ? joueur.replace(/[^\p{L}\p{N}_-]+/gu, "_") + "-" : ""}${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}-${deux(d.getHours())}h${deux(d.getMinutes())}.json`;
+    const lien = creer("a", { href: URL.createObjectURL(new Blob([JSON.stringify(liste.map((m) => (joueur && !m.joueur ? { ...m, joueur } : m)))], { type: "application/json" })), download: nom });
     lien.click();
     for (const m of liste) this.garder(m, false);
     setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
@@ -142,7 +147,7 @@ function avantMatch(PAGE, creer, image, lancer) {
     retenir();
     const plein = !deck.unites.includes(null), trop = depart() > PAGE.energie, pret = plein && !trop && deck.gears.length === 2;
     const probleme = deckKregg ? "" : !suffit(siennes) ? "Il lui faut au moins 6 unités et 2 Gears." : deuxMoinsCheres(siennes.unites) > PAGE.energie ? `Il lui faut deux unités de départ à ${PAGE.energie} d'énergie au plus.` : "";
-    const matchs = mesMatchs.lire(), neufs = mesMatchs.nouveaux(), points = (g) => matchs.filter((x) => !x.en_cours && x.gagnant === g).length;
+    const matchs = mesMatchs.lire().filter((m) => mesMatchs.aMoi(m)), neufs = mesMatchs.nouveaux(), points = (g) => matchs.filter((x) => !x.en_cours && x.gagnant === g).length;
     const basculer = (nom) => { const i = deck.unites.indexOf(nom); if (i >= 0) deck.unites[i] = null; else deck.unites[deck.unites.indexOf(null)] = nom; montrer(); };
     const changerGear = (g) => { deck.gears = deck.gears.includes(g) ? deck.gears.filter((x) => x !== g) : [...deck.gears, g].slice(-2); montrer(); };
     const cartes = creer("select", { onchange: () => { carte = cartes.value; montrer(); } }, ...[["", "Au hasard"], ...Object.keys(PAGE.cartes).map((c) => [c, c])].map(([v, texte]) => creer("option", { value: v, selected: v === carte }, texte)));
@@ -166,8 +171,8 @@ function avantMatch(PAGE, creer, image, lancer) {
       creer("section", {}, ...cartesDeKregg(probleme),
       ...(matchs.length ? [creer("h2", {}, "Tes matchs"), creer("p", {}, `Toi ${points(0)}, Kregg ${points(1)}${points(null) ? `, ${points(null)} nul` : ""}. `,
         creer("span", { className: "aide" }, "Gardés sur cet appareil seulement.")),
-        creer("a", { className: "bouton-lien", href: "mes-matchs" }, "Revoir mes matchs"),
-        bouton([neufs.length ? `Télécharger les nouveaux (${neufs.length})` : "Tout est téléchargé"], { disabled: !neufs.length, onclick: () => { mesMatchs.telecharger(creer, mesMatchs.nouveaux()); montrer(); } })] : [])));
+        creer("a", { className: "bouton-lien", href: "mes-matchs" }, PAGE.publique ? "Revoir mes matchs et envoyer mes avis" : "Revoir mes matchs"),
+        ...(PAGE.publique ? [] : [bouton([neufs.length ? `Télécharger les nouveaux (${neufs.length})` : "Tout est téléchargé"], { disabled: !neufs.length, onclick: () => { mesMatchs.telecharger(creer, mesMatchs.nouveaux()); montrer(); } })])] : [])));
     boite.hidden = false;
   }
   return montrer;

@@ -11,7 +11,7 @@ function manchesPerdues(jeu) {
   // ---------------------------------------------------------------- La liste
   function lire() {
     const perte = (q) => q.match.manches[q.n].jugement?.perte ?? 0;
-    toutes = mesMatchs.lire().filter((m) => mesMatchs.correct(PAGE, m)).flatMap((match) => match.manches.map((m, n) => ({ match, n, perdue: m.gagnant === 1 && (m.main || m.gestes.length || m.fin) }))).filter((q) => q.perdue)
+    toutes = mesMatchs.lire().filter((m) => mesMatchs.correct(PAGE, m) && mesMatchs.aMoi(m)).flatMap((match) => match.manches.map((m, n) => ({ match, n, perdue: m.gagnant === 1 && (m.main || m.gestes.length || m.fin) }))).filter((q) => q.perdue)
       .sort((a, b) => perte(b) - perte(a) || b.match.date.localeCompare(a.match.date));       // d'abord celles où tu laissais passer le plus
   }
   const visibles = () => toutes.filter((q) => !debut || q.n < 2);

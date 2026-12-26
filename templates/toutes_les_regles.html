@@ -5,16 +5,19 @@
 <div class="panneaux">
   {% for cle, section in sections.items() if cle != "gears" %}
   <div class="panneau">
-    <h2><a href="{{ url_for('regles', cle=cle) }}">{{ section.titre }}</a></h2>
+    <h2>{% if version_web %}{{ section.titre }}{% else %}<a href="{{ url_for('regles', cle=cle) }}">{{ section.titre }}</a>{% endif %}</h2>
     <table>
       {% for champ in section.champs if donnees[cle][champ.cle] is not none %}
-      <tr><td class="libelle">{{ champ.nom }}</td><td class="texte">{{ donnees[cle][champ.cle] }}</td></tr>
+      <tr><td class="libelle">{{ champ.nom }}</td><td class="texte">{{ donnees[cle][champ.cle]|propre }}</td></tr>
       {% endfor %}
     </table>
     {% set vides = section.champs|selectattr("cle", "in", donnees[cle].items()|selectattr(1, "none")|map("first")|list)|map(attribute="nom")|reject("equalto", "Notes")|list %}
-    {% if vides %}<p class="aide">Pas encore relevé : {{ vides|join(", ") }}.</p>{% endif %}
+    {% if vides and not version_web %}<p class="aide">Pas encore relevé : {{ vides|join(", ") }}.</p>{% endif %}
   </div>
   {% endfor %}
+  {% if version_web %}
+  <p class="aide">Relevé sur la version {{ donnees.version_jeu|fr }} du jeu.</p>
+  {% else %}
   <div class="panneau">
     <h2>Avancement</h2>
     {% if bilan.pret %}
@@ -28,16 +31,13 @@
       <li>{{ minimum }} unités complètes ({{ bilan.complets|length }} pour l'instant).</li>
     </ul>
     {% endif %}
-    {% if version_web %}
-    <p>Version du jeu : <b>{{ donnees.version_jeu|fr }}</b></p>
-    {% else %}
     <form class="ligne" method="post" action="{{ url_for('version') }}">
       <label for="version_jeu">Version du jeu :</label>
       <input id="version_jeu" name="version_jeu" value="{{ donnees.version_jeu or '' }}" size="10" autocomplete="off">
       <button>Enregistrer</button>
     </form>
     <p class="aide">Changer la version garde une copie des anciennes stats dans donnees/archives.</p>
-    {% endif %}
   </div>
+  {% endif %}
 </div>
 {% endblock %}

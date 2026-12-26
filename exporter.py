@@ -1,4 +1,6 @@
-"""Fabrique la version web du site (des pages HTML en lecture seule) dans le dossier site/.
+"""Fabrique la version publique du site (celle des testeurs) dans le dossier site/.
+
+Elle contient seulement l'accueil, « Jouer contre Kregg », « Mes matchs » et le Wiki. La version complète reste sur le PC (lancer.bat).
 
 GitHub lance ce fichier tout seul à chaque envoi (voir .github/workflows/site.yml).
 Pour l'essayer sur le PC : python exporter.py
@@ -9,11 +11,14 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 import stockage
-from app import POUR_NAVIGATEUR, app, lire_ia
-from champs import SECTIONS
+from app import POUR_NAVIGATEUR, app
 
 # L'adresse du site : https://toucheee.github.io/tricky-tactics/
 SERVEUR, PREFIXE = "https://toucheee.github.io", "/tricky-tactics"
+# Les seuls fichiers de static/ mis en ligne. Un nouveau programme utile aux testeurs doit être ajouté ici.
+PROGRAMMES = ("analyse", "avant-match", "bulles", "cases", "cerveau-match", "ensemble", "etat-match", "jouer", "jugement", "mes-matchs", "modele-decks", "moteur",
+              "moteur-match", "portees", "recherche", "remarques", "simulateur", "suggestions", "tiers", "tri")
+PUBLICS = [f"{nom}.js" for nom in PROGRAMMES] + ["style.css", "ia.css", "public.css", "lilita-one.woff2", "arene", "img", "ia/cerveau.bin", "ia/moteur.wasm", "ia/donnees/decks.json"]
 
 
 def fichier_pour(adresse, sortie):
@@ -25,13 +30,14 @@ def fichier_pour(adresse, sortie):
 
 
 def exporter(sortie):
-    pages = ["/", "/unites", "/regles-du-jeu", "/cartes", "/doutes", "/exercices"]
+    pages = ["/", "/jouer", "/mes-matchs", "/film", "/404", "/unites", "/regles/gears", "/regles-du-jeu", "/cartes"]
     pages += [f"/{nom}.py" for nom in POUR_NAVIGATEUR]
-    pages += ["/ia", "/jouer", "/mes-matchs", "/manches-perdues", "/donnees"] if lire_ia() else []
-    pages += [f"/regles/{cle}" for cle in SECTIONS]
     pages += [f"/trickster/{quote(nom)}" for nom in stockage.charger()["tricksters"]]
 
-    shutil.copytree(Path(__file__).parent / "static", sortie / "static", dirs_exist_ok=True)
+    for nom in PUBLICS:
+        source, copie = Path(__file__).parent / "static" / nom, sortie / "static" / nom
+        copie.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(source, copie) if source.is_dir() else shutil.copy(source, copie)
     app.config["VERSION_WEB"] = True
     try:
         for page in pages:

@@ -15,7 +15,6 @@
 {% endif %}
 {% if version_web %}
 {% if titre != "Gears" %}{{ m.lecture(groupes, valeurs) }}{% endif %}
-<p><a href="{{ depot }}/edit/main/donnees/jeu.json">Modifier les données sur GitHub</a></p>
 {% else %}
 <details {% if erreurs or titre != "Gears" %}open{% endif %}>
   <summary>Modifier ces textes</summary>

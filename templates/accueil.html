@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titre %}Affronte Kregg{% endblock %}
+{% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
+{% block contenu %}
+<div class="accueil">
+  <section class="bienvenue">
+    <h1>Affronte Kregg, puis juge ses coups</h1>
+    <p>Kregg est une IA qui joue à Tricky Tactics. Ton avis sert à repérer ses erreurs et ses bonnes idées.</p>
+    <p class="barre"><a class="gros-bouton" href="{{ url_for('jouer_contre_ia') }}">Jouer contre Kregg</a>
+      <a class="second-bouton" href="{{ url_for('mes_matchs') }}">Mes matchs</a></p>
+  </section>
+  <ol class="etapes-accueil">
+    <li><h2>Joue un match</h2><p>Avec ton deck, sur la carte que tu veux.</p></li>
+    <li><h2>Note ses coups</h2><p>Après chaque combat, donne une pastille aux coups de Kregg. Tu peux aussi dire pourquoi.</p></li>
+    <li><h2>Envoie ton avis</h2><p>Dans « Mes matchs », télécharge ton fichier et envoie-le à la personne qui t'a donné ce lien.</p></li>
+  </ol>
+  <section id="les-pastilles"><h2>Les pastilles</h2></section>
+</div>
+<script src="{{ url_for('static', filename='remarques.js') }}"></script>
+<script>
+  // La même liste que pendant un match (voir remarques.js), sans avoir à la déplier.
+  const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
+  const legende = creer("div", { className: "legende-pastilles" });
+  legende.append(remarques.legende(creer).querySelector("ul"));
+  document.getElementById("les-pastilles").append(legende);
+</script>
+{% endblock %}
