@@ -13,13 +13,17 @@ Fermer la fenêtre noire l'arrête.
 C'est la version complète : simulateur, données, laboratoire, exercices, pensées de Kregg... Elle n'existe que sur ce PC,
 donc sans mot de passe.
 
-**Sur le web** : https://toucheee.github.io/tricky-tactics/, la version des testeurs. Seulement « Jouer contre Kregg »,
-« Mes matchs » (noter ses coups, télécharger son avis) et le Wiki. GitHub la refait tout seul à chaque envoi sur la branche
+**Sur le web** : https://toucheee.github.io/tricky-tactics/, la version des testeurs. En anglais. L'accueil (composer un
+deck, puis apprendre à noter sur une manche d'exemple), « Jouer contre Kregg », « Mes matchs » (noter ses coups, télécharger son avis) et le Wiki. GitHub la refait tout seul à chaque envoi sur la branche
 `main`, si les tests passent (onglet **Actions**). Les fichiers mis en ligne sont listés dans `exporter.py`, le style plus doux
 est dans `static/public.css`.
 
 **Lire l'avis d'un testeur** : sur le PC, « Mes matchs », bouton « Ouvrir un fichier ». Ses matchs portent son pseudo et ne
 comptent pas dans tes scores.
+
+**Faire apprendre ces avis à Kregg** : range les fichiers des testeurs dans `ia/resultats/mes-matchs`, puis `python ia/avis.py`.
+Rien n'est mis sur le site : il écrit seulement si l'élève a progressé. Premier essai le 26/12/2026, avec 176 notes : il les retient,
+mais n'en devine pas encore de nouvelles (50,2 % ± 1,6 contre l'instinct actuel). Il en faut plus.
 
 **Version complète ailleurs que sur le PC** : bouton **Code**, onglet **Codespaces** (pas encore testé).
 
@@ -141,6 +145,11 @@ Ce qu'on peut faire :
 | `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |
 | `static/ensemble.js` | Plusieurs Kregg réfléchissent ensemble, un par cœur du processeur, et choisissent à la moyenne de leurs notes |
 | `moteur/src/punir.rs`, `moteur/src/scenes.rs` | Deux mesures : combien il perd si l'adversaire connaît son plan, et s'il trouve un combo donné (Woodcarver + Root Wizard, Gnome contre Haymaker) |
+| `static/accueil.js`, `donnees/exemple.json` | L'accueil des testeurs, et la manche d'exemple à noter |
+| `static/deck.js` | Le créateur de deck : glisser-déposer, choix de la carte, decks enregistrés |
+| `static/coups.js`, `static/arene/rejeu.js` | Comprendre un coup de Kregg, le dire en anglais, et le montrer dans l'arène |
+| `static/arene/plat.js` | L'arène en 2D. Le choix 2D ou 3D est dans `static/arene/plateau.js` |
+| `ia/avis.py` | Kregg apprend des notes des testeurs |
 | `static/avant-match.js`, `static/jouer.js`, `static/modele-decks.js` | L'écran d'avant-match, le match, et le choix des decks |
 | `ia/tests_ia.py`, `ia/comparer_match.py`, `moteur/comparer.py` | Ses vérifications, et Rust comparé à Python |
 

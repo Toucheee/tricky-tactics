@@ -27,16 +27,16 @@ app.config["VERSION_WEB"] = False
 
 # Les colonnes du tableau des unités : clé dans les données -> titre affiché.
 COLONNES = {
-    "nom": "Nom", "cout": "Coût", "vie": "PV", "degats": "Dégâts",
-    "intervalle_attaque": "Attaque (s)", "dps": "Dégâts/s", "portee": "Portée",
-    "intervalle_deplacement": "Marche (s)",
+    "nom": "Name", "cout": "Cost", "vie": "HP", "degats": "DMG",
+    "intervalle_attaque": "Attack (s)", "dps": "DPS", "portee": "Range",
+    "intervalle_deplacement": "Walk (s)",
     "mana_max": "Mana",
 }
 # Ce que dit chaque titre quand on passe la souris dessus.
 AIDES_COLONNES = {
-    "nom": "Le nom dans le jeu", "cout": "L'énergie pour la poser", "vie": "Ses points de vie", "degats": "Les dégâts d'un coup",
-    "intervalle_attaque": "Le temps entre deux coups", "dps": "Les dégâts par seconde, si elle frappe sans arrêt", "portee": "Les cases qu'elle peut toucher",
-    "intervalle_deplacement": "Le temps pour avancer d'une case", "mana_max": "Le mana qu'il lui faut pour lancer son sort",
+    "nom": "Its name in the game", "cout": "The energy needed to play it", "vie": "Its health points", "degats": "The damage of one hit",
+    "intervalle_attaque": "The time between two hits", "dps": "Damage per second, if it never stops hitting", "portee": "How many tiles away it can hit",
+    "intervalle_deplacement": "The time to walk one tile", "mana_max": "The mana it needs to use its Special",
 }
 
 
@@ -72,12 +72,11 @@ def menu():
     Une page avec une ancre est affichée par static/donnees.js, qui allume lui-même son onglet.
     """
     if app.config["VERSION_WEB"]:
-        return ranger([("Jouer", [("Jouer", url_for("jouer_contre_ia"), None)]), ("Mes matchs", [("Mes matchs", url_for("mes_matchs"), None)]),
-                       ("Wiki", [("Unités", url_for("unites"), None), ("Gears", url_for("regles", cle="gears"), None), ("Cartes", url_for("cartes"), None),
-                                 ("Règles", url_for("toutes_les_regles"), None)])])
+        return ranger([("Play", [("Play", url_for("jouer_contre_ia"), None)]), ("My matches", [("My matches", url_for("mes_matchs"), None)]),
+                       ("Wiki", [("Units", url_for("unites"), None), ("Gears", url_for("regles", cle="gears"), None), ("Maps", url_for("cartes"), None)])])
     parties = [("Simulateur", [("Simulateur", url_for("simulateur"), None)]),
                ("Wiki", [("Unités", url_for("unites"), None), ("Gears", url_for("regles", cle="gears"), None), ("Cartes", url_for("cartes"), None),
-                         ("Règles", url_for("toutes_les_regles"), None), ("Doutes", url_for("doutes"), None)])]
+                         ("Doutes", url_for("doutes"), None)])]
     exercices = [("Le nom des cases", url_for("exercices"), None)]
     if lire_ia():
         stats, kregg = url_for("donnees_ia"), url_for("ia")
@@ -109,11 +108,11 @@ def recherche():
     donnees, stats = stockage.charger(), url_for("donnees_ia") if lire_ia() and not app.config["VERSION_WEB"] else None
     def liens(texte, adresse, ancre):
         return [(texte, adresse)] + ([("Statistiques", f"{stats}#{ancre}")] if stats else [])
-    return ([["Unité", nom, image("unites", nom), liens("Fiche", url_for("trickster", nom=nom), "unite/" + quote(nom))] for nom in donnees["tricksters"]]
-            + [["Gear", c["nom"], image("gears-plats", c["nom"]), liens("Effet", url_for("regles", cle="gears", _anchor=c["cle"]), "gear/" + c["cle"])]
+    return ([["Unit", nom, image("unites", nom), liens("Stats", url_for("trickster", nom=nom), "unite/" + quote(nom))] for nom in donnees["tricksters"]]
+            + [["Gear", c["nom"], image("gears-plats", c["nom"]), liens("Effect", url_for("regles", cle="gears", _anchor=c["cle"]), "gear/" + c["cle"])]
                for c in SECTIONS["gears"]["champs"]]
-            + [["Carte", nom, None, liens("Plan", url_for("cartes", _anchor=nom.replace(" ", "-")), "cartes/" + quote(nom))] for nom in stockage.lire_json("cartes.json", {})]
-            + [["Page", page["nom"] if page["nom"] == partie["nom"] else f"{partie['nom']} : {page['nom']}", None, [("Ouvrir", page["adresse"])]]
+            + [["Map", nom, None, liens("See it", url_for("cartes", _anchor=nom.replace(" ", "-")), "cartes/" + quote(nom))] for nom in stockage.lire_json("cartes.json", {})]
+            + [["Page", page["nom"] if page["nom"] == partie["nom"] else f"{partie['nom']} : {page['nom']}", None, [("Open", page["adresse"])]]
                for partie in menu() for page in partie["pages"]])
 
 
@@ -180,7 +179,7 @@ def bulles():
     for cle, (_, titre) in MOTS_CLES.items():
         icone = f"img/effets-combat/{cle}.svg"
         existe = (Path(app.static_folder) / icone).is_file()
-        resultat[cle] = {"titre": titre, "texte": textes.get(cle) or "Pas encore relevé.",
+        resultat[cle] = {"titre": titre, "texte": textes.get(cle) or "Not known yet.",
                          "icone": url_for("static", filename=icone) if existe else None}
     return resultat
 
@@ -195,11 +194,11 @@ def sans_nos_notes(texte):
 
 @app.template_filter("fr")
 def format_francais(valeur):
-    """1.5 -> 1,5 et une valeur inconnue -> ?"""
+    """1.5 -> 1,5 (1.5 dans la version publique, en anglais) et une valeur inconnue -> ?"""
     if valeur is None:
         return "?"
     if isinstance(valeur, float):
-        return f"{valeur:g}".replace(".", ",")
+        return f"{valeur:g}" if app.config["VERSION_WEB"] else f"{valeur:g}".replace(".", ",")
     return str(valeur)
 
 
@@ -213,7 +212,7 @@ def dps(fiche):
 @app.get("/")
 def simulateur():
     """La page d'accueil. Le combat est calculé dans le navigateur (static/simulateur.js)."""
-    return render_template("accueil.html") if app.config["VERSION_WEB"] else page_simulateur()
+    return render_template("accueil.html", page=page_match(), exemple=stockage.lire_json("exemple.json", {})) if app.config["VERSION_WEB"] else page_simulateur()
 
 
 @app.get("/film")
@@ -438,7 +437,7 @@ def page_match():
             "regles": moteur_rapide.regles(donnees["tricksters"], couts, cartes.get(index["carte"]) or ["....."] * 8,
                                            {"unites": index["deck"], "gears": index["gears"]}) + [couts[nom] for nom in noms],
             "cerveau": url_for("static", filename="ia/cerveau.bin"), "static": url_for("static", filename=""), "arene": url_for("static", filename="arene/plateau.js"),
-            "publique": app.config["VERSION_WEB"], "simulateur": url_for("film" if app.config["VERSION_WEB"] else "simulateur"), **images_ia(donnees, noms)}
+            "rejeu": url_for("static", filename="arene/rejeu.js"), "publique": app.config["VERSION_WEB"], "simulateur": url_for("film" if app.config["VERSION_WEB"] else "simulateur"), **images_ia(donnees, noms)}
 
 
 @app.get("/jouer")

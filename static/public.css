@@ -61,23 +61,16 @@ summary { background: var(--ligne); }
 #troupes { border-top: 0; }
 .troupe { background: var(--ligne); }
 #main button { border-color: transparent; }
-.deck-match button, .reserve-match button { border-color: transparent; border-radius: var(--rond); }
-.deck-match .vide { border-radius: var(--rond); }
-.deck-match .depart > :first-child { border-color: var(--jaune); }
-:is(#main button, .reserve-match button, .mes-decks button, .gear-choix)[aria-pressed="true"] { background: #8a6d1c; border-color: var(--jaune); }
-.mes-decks > div { gap: 4px; }
+:is(#main button, .reserve-match button, .gear-choix)[aria-pressed="true"] { background: #8a6d1c; border-color: var(--jaune); }
 .choix-case { overflow: hidden; border-radius: var(--rond); }
 .choix-case button { border-radius: 0; }
 #vu button { border-radius: 8px; }
 .drapeau { border-radius: 8px; }
 
 /* Les pastilles : plus grandes, c'est ici l'essentiel */
-.pastilles { gap: 6px; }
 .pastille { width: 30px; height: 30px; border-radius: 50%; font-size: 14px; }
 .pastille svg { width: 18px; height: 18px; }
 #manches .pastille { width: 18px; height: 18px; }
-.coup-kregg { margin-bottom: 9px; }
-#revue .coup-kregg > .pastilles:has(> :nth-child(3)), #historique .coup-kregg > .pastilles:has(> :nth-child(3)) { display: flex; margin: 5px 0 0; }      /* le choix entier : sur sa propre ligne */
 
 /* Mes matchs */
 .titre-partie .barre { gap: 8px; }
@@ -87,26 +80,29 @@ summary { background: var(--ligne); }
 #liste-matchs button:hover:enabled, #liste-matchs button[aria-pressed="true"] { background: var(--survol); }
 
 /* L'accueil */
-.accueil { max-width: 1060px; margin: 0 auto; padding-top: 34px; }
-.bienvenue { padding: 34px 36px 30px; text-align: center; background: var(--panneau); border-radius: 24px; }
-.bienvenue h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 42px); text-wrap: balance; }
-.bienvenue p { max-width: 60ch; margin: 8px auto; font-size: 16px; }
-.bienvenue .barre { justify-content: center; gap: 10px; margin-top: 22px; }
-.bienvenue .gros-bouton { padding: 12px 26px; font-size: 21px; }
-.bienvenue .second-bouton { padding: 12px 22px; font-size: 21px; }
-.etapes-accueil { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 34px 8px; padding: 0; list-style: none; counter-reset: etape; }
-.etapes-accueil li { position: relative; padding-left: 52px; counter-increment: etape; }
-.etapes-accueil li::before { content: counter(etape); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 38px; height: 38px; font: 20px "Lilita One", sans-serif; color: #2a2205; background: var(--jaune); border-radius: 50%; }
-.etapes-accueil h2 { margin: 6px 0 4px; }
-.etapes-accueil p { margin: 0; color: var(--discret); }
-#les-pastilles { margin: 0 8px; }
-#les-pastilles ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 4px 28px; }
-#les-pastilles li { align-items: flex-start; margin-top: 6px; }
-#les-pastilles li > span { padding-top: 4px; }
+.accueil { max-width: 1120px; margin: 0 auto; padding-top: 26px; }
+.bienvenue { margin: 0 8px 30px; }
+.bienvenue h1 { margin: 0 0 6px; font-size: clamp(28px, 4vw, 40px); text-wrap: balance; }
+.bienvenue p { margin: 0; font-size: 16px; color: var(--discret); }
+.etape-accueil { margin-bottom: 44px; scroll-margin-top: 14px; }
+.etape-accueil[hidden] { display: none; }
+.etape-accueil > h2 { display: flex; align-items: center; gap: 12px; margin: 0 8px 2px; font-size: 26px; }
+.etape-accueil > h2 i { display: grid; place-items: center; width: 36px; height: 36px; font: 20px "Lilita One", sans-serif; color: #2a2205; background: var(--jaune); border-radius: 50%; }
+.etape-accueil > p { margin: 0 8px 14px 56px; font-size: 15px; }
+#etape-jouer .gros-bouton { padding: 13px 34px; font-size: 24px; }
+.exemple { --case: clamp(42px, calc((100vh - 120px) / 8), 72px); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 24px; align-items: start; padding: 18px; background: #212c41; border-radius: 24px; }
+.exemple .cadre-arene, .cadre-arene { overflow: hidden; }
+.exemple #scene { position: sticky; top: 10px; }
+.consignes { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 15px; }
+.consignes b { color: var(--jaune); }
+#avancee { margin: 12px 0 0; }
 @media (max-width: 760px) {
   .accueil { padding-top: 14px; }
-  .bienvenue { padding: 24px 16px; border-radius: 18px; }
-  .etapes-accueil { grid-template-columns: 1fr; gap: 18px; margin-inline: 2px; }
+  .bienvenue { margin: 0 2px 22px; }
+  .etape-accueil > h2 { margin-inline: 2px; }
+  .etape-accueil > p { margin-inline: 2px; }
+  .exemple { --case: min(calc((100vw - 72px) / 6), 60px); display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 14px; border-radius: 18px; }
+  .exemple > div:last-child { width: 100%; }
 }
 @media (max-width: 640px) {
   #haut { flex-wrap: nowrap; }
@@ -118,3 +114,16 @@ summary { background: var(--ligne); }
 #manches li button { border-radius: 0; }
 .titre-partie .barre input { padding: 0 14px; }
 .legende-pastilles { margin-bottom: 14px; }
+
+/* Le créateur de deck, les coups de Kregg */
+.createur { overflow: visible; border: 0; border-radius: 24px; }
+.haut-createur { border-color: rgba(255, 255, 255, .08); }
+.deck-pose { background: #1a3158; }
+.menu-carte { overflow: hidden; background: #1b2333; border-radius: var(--gros-rond); }
+.reserve-boite { border-radius: 0 0 24px 24px; }
+.outils-deck button { padding-inline: 14px; }
+.un-deck, .nouveau-deck { border-radius: 999px; }
+.fenetre-deck .second-bouton { border-radius: 14px; }
+.coup-kregg { border-radius: 14px; }
+.coup-kregg.actif { box-shadow: 0 0 0 2px var(--jaune); }
+.piste { box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .15); }

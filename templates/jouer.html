@@ -1,56 +1,58 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}Jouer contre Kregg{% endblock %}
+{% block titre %}Play against Kregg{% endblock %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
 <div class="partie">
-<div class="titre-partie"><h1>Jouer contre Kregg</h1><p class="aide">Version {{ page.version }}, qui connaît toutes les unités. Le premier qui perd ses 3 cœurs a perdu.</p></div>
+<div class="titre-partie"><h1>Play against Kregg</h1><p class="aide">{% if not version_web %}Version {{ page.version }}. {% endif %}The first to lose all 3 hearts loses the match.</p></div>
 <div id="avant"></div>
 <div id="partie" hidden>
-  <section aria-label="Plateau">
+  <section aria-label="Board">
     <div class="bandeau rouge"><b>Kregg</b><span id="coeurs-adverse" class="coeurs"></span><span id="tour-kregg" role="status" hidden></span><span id="info-adverse"></span></div>
     <div id="scene">
-      <div class="cadre-arene"><table id="vu" class="cases-sol" aria-label="Plateau"><tbody></tbody></table></div>
-      <iframe id="film" title="Le combat" hidden></iframe>
+      <div class="cadre-arene"><table id="vu" class="cases-sol" aria-label="Board"><tbody></tbody></table></div>
+      <iframe id="film" title="The fight" hidden></iframe>
     </div>
-    <div class="bandeau"><b>Toi</b><span id="coeurs-toi" class="coeurs"></span><span class="energie" id="energie-toi" title="Ton énergie"></span><span id="info-toi"></span></div>
+    <div class="bandeau"><b>You</b><span id="coeurs-toi" class="coeurs"></span><span class="energie" id="energie-toi" title="Your energy"></span><span id="info-toi"></span></div>
     <div id="legende-portees" class="legende-portees"></div>
   </section>
-  <section id="commandes" aria-label="Tes choix">
-    <ol id="manches" aria-label="Manches"></ol>
-    <p id="message" role="status">Chargement...</p>
+  <section id="commandes" aria-label="Your choices">
+    <ol id="manches" aria-label="Rounds"></ol>
+    <p id="message" role="status">Loading...</p>
     <div id="achats" hidden>
       <div id="choix-manche">
-        <h2>Tes cartes</h2>
+        <h2>Your cards</h2>
         <div id="main" class="main-ia"></div>
         <div id="ameliorer"></div>
-        <h2>Tes Gears</h2>
+        <h2>Your Gears</h2>
         <div id="tes-gears" class="barre"></div>
       </div>
-      <div id="troupes" aria-label="Tes troupes"></div>
+      <div id="troupes" aria-label="Your troops"></div>
       <div class="barre fin-manche">
-        <button type="button" id="pret" title="Combat !" aria-label="Combat !"><svg class="ico" aria-hidden="true"><use href="#b-combat"/></svg></button>
+        <button type="button" id="pret" title="Ready: fight!" aria-label="Ready: fight!"><svg class="ico" aria-hidden="true"><use href="#b-combat"/></svg></button>
         <button type="button" id="relancer"></button>
       </div>
     </div>
     <div id="apres" hidden></div>
     <div id="historique"></div>
-    <details><summary>Règles de ce match</summary>
-      <p>Chacun a son deck, caché à l'autre : seules les unités déjà posées se voient. 3 cœurs chacun, 7 d'énergie par manche, 1 de plus après une défaite.</p>
-      <p>Kregg réfléchit pendant que tu joues, mais il ne voit jamais ton deck, tes cartes, tes Gears cachés ni tes achats en cours. Il voit ce que toi tu vois de lui.</p>
-      <p>À égalité parfaite, le joueur qui agit en premier est tiré au sort. Si les deux équipes tombent ensemble, chacun perd un cœur (supposé).</p>
+    <details><summary>How this match works</summary>
+      <p>Each player's deck is hidden from the other: you only see units already on the board. 3 hearts each, 7 energy per round, 1 more after a loss.</p>
+      <p>Kregg thinks while you play, but he never sees your deck, your cards, your hidden Gears or what you are buying. He sees of you exactly what you see of him.</p>
+      <p>On a perfect tie, the player who acts first is drawn at random. If both teams fall together, each player loses a heart (our best guess).</p>
     </details>
   </section>
-  <section id="ta-note" aria-label="Ta manche, notée par Kregg" hidden></section>
+  <section id="ta-note" aria-label="Your round, rated by Kregg" hidden></section>
 </div>
 </div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
 <script src="{{ url_for('static', filename='portees.js') }}"></script>
 <script src="{{ url_for('static', filename='modele-decks.js') }}"></script>
+<script src="{{ url_for('static', filename='coups.js') }}"></script>
 <script src="{{ url_for('static', filename='suggestions.js') }}"></script>
 <script src="{{ url_for('static', filename='remarques.js') }}"></script>
 <script src="{{ url_for('static', filename='tiers.js') }}"></script>
+<script src="{{ url_for('static', filename='deck.js') }}"></script>
 <script src="{{ url_for('static', filename='avant-match.js') }}"></script>
 <script src="{{ url_for('static', filename='jugement.js') }}"></script>
 <script src="{{ url_for('static', filename='ensemble.js') }}"></script>

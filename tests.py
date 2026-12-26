@@ -179,7 +179,7 @@ class TestVersionWeb(unittest.TestCase):
 
     def verifier_public(self, sortie):
         """La version des testeurs ne contient que le Wiki, « Jouer contre Kregg » et « Mes matchs »."""
-        self.assertEqual({f.stem for f in sortie.glob("*.html")}, {"index", "404", "film", "jouer", "mes-matchs", "unites", "cartes", "regles-du-jeu"})
+        self.assertEqual({f.stem for f in sortie.glob("*.html")}, {"index", "404", "film", "jouer", "mes-matchs", "unites", "cartes"})
         self.assertEqual({f.name for f in sortie.iterdir() if f.is_dir()}, {"static", "trickster", "regles"})
         self.assertEqual([f.name for f in (sortie / "regles").iterdir()], ["gears.html"])
         self.assertEqual([f.name for f in (sortie / "static" / "ia" / "donnees").iterdir()], ["decks.json"])      # il compose son deck avec
@@ -189,8 +189,11 @@ class TestVersionWeb(unittest.TestCase):
             for mot in ("/donnees", "/doutes", "/exercices", "/ia/direct", "manches-perdues", "github.com", "statistiques", "Laboratoire"):
                 self.assertNotIn(mot, re.sub(r"static/ia/donnees/decks", "", html), page.name)
             self.assertEqual(html.count('class="ici">'), 0 if page.stem in ("index", "404", "film") else 1, page.name)
-        regles = (sortie / "regles-du-jeu.html").read_text(encoding="utf-8")
-        self.assertNotRegex(regles, r"\([^()]*film")
+            # Tout est en anglais : pas de mot français, et pas d'accent en dehors des données pour les programmes.
+            texte = re.sub(r"<script.*?</script>|<[^>]+>", " ", html, flags=re.S)
+            if page.stem != "film":          # le film cache tout ce qui n'est pas le combat, et ne s'ouvre pas seul (voir simulateur.html)
+                self.assertNotRegex(texte, r"[éèêàâçùîôœ]|\b(les|des|une|avec|pour|dans|est|sur)\b", page.name)
+            self.assertNotIn("fan-kit", html, page.name)
         self.assertIsNone(json.loads(re.search(r'id="donnees">(.*?)</script>', (sortie / "film.html").read_text(encoding="utf-8"), re.S)[1])["kregg"])
 
 
@@ -1836,9 +1839,9 @@ class TestDonneesKregg(unittest.TestCase):
                 self.assertIn("explique", titre, nom)
 
     def test_wiki(self):
-        """Unités, Gears, cartes et règles sont ensemble dans le Wiki, et le simulateur a l'analyse de Kregg."""
+        """Unités, Gears et cartes sont ensemble dans le Wiki, et le simulateur a l'analyse de Kregg."""
         client = app.test_client()
-        for adresse, onglet in (("/unites", "Unités"), ("/trickster/Archer", "Unités"), ("/regles/gears", "Gears"), ("/cartes", "Cartes"), ("/regles-du-jeu", "Règles")):
+        for adresse, onglet in (("/unites", "Unités"), ("/trickster/Archer", "Unités"), ("/regles/gears", "Gears"), ("/cartes", "Cartes")):
             page = client.get(adresse).get_data(as_text=True)
             self.assertRegex(page, r'class="ici">Wiki</a>', adresse)
             self.assertRegex(page, rf'class="ici" aria-current="page">{onglet}</a>', adresse)
@@ -2140,6 +2143,20 @@ class TestPartieContreIA(unittest.TestCase):
         self.assertAlmostEqual(farmer["attaque"], 1 / 2.2)                 # Sun Dagger : +120 % de vitesse
         self.assertEqual((lobber["pv"], lobber["gagnes"], lobber["portee"]), (14, 6, 99))
         self.assertEqual(len(etat["fiches_adverses"]), len(etat["adverses"]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
+    def test_coups_montres(self):
+        """static/coups.js : refaire les coups de Kregg un par un donne bien l'équipe du combat, et chacun se dit en anglais."""
+        code = """const { coups } = require(process.argv[1]), d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            console.log(JSON.stringify(d.match.manches.map((m, n) => ({ fin: coups.etapes(d.page, d.match, n).at(-1).unites, dits: m.coups_kregg.map(coups.dire) }))));"""
+        match = stockage.lire_json("exemple.json", {})
+        page = {"cartes": stockage.lire_json("cartes.json", {}), "cles_gears": moteur.GEARS[1:], "gears": {champ["cle"]: {"nom": champ["nom"]} for champ in SECTIONS["gears"]["champs"]}}
+        r = json.loads(subprocess.run(["node", "-e", code, str(Path(__file__).parent / "static" / "coups.js")], input=json.dumps({"page": page, "match": match}),
+                                      capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        siennes = lambda unites: sorted([u["nom"], u["x"], u["y"], u["tiers"], u["gear"]] for u in unites if u["camp"] == 1)
+        for vu, manche in zip(r, match["manches"]):
+            self.assertEqual(siennes(vu["fin"]), siennes(manche["equipes"]))
+        self.assertEqual(r[1]["dits"][:4], ["Reroll the cards", "Play Hunter on 4c", "Upgrade Farmer to T2", "Give Piranha to Hunter"])
 
     @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
     def test_plusieurs_kreggs_dans_la_page(self):

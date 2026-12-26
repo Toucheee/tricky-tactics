@@ -107,7 +107,7 @@ PAGES.matchs = async (numero, place) => {
   let filmPret = null, mancheVue = null, matchVu = null;
   // L'arène en 3D, la même que dans le simulateur (voir arene/plateau.js).
   let arene = null, scene = null;
-  const arenePrete = import(D.arene).then((x) => { arene = x; scene = x.creerScene(plateau, grilleMatch, { gear: (cle) => D.gears[cle].image, symbole: (nom, t) => D.tiers[nom][t - 1] }); }).catch(console.error);
+  const arenePrete = import(D.arene).then((x) => { arene = x; scene = x.creerScene(plateau, grilleMatch, { gear: (cle) => D.gears[cle].image, symbole: (nom, t) => D.tiers[nom][t - 1], visage: (nom) => D.images[nom] }); }).catch(console.error);
   const recevoir = (ev) => {
     if (!film.isConnected) { if (filmPret) window.removeEventListener("message", recevoir); return; }
     if (ev.origin !== location.origin || ev.source !== film.contentWindow) return;

@@ -57,11 +57,11 @@ const plate = (map, options = {}) => new T.MeshBasicMaterial({ map, transparent:
 const GESTES = { Juggernut: "deux", "Mossy Elk": "tete", Lobber: "tete", Scarecrow: "tourne", Assassin: "deux", Archer: "tir", Slinger: "tir", "Dart Thrower": "tir", Leafblower: "tir",
   Hunter: "tir", Herbalist: "sort", Hexcaster: "sort", "Frog Witch": "sort", "Forest Spirit": "sort", "Root Wizard": "sort", "Garden Gnome": "deux", Bucketeer: "frappe" };
 const PETITS = { Seedling: 0.95, "Forest Spirit": 0.95, Skeleton: 0.85, Strawman: 0.9 };
-const TIRS = {        // la boule, sa taille, sa traînée
+export const TIRS = {        // la boule, sa taille, sa traînée
   Slinger: ["#8f9ab8", 0.075, "#ffffff", 0.9], "Frog Witch": ["#ff8a1e", 0.13, "#ffb84a", 1.1], "Dart Thrower": ["#8d63ff", 0.06, "#b79bff", 1.4], Archer: ["#ffffff", 0.05, "#e8ffe0", 1.6], Lobber: ["#ffffff", 0.14, "#b9a5f2", 2.0],
   Hexcaster: ["#8a35e0", 0.13, "#c08aff", 1.2], Herbalist: ["#a8f0a0", 0.12, "#7dff7a", 1.0], Leafblower: ["#6fd034", 0.1, "#a8ee6a", 1.5], Beekeeper: ["#ffb21e", 0.12, "#ffd86a", 1.0], "Root Wizard": ["#7a5a2c", 0.12, "#9ad04a", 1.0], "Forest Spirit": ["#9af06a", 0.1, "#c8ffa0", 1.0] };
-const GENRES = { feuille: ["#6fd034", 0.11, "#a8ee6a", 1.6], soin: ["#8dff7a", 0.11, "#c8ffb8", 1.2], malediction: ["#8a35e0", 0.15, "#c08aff", 1.4], chapeau: ["#e8201a", 0.2, "#ffffff", 0.8], cloche: ["#ffffff", 0.14, "#b9a5f2", 2.2], fleche: ["#ffffff", 0.05, "#d9ffd0", 1.8], tir: ["#ffffff", 0.08, "#fff3c4", 1.2] };
-const COULEURS_ZONES = { taunt: "#e0405a", bombe: "#ff8a28", explosion: "#ff7a1e", racines: "#6abf3a", secousse: "#ffd04a", trou: "#7a3ad0", miel: "#ffb21e" };
+export const GENRES = { feuille: ["#6fd034", 0.11, "#a8ee6a", 1.6], soin: ["#8dff7a", 0.11, "#c8ffb8", 1.2], malediction: ["#8a35e0", 0.15, "#c08aff", 1.4], chapeau: ["#e8201a", 0.2, "#ffffff", 0.8], cloche: ["#ffffff", 0.14, "#b9a5f2", 2.2], fleche: ["#ffffff", 0.05, "#d9ffd0", 1.8], tir: ["#ffffff", 0.08, "#fff3c4", 1.2] };
+export const COULEURS_ZONES = { taunt: "#e0405a", bombe: "#ff8a28", explosion: "#ff7a1e", racines: "#6abf3a", secousse: "#ffd04a", trou: "#7a3ad0", miel: "#ffb21e" };
 
 export function creerArene(toile, { enChargement = () => {} } = {}) {
   const rendu = new T.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: "low-power" });

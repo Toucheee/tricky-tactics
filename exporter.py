@@ -16,7 +16,7 @@ from app import POUR_NAVIGATEUR, app
 # L'adresse du site : https://toucheee.github.io/tricky-tactics/
 SERVEUR, PREFIXE = "https://toucheee.github.io", "/tricky-tactics"
 # Les seuls fichiers de static/ mis en ligne. Un nouveau programme utile aux testeurs doit être ajouté ici.
-PROGRAMMES = ("analyse", "avant-match", "bulles", "cases", "cerveau-match", "ensemble", "etat-match", "jouer", "jugement", "mes-matchs", "modele-decks", "moteur",
+PROGRAMMES = ("accueil", "analyse", "avant-match", "bulles", "cases", "cerveau-match", "coups", "deck", "ensemble", "etat-match", "jouer", "jugement", "mes-matchs", "modele-decks", "moteur",
               "moteur-match", "portees", "recherche", "remarques", "simulateur", "suggestions", "tiers", "tri")
 PUBLICS = [f"{nom}.js" for nom in PROGRAMMES] + ["style.css", "ia.css", "public.css", "lilita-one.woff2", "arene", "img", "ia/cerveau.bin", "ia/moteur.wasm", "ia/donnees/decks.json"]
 
@@ -30,7 +30,7 @@ def fichier_pour(adresse, sortie):
 
 
 def exporter(sortie):
-    pages = ["/", "/jouer", "/mes-matchs", "/film", "/404", "/unites", "/regles/gears", "/regles-du-jeu", "/cartes"]
+    pages = ["/", "/jouer", "/mes-matchs", "/film", "/404", "/unites", "/regles/gears", "/cartes"]
     pages += [f"/{nom}.py" for nom in POUR_NAVIGATEUR]
     pages += [f"/trickster/{quote(nom)}" for nom in stockage.charger()["tricksters"]]
 

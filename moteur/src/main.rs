@@ -4,7 +4,7 @@
 //! Un joueur : cerveau.bin (instinct seul, toujours son coup préféré), cerveau.bin~ (instinct qui varie ses
 //! coups), cerveau.bin%24 (instinct, puis il relit ses places contre 24 équipes imaginées) ou
 //! cerveau.bin@adversaires,essais,mains,finalistes,malins,prevoit,logique,marge (il réfléchit ; les cinq derniers sont facultatifs). On peut ajouter +a.bin+b.bin :
-//! d'autres styles de joueurs, qu'il imagine en face une fois sur deux.
+//! d'autres styles de joueurs, qu'il imagine en face une fois sur deux. Et a.bin&b.bin : le juge de b.bin donne aussi son avis.
 
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -35,7 +35,9 @@ fn participant(texte: &str) -> Participant {
     let (texte, autres) = texte.split_once('+').unwrap_or((texte, ""));
     let (texte, relit) = texte.trim_end_matches('~').split_once('%').map_or((texte.trim_end_matches('~'), 0), |(t, n)| (t, n.parse().unwrap()));
     let morceaux: Vec<&str> = texte.split('@').collect();
-    let mut cerveau = Cerveau::lire(&nombres(morceaux[0])).expect("cerveau illisible");
+    let mut fichiers = morceaux[0].split('&').map(|f| Cerveau::lire(&nombres(f)).expect("cerveau illisible"));
+    let mut cerveau = fichiers.next().unwrap();
+    cerveau.juges = fichiers.collect();
     for f in autres.split('+').filter(|f| !f.is_empty()) {
         cerveau.autres.push(Cerveau::lire(&nombres(f)).expect("cerveau illisible"));
     }
@@ -80,7 +82,8 @@ fn main() {
     let (matchs, graine): (usize, u64) = (args[1].parse().unwrap(), args[2].parse().unwrap());
     let joueurs = [participant(&args[3]), participant(&args[4])];
     let sortie = args.get(5).map(|f| Mutex::new(std::fs::File::create(f).unwrap()));
-    // Avec la variable APRES : aussi des leçons pour le juge (la situation après chaque combat, et qui gagne le match).
+    // Avec la variable APRES : aussi des leçons pour le juge : la situation après chaque combat, qui gagne le match, et à la place de
+    // « avantage » ce que chaque joueur pense de ses chances au début de la manche suivante, en réfléchissant.
     let apres = std::env::var("APRES").ok().map(|f| Mutex::new(std::fs::File::create(f).unwrap()));
     // Avec la variable MANQUES (0 à 1) : la part des améliorations que le joueur A n'a pas débloquées, au hasard à chaque match.
     let manques: f32 = std::env::var("MANQUES").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
@@ -143,7 +146,7 @@ fn main() {
                     p.joueurs[camp_a].bloques = std::array::from_fn(|_| (1..4).map(|t| ((h.part() < manques) as u8) << t).sum());
                 }
                 let mut etapes: [Vec<Etape>; 2] = [Vec::new(), Vec::new()];
-                let mut combats = 0;
+                let (mut combats, mut pensees) = (0, [Vec::new(), Vec::new()]);
                 let (mut annonces, mut combats_a, mut vues): (Vec<f32>, usize, Vec<Partie>) = (Vec::new(), 0, Vec::new());
                 while !p.finie() {
                     let mut avant = None;
@@ -152,7 +155,9 @@ fn main() {
                         // Chacun joue sans voir ce que l'autre fait dans la même manche.
                         if let Some(reglages) = j.reglages {
                             let mut c = Recherche::new(&r, &j.cerveau, reglages);
-                            etapes[camp].extend(c.tour(&mut p, camp, &mut h));
+                            let l = c.tour(&mut p, camp, &mut h);
+                            pensees[camp].push(l[0].valeur.clamp(-1.0, 1.0));
+                            etapes[camp].extend(l);
                             combats += c.combats;
                             if camp == camp_a {
                                 combats_a += c.combats;
@@ -249,9 +254,10 @@ fn main() {
                 }
                 if let Some(f) = &apres {
                     let mut lecons = Vec::new();
-                    for vue in &vues {
+                    for (k, vue) in vues.iter().enumerate() {
                         for camp in 0..2 {
-                            entrainement::lecon(&mut lecons, joueurs[0].cerveau.general(), vue, &r, camp, &[false; ACTIONS], 0, 0.0, p.note(camp));
+                            let pensee = pensees[camp].get(k + 1).copied().unwrap_or(0.0);
+                            entrainement::lecon(&mut lecons, joueurs[0].cerveau.general(), vue, &r, camp, &[false; ACTIONS], 0, pensee, p.note(camp));
                         }
                     }
                     f.lock().unwrap().write_all(&lecons).unwrap();

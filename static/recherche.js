@@ -19,7 +19,7 @@
       image ? creer("img", { src: image, alt: "" }) : creer("i", {}),
       // Le nom mène au premier lien ; les autres sont à droite.
       creer("a", { href: liens[0][1], className: "nom" }, nom, creer("small", {}, sorte)), ...liens.slice(liens.length > 1 ? 0 : 1).map(([texte, adresse]) => creer("a", { href: adresse }, texte)))));
-    if (champ.value.trim() && !trouves.length) liste.append(creer("li", { className: "aide" }, "Rien à ce nom."));
+    if (champ.value.trim() && !trouves.length) liste.append(creer("li", { className: "aide" }, "Nothing by that name."));
     liste.hidden = !champ.value.trim();
   }
   champ.addEventListener("input", montrer);

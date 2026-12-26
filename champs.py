@@ -140,6 +140,6 @@ CHAMPS_TRICKSTER = [champ for groupe in GROUPES_TRICKSTER.values() for champ in 
 
 # Les lettres utilisées pour dessiner les cartes dans donnees/cartes.json.
 TERRAINS = {
-    ".": "case vide", "H": "haie", "E": "eau", "R": "rocher",
-    "P": "ronces", "J": "baril jaune", "X": "baril rouge",
+    ".": "empty tile", "H": "hedge", "E": "water", "R": "rock",
+    "P": "brambles", "J": "yellow barrel", "X": "red barrel",
 }

@@ -32,15 +32,15 @@
 
     if (["Archer", "Slinger"].includes(u.nom) && t(2)) portee += 3;
     if (u.nom === "Lobber" && t(1)) portee = 99;
-    ajouter("portee", portee === 1 ? "Portée : les cases autour" : portee > 12 ? "Portée : tout le plateau" : `Portée : ${portee} cases`,
+    ajouter("portee", portee === 1 ? "Range: the tiles around it" : portee > 12 ? "Range: the whole board" : `Range: ${portee} tiles`,
       toutes.filter((c) => (portee === 1 ? autour(ici, c) === 1 : ecart(ici, c) > 0 && ecart(ici, c) <= portee && (u.nom === "Lobber" || voit(carte, ici, c)))));
 
     const saute = u.gear === "frog_charm";           // il annule la roulade, le chapeau et le miel (filmé)
-    if (u.nom === "Haymaker" && carte[u.y][u.x] === "P") ajouter("racines", "Sur des ronces : il ne roule pas", [ici]);
+    if (u.nom === "Haymaker" && carte[u.y][u.x] === "P") ajouter("racines", "On brambles: he doesn't roll", [ici]);
     else if (u.nom === "Haymaker" && !saute) {
       let depart = ici;
       const chemin = [1, 2, 3].map((n) => [u.x, u.y + n * devant]).filter(dedans);
-      ajouter("passage", "Traverse et blesse (5 dégâts)", chemin);
+      ajouter("passage", "Rolls through and hurts (5 DMG)", chemin);
       for (const c of [...chemin].reverse()) {
         if (!occupee(c) && !pleine(c)) { depart = c; break; }
         const libre = poussee(c);
@@ -49,36 +49,36 @@
           break;
         }
       }
-      ajouter("arrivee", "Son arrivée", [depart]);
+      ajouter("arrivee", "Where he lands", [depart]);
     }
-    if (u.nom === "Scarecrow") ajouter("provoque", `Provoque au début du combat, ${t(1) ? 5 : 2} s`,
+    if (u.nom === "Scarecrow") ajouter("provoque", `Taunts at the start of the fight, for ${t(1) ? 5 : 2}s`,
       toutes.filter(([x, y]) => Math.abs(x - u.x) <= 1 && (y - u.y) * devant >= 1 && (y - u.y) * devant <= (t(2) ? 5 : 3)));
     if (u.nom === "Root Wizard") {
-      ajouter("racines", `Racines : 6 dégâts et ${t(1) ? 5 : 3} s sur place`, [[u.x, u.y + 4 * devant]]);
-      if (t(3)) ajouter("bouclier", "Alliés à côté : +10 de bouclier", [[u.x - 1, u.y], [u.x + 1, u.y]]);
+      ajouter("racines", `Roots: 6 DMG and ${t(1) ? 5 : 3}s rooted`, [[u.x, u.y + 4 * devant]]);
+      if (t(3)) ajouter("bouclier", "Allies on each side: +10 Shield", [[u.x - 1, u.y], [u.x + 1, u.y]]);
     }
     if (u.nom === "Garden Gnome" && !saute) {
       const ligne = [];
       for (let y = u.y + devant; y >= 0 && y < 8; y += devant) { ligne.push([u.x, y]); if (CACHE_VUE.includes(carte[y][u.x])) break; }
-      ajouter("bombe", `Chapeau : ${t(1) ? 20 : 12} dégâts au premier ennemi de la ligne`, ligne);
+      ajouter("bombe", `Hat: ${t(1) ? 20 : 12} DMG to the first enemy in line`, ligne);
     }
-    if (u.nom === "Beekeeper" && !saute) ajouter("miel", `Miel : soigne ${t(1) ? 3 : 2} PV par seconde`, toutes.filter((c) => autour(ici, c) <= 1));
-    if (u.nom === "Juggernut") ajouter("bombe", `SPECIAL! : ${t(2) ? 10 : 4} dégâts et étourdit`, toutes.filter((c) => ecart(ici, c) <= (t(1) ? 3 : 2)));
-    if (u.nom === "Seedling") ajouter("bombe", `Explose en mourant : ${t(1) ? 15 : 10} dégâts et étourdit`, toutes.filter((c) => ecart(ici, c) <= (t(2) ? 3 : 2)));
-    if (u.nom === "Frog Witch") ajouter("arrivee", "SPECIAL! : ses squelettes sortent ici",
+    if (u.nom === "Beekeeper" && !saute) ajouter("miel", `Honey: heals ${t(1) ? 3 : 2} HP per second`, toutes.filter((c) => autour(ici, c) <= 1));
+    if (u.nom === "Juggernut") ajouter("bombe", `SPECIAL! ${t(2) ? 10 : 4} DMG and stuns`, toutes.filter((c) => ecart(ici, c) <= (t(1) ? 3 : 2)));
+    if (u.nom === "Seedling") ajouter("bombe", `Explodes when defeated: ${t(1) ? 15 : 10} DMG and stuns`, toutes.filter((c) => ecart(ici, c) <= (t(2) ? 3 : 2)));
+    if (u.nom === "Frog Witch") ajouter("arrivee", "SPECIAL! her skeletons come out here",
       [[u.x - 1, u.y], [u.x + 1, u.y], ...(t(1) ? [[u.x, u.y - 1], [u.x, u.y + 1]] : [])].filter((c) => dedans(c) && !pleine(c)));
-    if (u.nom === "Vagabond") ajouter("passage", "Seul si aucun allié n'est là : dégâts doublés", toutes.filter((c) => autour(ici, c) === 1));
+    if (u.nom === "Vagabond") ajouter("passage", "Isolated if no ally is here: double damage", toutes.filter((c) => autour(ici, c) === 1));
 
     if (u.gear === "acorn_bomb") {
       const [x, y] = [u.x, u.y + 3 * devant];
-      ajouter("bombe", "Acorn Bomb : 6 dégâts", [[x, y], [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]);
+      ajouter("bombe", "Acorn Bomb: 6 DMG", [[x, y], [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]);
     }
     if (saute) {
       const c = [1, 2, 3].map((n) => [u.x, u.y + n * devant]);
       const libre = (k) => dedans(k) && !occupee(k) && !pleine(k);
       const saut = libre(c[2]) ? c[2] : (dedans(c[2]) && poussee(c[2])) || (libre(c[1]) && c[1]) || (libre(c[0]) && c[0]);
-      const perdu = { "Haymaker": " (sans rouler)", "Garden Gnome": " (sans lancer son chapeau)", "Beekeeper": " (sans poser son miel)" }[u.nom] || "";
-      if (saut) ajouter("arrivee", "Frog Charm : elle saute ici" + perdu, [saut]);
+      const perdu = { "Haymaker": " (without rolling)", "Garden Gnome": " (without throwing his hat)", "Beekeeper": " (without dropping honey)" }[u.nom] || "";
+      if (saut) ajouter("arrivee", "Frog Charm: jumps here" + perdu, [saut]);
     }
     return zones;
   };

@@ -1,27 +1,31 @@
 {% extends "base.html" %}
-{% block titre %}Mes matchs contre Kregg{% endblock %}
+{% block titre %}My matches against Kregg{% endblock %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
 <div class="partie">
-<div class="titre-partie"><h1>Mes matchs</h1><p class="aide">Gardés sur cet appareil seulement.</p>
+<div class="titre-partie"><h1>My matches</h1><p class="aide">Kept on this device only.</p>
   <div class="barre" id="fichiers"></div></div>
 <p id="message" role="status"></p>
 <div id="revoir" hidden>
-  <section id="choix-match" aria-label="Tes matchs"><ul id="liste-matchs"></ul></section>
-  <section aria-label="Le combat">
+  <section id="choix-match" aria-label="Your matches"><ul id="liste-matchs"></ul></section>
+  <section aria-label="The fight">
     <div class="bandeau rouge"><b>Kregg</b><span id="deck-kregg" class="deck-bandeau"></span></div>
-    <iframe id="film" title="Le combat"></iframe>
-    <div class="bandeau"><b>Toi</b><span id="deck-toi" class="deck-bandeau"></span></div>
+    <div id="scene">
+      <iframe id="film" title="The fight"></iframe>
+      <div id="arene-coups" class="cadre-arene" hidden><table class="cases-sol" aria-hidden="true"></table></div>
+    </div>
+    <div class="bandeau"><b>You</b><span id="deck-toi" class="deck-bandeau"></span></div>
     <p id="variante" role="status"></p>
   </section>
-  <section id="commandes" aria-label="La manche">
-    <ol id="manches" aria-label="Manches"></ol>
+  <section id="commandes" aria-label="The round">
+    <ol id="manches" aria-label="Rounds"></ol>
     <div id="revue"></div>
   </section>
 </div>
 </div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
 <script src="{{ url_for('static', filename='cases.js') }}"></script>
+<script src="{{ url_for('static', filename='coups.js') }}"></script>
 <script src="{{ url_for('static', filename='suggestions.js') }}"></script>
 <script src="{{ url_for('static', filename='remarques.js') }}"></script>
 <script src="{{ url_for('static', filename='avant-match.js') }}"></script>

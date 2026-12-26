@@ -150,20 +150,10 @@
 /* Jamais plus large que le plateau, même avec un long nom */
 .bandeau { box-sizing: border-box; width: 0; min-width: 100%; }
 .bandeau > :last-child { min-width: 0; }
-/* Avant un match : la carte et le deck */
-#avant { display: grid; grid-template-columns: minmax(0, 1000px) minmax(0, 700px); gap: 0 40px; align-items: start; }
-#avant .reglages { grid-column: 1 / -1; }
-@media (max-width: 1239px) { #avant { display: block; max-width: 1000px; } }
+/* Avant un match */
+#avant { max-width: 1120px; margin: 0 auto; }
 #partie[hidden], #avant[hidden] { display: none; }
 #avant h2 { margin: 18px 0 8px; }
-.reglages { gap: 8px 24px; }
-.deck-match { display: grid; grid-template-columns: repeat(6, minmax(0, 116px)); gap: 6px; }
-.deck-match button, .reserve-match button { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; margin: 0; padding: 6px 2px; color: #fff; background: var(--bleu); border: 2px solid #0a0c10; }
-.deck-match img { width: 64px; height: 64px; max-width: 100%; object-fit: contain; }
-.deck-match small, .reserve-match small { max-width: 100%; overflow: hidden; font: 12px "Lilita One", Verdana, sans-serif; white-space: nowrap; }
-.deck-match .vide { display: flex; align-items: center; justify-content: center; min-height: 92px; font: 26px "Lilita One", Verdana, sans-serif; color: var(--discret); border: 2px dashed var(--bord); }
-.deck-match .depart > :first-child { border-color: var(--jaune); }
-.deck-match em { display: block; min-height: 16px; font: 12px Verdana, sans-serif; text-align: center; color: var(--jaune); }
 .reserve-match { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 5px; }
 .reserve-match button { min-height: 0; }
 .reserve-match button[aria-pressed="true"] { background: #b98a00; border-color: var(--jaune); }
@@ -172,9 +162,7 @@
 .deck-fin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
 .deck-fin img { width: 52px; height: 52px; object-fit: contain; }
 .deck-fin .gear-fin { width: 38px; height: 38px; }
-@media (max-width: 760px) { .deck-match { gap: 3px; } .deck-match small { font-size: 9px; } .deck-match .vide { min-height: 72px; } }
 .initiales { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; font: 20px "Lilita One", Verdana, sans-serif; color: #fff; }
-.deck-match .initiales { width: 64px; height: 64px; }
 #main .initiales { width: 76px; height: 76px; font-size: 28px; }
 
 /* Les stats des troupes, à côté des cartes */
@@ -219,27 +207,13 @@
 @media (max-width: 760px) { #ta-note { width: 100%; } }
 @media (max-width: 1240px) { #achats { display: flex; flex-direction: column; align-items: stretch; } }
 @media (max-width: 760px) { #troupes { order: -1; margin-top: 10px; } .stats-troupe { grid-template-columns: repeat(3, 1fr); } .stats-troupe li:first-child b { font-size: 19px; } .stats-troupe li:first-child { grid-column: auto; } }
-/* Tes decks enregistrés */
-.mes-decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 6px; margin: 10px 0; }
-.mes-decks > div { display: flex; }
-.mes-decks button { margin: 0; }
-.mes-decks button:first-child { flex: 1; min-width: 0; padding: 6px 10px; text-align: left; }
-.mes-decks button[aria-pressed="true"] { background: #5a4a14; border-color: var(--jaune); }
-.mes-decks b { display: block; overflow: hidden; font: 16px "Lilita One", Verdana, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-.mes-decks span { display: flex; align-items: center; gap: 2px; }
-.mes-decks img, .mes-decks .initiales { width: 32px; height: 32px; object-fit: contain; font-size: 13px; }
-.mes-decks .gear-mini { width: 24px; height: 24px; }
-.effacer-deck { width: 36px; font-size: 18px; }
 #avant details { margin: 8px 0; }
 #avant details .barre { margin: 8px 0; }
 /* Tes remarques */
-.coup-kregg > span { vertical-align: middle; }
 .drapeau { margin: 0 0 0 8px; padding: 3px 7px; vertical-align: middle; color: var(--discret); background: none; border: 0; }
 .drapeau:hover:enabled { color: #fff; background: #34405a; }
 .drapeau.pose { color: var(--jaune); }
 .drapeau .ico, .drapeau svg { display: block; width: 15px; height: 15px; }
-.pastilles { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
-.pastilles small { color: var(--discret); }
 .pastille { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0; padding: 0; font: 700 13px Verdana, sans-serif; color: #fff; border: 0; border-radius: 50%; }
 .pastille:hover:enabled { outline: 2px solid #fff; }
 .pastille[aria-pressed="true"] { outline: 2px solid var(--jaune); }
@@ -256,11 +230,9 @@
 .p-blunder, .p-blunder:hover { color: #000; background: #ff7a2e; }
 .p-poubelle, .p-poubelle:hover { background: #c2182f; }
 /* Scolaire et Tricky : un petit groupe à part */
-.pastilles .p-scolaire:not(:first-child) { margin-left: 14px; }
 .legende-pastilles li:has(.p-scolaire) { margin-top: 14px; }
 .legende-pastilles ul { margin: 6px 0; padding: 0; list-style: none; }
 .legende-pastilles li { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.coup-kregg { margin-bottom: 5px; }
 /* Ce que tu aurais fait à sa place */
 .bouton-suggestion { margin: 0 0 0 8px; padding: 2px 9px; font-size: 12px; vertical-align: middle; background: #34405a; }
 .bouton-suggestion.pose { color: #000; background: var(--jaune); }
@@ -356,3 +328,173 @@
 #tour-kregg.fini::before { width: 5px; height: 10px; margin: -3px 2px 0; border: solid #fff; border-width: 0 3px 3px 0; border-radius: 0; transform: rotate(45deg); animation: none; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #tour-kregg::before { animation: none; } }
+
+/* Le créateur de deck (deck.js) : le deck et la réserve dans un seul cadre, comme les deux écrans du jeu réunis */
+.createur { background: var(--panneau); border: 1px solid var(--bord); }
+.createur button { margin: 0; }
+.haut-createur { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 16px; border-bottom: 1px solid var(--bord); }
+.liste-decks { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.liste-decks > span { display: inline-flex; max-width: 100%; }
+.liste-decks > .annonce { align-items: center; gap: 8px; color: var(--discret); }
+.liste-decks button { height: 36px; padding: 0 14px; font: 15px "Lilita One", Verdana, sans-serif; background: var(--ligne); }
+.liste-decks .un-deck { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liste-decks .ici button { color: #2a2205; background: var(--jaune); }
+.liste-decks .ici .un-deck { padding-right: 6px; border-radius: var(--rond, 0) 0 0 var(--rond, 0); }
+.liste-decks .jeter-deck { width: 32px; padding: 0; font-size: 18px; border-radius: 0 var(--rond, 0) var(--rond, 0) 0; }
+.liste-decks .nouveau-deck { color: var(--texte); background: none; border: 2px dashed var(--bord); }
+.choix-carte { position: relative; display: flex; align-items: center; gap: 10px; }
+.choix-carte > span { color: var(--discret); }
+.bouton-carte { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 200px; height: 40px; padding: 0 12px 0 16px; background: var(--ligne); border: 1px solid var(--bord); }
+.bouton-carte b { font: 17px "Lilita One", Verdana, sans-serif; }
+.bouton-carte .ico svg { width: 16px; height: 16px; }
+.menu-carte { position: absolute; z-index: 30; right: 0; top: calc(100% + 6px); display: flex; background: #0f1217; border: 1px solid var(--bord); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+.menu-carte[hidden] { display: none; }
+.noms-cartes { width: 200px; max-height: 346px; padding: 6px; overflow-y: auto; }
+.noms-cartes button { display: block; width: 100%; padding: 8px 12px; text-align: left; background: none; border: 0; }
+.noms-cartes button:is(:hover, :focus-visible) { background: var(--ligne) !important; }
+.noms-cartes button[aria-selected="true"] { color: var(--jaune); font-weight: bold; }
+.vue-carte { display: grid; place-items: center; width: 210px; min-height: 330px; padding: 12px; border-left: 1px solid var(--bord); }
+.vue-carte .grille td { width: 36px; height: 36px; }
+.plan-hasard { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--discret); }
+.plan-hasard .ico svg { width: 56px; height: 56px; color: var(--jaune); }
+
+.deck-pose { padding: 18px 16px 14px; background: #16284a; }
+.deux-rangs { display: grid; grid-template-columns: 6fr 2fr; gap: 0 18px; }
+.emplacements { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.emplacements.gears { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 18px; border-left: 2px solid rgba(255, 255, 255, .12); }
+.emplacement { position: relative; display: grid; }
+.emplacement > .vide { display: grid; place-items: center; aspect-ratio: 5 / 6; font: 24px "Lilita One", Verdana, sans-serif; color: rgba(255, 255, 255, .3); background: rgba(0, 0, 0, .2); border: 2px dashed rgba(255, 255, 255, .22); border-radius: var(--rond, 0); }
+.gears .emplacement > .vide { font-size: 17px; } .emplacements.gears .emplacement > * { height: 100%; aspect-ratio: auto; }
+.emplacement em { position: absolute; z-index: 1; left: 50%; top: -9px; padding: 0 8px; font: 12px/18px "Lilita One", Verdana, sans-serif; color: #2a2205; background: var(--jaune); border-radius: 9px; transform: translateX(-50%); pointer-events: none; }
+.emplacement.depart > :first-child { border-color: var(--jaune); }
+.emplacement.visee > :first-child { border: 2px solid #fff; background: #4a8f5f; }
+.glisse-unites .emplacement[data-genre="unites"] > .vide, .glisse-gears .emplacement[data-genre="gears"] > .vide { border-color: #7ee29a; }
+.createur .carte-deck { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; aspect-ratio: 5 / 6; padding: 6px 3px 5px; overflow: hidden; color: #fff; background: var(--bleu); border: 2px solid transparent; border-radius: var(--rond, 0); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.createur .carte-deck.gears { background: #6b3f8f; }
+.createur .carte-deck:hover { filter: brightness(1.14); }
+.carte-deck img, .carte-deck .initiales { flex: 1; width: 86%; min-height: 0; object-fit: contain; pointer-events: none; }
+.carte-deck.gears img { width: 66%; }
+.carte-deck small { max-width: 100%; overflow: hidden; font: 13px/1.25 "Lilita One", Verdana, sans-serif; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.carte-deck.gears small { font-size: 12px; white-space: normal; }
+.createur .carte-deck.soulevee { opacity: .3; }
+.dit-deck { min-height: 22px; margin: 14px 0 10px; font-size: 14px; text-align: center; }
+.outils-deck { justify-content: center; }
+.outils-deck button { background: rgba(255, 255, 255, .12); }
+.reserve-boite { padding: 14px 16px 18px; }
+.bascule-deck { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 420px; margin: 0 auto 14px; padding: 4px; background: rgba(0, 0, 0, .28); border-radius: var(--gros-rond, 0); }
+.bascule-deck button { display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; font: 20px "Lilita One", Verdana, sans-serif; color: var(--discret); background: none; border: 0; }
+.bascule-deck button[aria-selected="true"] { color: #fff; background: var(--bleu); }
+.bascule-deck button + button[aria-selected="true"] { background: #6b3f8f; }
+.bascule-deck small { font: 13px Verdana, sans-serif; }
+.bascule-deck .plein small { color: var(--vert); }
+.bascule-deck .appelle { color: #2a2205; background: var(--jaune); }
+.reserve-deck { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 7px; }
+.reserve-deck.gears { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.reserve-deck .carte-deck small { font-size: 11px; }
+.reserve-deck .cout { width: 24px; height: 26px; font-size: 14px; }
+.reserve-deck .carte-deck[aria-pressed="true"] { filter: grayscale(.75) brightness(.55); }
+.fantome { position: fixed; z-index: 100; left: 0; top: 0; width: 96px; pointer-events: none; filter: drop-shadow(0 12px 10px rgba(0, 0, 0, .55)); }
+.fantome.gears { width: 70px; }
+.fantome img { display: block; width: 100%; }
+.fenetre-deck { width: min(480px, calc(100vw - 24px)); padding: 24px; color: var(--texte); text-align: center; background: var(--panneau); border: 1px solid var(--bord); border-radius: var(--gros-rond, 0); }
+.fenetre-deck::backdrop { background: rgba(8, 11, 18, .72); }
+.fenetre-deck[open] { animation: ouvrir-fenetre .18s ease-out; }
+.fenetre-deck h2 { margin: 0 0 14px !important; font-size: 26px; }
+.fenetre-deck label { display: block; margin: 16px 0 4px; }
+.fenetre-deck input { display: block; width: 100%; height: 44px; margin-top: 6px; padding: 0 14px; font-size: 17px; }
+.fenetre-deck p { min-height: 20px; margin: 4px 0; }
+.fenetre-deck .barre { justify-content: center; margin-top: 10px; }
+.apercu-deck { display: flex; justify-content: center; align-items: center; gap: 2px; }
+.apercu-deck img, .apercu-deck .initiales { width: 50px; height: 50px; object-fit: contain; }
+.apercu-deck .petit-gear { width: 36px; height: 36px; }
+.lancer-match { margin: 18px 0; text-align: center; }
+.lancer-match .gros-bouton { padding: 13px 40px; font-size: 24px; }
+.options-match { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+@keyframes ouvrir-fenetre { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@media (max-width: 1000px) { .reserve-deck { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .haut-createur, .deck-pose, .reserve-boite { padding-inline: 10px; }
+  .choix-carte, .bouton-carte { flex: 1; }
+  .menu-carte { left: 0; }
+  .noms-cartes { flex: 1; width: auto; }
+  .vue-carte { width: 172px; }
+  .vue-carte .grille td { width: 28px; height: 28px; }
+  .deux-rangs { grid-template-columns: 3fr 1fr; gap: 0 10px; }
+  .emplacements { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 6px; }
+  .emplacements.gears { grid-template-columns: 1fr; padding-left: 10px; }
+  .reserve-deck { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+  .options-match { grid-template-columns: 1fr; }
+}
+
+/* Les coups de Kregg : une ligne chacun. Le curseur n'existe que sur la ligne qu'on regarde. */
+.coups-kregg { margin: 0; padding: 0 !important; list-style: none; container-type: inline-size; counter-reset: coup; }
+.coup-kregg { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 52px; margin-bottom: 4px; padding: 4px 10px; background: var(--panneau); border-radius: var(--rond, 0); }
+.coup-kregg.actif { background: var(--ligne); box-shadow: inset 4px 0 0 var(--jaune); }
+.icone-coup { display: grid; place-items: center; width: 36px; height: 36px; object-fit: contain; }
+.icone-coup svg { width: 24px; height: 24px; }
+.icone-coup.initiales { font-size: 15px; }
+.dire-coup { min-width: 0; }
+.nom-coup { display: block; max-width: 100%; margin: 0; padding: 0; font: 15px/1.3 "Lilita One", Verdana, sans-serif; text-align: left; color: var(--texte); background: none !important; border: 0; }
+.etat-coup { display: block; min-height: 19px; font-size: 12px; color: var(--discret); }
+.etat-coup .bouton-suggestion { margin: 0; padding: 0; color: var(--lien); background: none !important; border: 0; text-decoration: underline; }
+.etat-coup .bouton-suggestion.pose { color: var(--jaune); }
+.note-coup { display: flex; align-items: center; gap: 8px; }
+.note-coup .drapeau { padding: 0; }
+.pas-note { width: 24px; height: 24px; border: 2px dashed var(--bord); border-radius: 50%; }
+.noter-coup { display: flex; align-items: center; gap: 6px; width: 380px; animation: montrer-curseur .18s ease-out; }
+.noter-coup .drapeau { margin: 0; }
+.curseur { --bouton: 36px; position: relative; flex: 1; height: 44px; }
+.curseur input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
+.curseur input:active { cursor: grabbing; }
+.curseur input::-webkit-slider-thumb { width: var(--bouton); height: 44px; }
+.curseur input::-moz-range-thumb { width: var(--bouton); height: 44px; }
+.piste { position: absolute; left: 0; right: 0; top: 50%; height: 18px; margin-top: -9px; border-radius: 9px; background: linear-gradient(90deg, #c2182f 18px, #ff7a2e, #f0bf2c, #7d8798, #3b8a2e, #6ba32d, #3576c4, #0f8f8a calc(100% - 18px)); }
+.piste i { position: absolute; left: calc(var(--bouton) / 2 + (100% - var(--bouton)) * var(--p)); top: 0; font: 700 11px/18px Verdana, sans-serif; color: rgba(255, 255, 255, .95); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); transform: translateX(-50%); }
+.piste svg { display: block; width: 13px; height: 18px; }
+.bouton-curseur { position: absolute; left: calc((100% - var(--bouton)) * var(--p)); top: 4px; display: grid; place-items: center; width: var(--bouton); height: 36px; font: 700 16px Verdana, sans-serif; color: #fff; background: #4a566b; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 7px rgba(0, 0, 0, .5); pointer-events: none; }
+.bouton-curseur svg { width: 18px; height: 18px; }
+.curseur:has(input:focus-visible) .bouton-curseur { outline: 3px solid var(--jaune); }
+.vide .bouton-curseur { animation: inviter 1.5s ease-in-out infinite; }
+.plus-coup { grid-column: 1 / -1; }
+.plus-coup:empty { display: none; }
+.coup-kregg .pastille { width: 28px; height: 28px; }
+@container (max-width: 640px) { .noter-coup { grid-column: 1 / -1; grid-row: 2; width: 100%; padding-top: 2px; } .coup-kregg { grid-template-columns: 36px minmax(0, 1fr) auto; } }
+@keyframes montrer-curseur { from { opacity: 0; transform: translateX(14px); } }
+@keyframes inviter { 0%, 100% { transform: none; } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+/* Sur un ordinateur, l'arène reste en vue pendant qu'on descend dans la page */
+@media (min-width: 761px) { :is(#partie, #revoir) > section:has(#scene) { position: sticky; top: 6px; } }
+
+/* 2D ou 3D : sur le coin de l'arène */
+.choix-vue { position: absolute; z-index: 4; right: 10px; top: 10px; display: flex; padding: 3px; background: rgba(14, 18, 26, .72); border-radius: 999px; }
+.choix-vue button { min-width: 38px; height: 28px; margin: 0; padding: 0 8px; font: 14px "Lilita One", Verdana, sans-serif; color: #cfd6e2; background: none; border: 0; border-radius: 999px; }
+.choix-vue button[aria-pressed="true"] { color: #2a2205; background: var(--jaune) !important; }
+.sol3d[hidden] { display: none; }
+
+/* Un coup de Kregg montré dans l'arène (arene/rejeu.js) */
+.rejeu { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
+.rejeu > * { position: absolute; transform: translate(-50%, -50%); }
+.carte-volante { display: flex; flex-direction: column; align-items: center; aspect-ratio: 5 / 6; padding: 5px 3px; background: #a32842; border: 3px solid #fff; border-radius: 10px; box-shadow: 0 10px 18px rgba(0, 0, 0, .45); }
+.carte-volante img, .carte-volante > b { flex: 1; width: 90%; min-height: 0; object-fit: contain; }
+.carte-volante > b { display: grid; place-items: center; font: 24px "Lilita One", sans-serif; color: #fff; }
+.carte-volante small { max-width: 100%; overflow: hidden; font: 12px "Lilita One", sans-serif; color: #fff; white-space: nowrap; }
+.carte-volante span { position: absolute; right: -9px; top: -11px; width: 30px; height: 32px; padding-top: 4px; text-align: center; font: 17px "Lilita One", sans-serif; color: #fff; -webkit-text-stroke: 3px #14307c; paint-order: stroke fill; background: url("img/energie.webp") center / contain no-repeat; }
+.jeton-volant { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.jeton-volant img { width: 100%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .5)); }
+.jeton-volant.tier img { background: #0a0c10; border: 3px solid var(--jaune); border-radius: 12px; }
+.jeton-volant small { padding: 1px 9px; font: 15px "Lilita One", sans-serif; color: #2a2205; white-space: nowrap; background: var(--jaune); border-radius: 9px; }
+.bouton-geant, .onde { left: 50%; top: 50%; width: 112px; height: 112px; border-radius: 26px; }
+.bouton-geant { display: grid; place-items: center; color: #fff; background: #2f6fbe; border: 5px solid #fff; box-shadow: 0 9px 0 rgba(0, 0, 0, .35), 0 18px 30px rgba(0, 0, 0, .4); }
+.bouton-geant.vert { background: #35a050; }
+.bouton-geant svg { width: 66px; height: 66px; }
+.onde { border: 7px solid #7bff9f; border-radius: 50%; }
+.revenir-film { display: block; margin: 8px auto 0; }
+.revenir-film[hidden] { display: none; }
+.revenir-film .ico { vertical-align: middle; }
+@media (prefers-reduced-motion: reduce) { .noter-coup, .vide .bouton-curseur, .fenetre-deck[open] { animation: none; } }
+@media (max-width: 760px) {      /* au doigt : l'arène reste en vue pendant qu'on note plus bas */
+  .flottante { position: fixed !important; z-index: 20; left: 50%; top: 6px; --case: min(calc(46vh / 8), 62px); transform: translateX(-50%); box-shadow: 0 0 0 100vmax rgba(8, 11, 18, 0), 0 10px 30px rgba(0, 0, 0, .7); }
+  .coup-kregg { scroll-margin: calc(48vh + 20px) 0 16px; }
+  .choix-vue { right: 4px; top: 4px; padding: 2px; } .choix-vue button { min-width: 32px; height: 26px; padding: 0 5px; font-size: 13px; }
+  .bouton-geant, .onde { width: 88px; height: 88px; } .bouton-geant svg { width: 50px; height: 50px; }
+}

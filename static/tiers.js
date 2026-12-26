@@ -26,15 +26,15 @@ const tiers = {
     const fini = () => { this.garder(this.choix); dessiner(); change(); };
     const dessiner = () => {
       const n = noms.reduce((s, nom) => s + this.de(qui, nom).length, 0);
-      resume.textContent = `${qui === "toi" ? "Tes améliorations débloquées" : "Celles de Kregg"} : ${n} sur ${noms.length * 3}`;
+      resume.textContent = `${qui === "toi" ? "Your unlocked upgrades" : "His unlocked upgrades"}: ${n} of ${noms.length * 3}`;
       grille.replaceChildren(...noms.map((nom) => creer("div", {},
         PAGE.images[nom] ? creer("img", { src: PAGE.images[nom], alt: "", title: nom }) : creer("b", { title: nom }, nom.split(" ").map((m) => m[0]).join("")),
         ...this.TOUS.map((t) => {
           const oui = this.de(qui, nom).includes(t), image = PAGE.tiers[nom]?.[t - 1];
-          const b = creer("button", { type: "button", title: `${nom} T${t} : ${oui ? "débloquée" : "pas débloquée"}\n${PAGE.textes[nom][t - 1] || ""}`,
+          const b = creer("button", { type: "button", title: `${nom} T${t}: ${oui ? "unlocked" : "locked"}\n${PAGE.textes[nom][t - 1] || ""}`,
             onclick: () => { this.choix[qui][nom] = this.TOUS.filter((x) => (x === t ? !oui : this.de(qui, nom).includes(x))); fini(); grille.querySelector(`[data-cle="${nom}${t}"]`)?.focus(); } }, image ? creer("img", { src: image, alt: "" }) : "T" + t);
           b.dataset.cle = nom + t;
-          b.setAttribute("aria-label", `${nom}, amélioration ${t}`);
+          b.setAttribute("aria-label", `${nom}, upgrade ${t}`);
           b.setAttribute("aria-pressed", String(oui));
           return b;
         }))));
@@ -42,7 +42,7 @@ const tiers = {
     dessiner();
     const bouton = (texte, f) => creer("button", { type: "button", onclick: () => mettre(f) }, texte);
     const e = creer("details", { className: "boite-tiers", open: Boolean(ouverte) }, resume,
-      creer("div", { className: "barre" }, bouton("Toutes", () => [1, 2, 3]), bouton("Aucune", () => []), ...(qui === "kregg" ? [bouton("Comme les tiennes", (nom) => [...this.de("toi", nom)])] : [])), grille);
+      creer("div", { className: "barre" }, bouton("All", () => [1, 2, 3]), bouton("None", () => []), ...(qui === "kregg" ? [bouton("Same as yours", (nom) => [...this.de("toi", nom)])] : [])), grille);
     e.ontoggle = () => ouvrir?.(e.open);
     return e;
   },

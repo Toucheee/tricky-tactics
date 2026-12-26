@@ -48,7 +48,7 @@
   const cout = (e) => PAGE.unites[e.nom].cout * (1 + e.tiers.length);
   const total = (camp) => equipes.filter((e) => e.camp === camp).reduce((s, e) => s + cout(e), 0);
   const copie = () => ({ carte, miroir, equipes: equipes.map((e) => ({ ...e, tiers: [...e.tiers] })), match: structuredClone(match) });
-  const nombre = (n, chiffres = 1) => n.toFixed(chiffres).replace(".", ",");
+  const nombre = (n, chiffres = 1) => (document.documentElement.lang === "en" ? n.toFixed(chiffres) : n.toFixed(chiffres).replace(".", ","));
   const melange = (liste) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
   // N'accepte que des combats corrects (ils peuvent venir d'un lien).
@@ -129,7 +129,7 @@
     .then(() => { moteurPret = true; boutons(); })
     .catch((e) => {
       el("lancer").textContent = "Moteur indisponible";
-      message("Le moteur de combat n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true);
+      message(integre ? "The fight couldn't load. Check your connection, then reload the page." : "Le moteur de combat n'a pas pu se charger. Vérifie ta connexion, puis recharge la page.", true);
       console.error(e);
     });
 
@@ -178,7 +178,7 @@
 
   function boutons() {
     const pret = moteurPret && equipes.some((e) => e.camp === 0) && equipes.some((e) => e.camp === 1);
-    if (moteurPret) icone(el("lancer"), ...(!combat ? ["lire", "Lancer"] : joue ? ["pause", "Pause"] : t >= combat.duree ? ["relancer", "Revoir"] : ["lire", "Reprendre"]));
+    if (moteurPret) icone(el("lancer"), ...(!combat ? ["lire", integre ? "Play" : "Lancer"] : joue ? ["pause", "Pause"] : t >= combat.duree ? ["relancer", integre ? "Replay" : "Revoir"] : ["lire", integre ? "Resume" : "Reprendre"]));
     el("lancer").disabled = !pret;
     el("chercher").disabled = !pret;
     el("retour").disabled = !combat;
@@ -654,14 +654,14 @@
   import(PAGE.arene).then((m) => {
     P = m.creerPlateau(el("cadre"), el("plateau"), {
       gear: (cle) => PAGE.gears[cle].image, symbole: (nom, n) => PAGE.unites[nom].capacites.find((c) => c.nom === "T" + n)?.image,
-      effet: (nom) => PAGE.static + "img/effets-combat/" + nom + ".svg", redessiner: () => { if (!joue) dessiner(); },
+      effet: (nom) => PAGE.static + "img/effets-combat/" + nom + ".svg", visage: imageDe, redessiner: () => { if (!joue) dessiner(); },
     });
     ({ marquesDe, JAUNE } = m); ({ ctx, ecran, largeur, ecrire, fleche, vignette } = P);
     P.vivre(dessiner, () => joue || (combat && !rideau));
     P.taille();
   }).catch((e) => {
     P = null; console.error(e);
-    message("Ton navigateur ne peut pas afficher l'arène en 3D. Essaie avec Chrome, Edge ou Firefox à jour.", true);
+    message("Ton navigateur ne peut pas afficher l'arène. Essaie avec Chrome, Edge ou Firefox à jour.", true);
   });
 
   // Ce qu'on retient de chaque unité posée, juste pour l'animer : quand elle est arrivée, quand elle a changé.

@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}Cartes{% endblock %}
+{% block titre %}Maps{% endblock %}
 {% block contenu %}
-<h1>Cartes ({{ cartes|length }})</h1>
+<h1>Maps ({{ cartes|length }})</h1>
 <p id="legende">
   {% for lettre, nom in terrains.items() if lettre != "." %}
   <span>{{ m.icone("t-" ~ lettre, "terrain") }} {{ nom }}{% if not version_web %} ({{ lettre }}){% endif %}</span>
   {% endfor %}
 </p>
-<p class="aide">Le trait au milieu sépare les deux camps : le tien est en bas.</p>
+<p class="aide">The line in the middle separates the two sides: yours is at the bottom.</p>
 <div class="cartes">
   {% for nom, lignes in cartes.items() %}
-  <div id="{{ nom|replace(" ", "-") }}"><h3>{% if ia_prete %}<a href="{{ url_for('donnees_ia') }}#cartes/{{ nom|urlencode }}" title="Où Kregg pose ses unités, et qui y gagne">{{ nom }}</a>{% else %}{{ nom }}{% endif %}</h3>{{ m.grille(lignes, "Carte " ~ nom, terrains) }}</div>
+  <div id="{{ nom|replace(" ", "-") }}"><h3>{% if ia_prete %}<a href="{{ url_for('donnees_ia') }}#cartes/{{ nom|urlencode }}" title="Où Kregg pose ses unités, et qui y gagne">{{ nom }}</a>{% else %}{{ nom }}{% endif %}</h3>{{ m.grille(lignes, "Map " ~ nom, terrains) }}</div>
   {% endfor %}
 </div>
 {% if not version_web %}<p class="aide">Pour corriger une carte : modifie les lettres dans donnees/cartes.json.</p>{% endif %}

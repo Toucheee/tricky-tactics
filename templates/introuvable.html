@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block titre %}Page introuvable{% endblock %}
+{% block titre %}Page not found{% endblock %}
 {% block contenu %}
-<h1>Cette page n'existe pas</h1>
-<p><a href="{{ url_for('simulateur') }}">Revenir à l'accueil</a></p>
+<h1>This page doesn't exist</h1>
+<p><a href="{{ url_for('simulateur') }}">Back to the home page</a></p>
 {% endblock %}

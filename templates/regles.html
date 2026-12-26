@@ -8,7 +8,7 @@
   {% for champ in groupes[titre] %}
   <div class="gear" id="{{ champ.cle }}">
     <img src="{{ image('gears', champ.nom) }}" alt="" loading="lazy">
-    <div><h3>{{ champ.nom }}</h3><p class="texte">{% if valeurs[champ.cle] %}{{ valeurs[champ.cle]|effet }}{% else %}Effet pas encore relevé.{% endif %}</p>{% if ia_prete %}<p><a href="{{ url_for('donnees_ia') }}#gear/{{ champ.cle }}">Ses statistiques</a></p>{% endif %}</div>
+    <div><h3>{{ champ.nom }}</h3><p class="texte">{% if valeurs[champ.cle] %}{{ valeurs[champ.cle]|effet }}{% else %}Effect not known yet.{% endif %}</p>{% if ia_prete %}<p><a href="{{ url_for('donnees_ia') }}#gear/{{ champ.cle }}">Ses statistiques</a></p>{% endif %}</div>
   </div>
   {% endfor %}
 </div>

@@ -48,6 +48,11 @@ pub struct Reglages {
     /// Combien de Kregg réfléchissent ensemble, chacun face à ses propres équipes imaginées (0 ou 1 = un seul). Dans le navigateur,
     /// chacun a son cœur du processeur : l'attente ne change pas.
     pub ensemble: usize,
+    /// Pour mesurer seulement : il connaît le vrai deck d'en face. Dit ce que rapporterait, au mieux, de bien le deviner.
+    pub sait: bool,
+    /// Ce qu'il retire à ses chances pour chaque unité qu'il a sur le plateau, tant que le match continue : une unité montrée, l'adversaire
+    /// peut y répondre. En réfléchissant, il surestimait d'environ 5 points de chances chaque unité posée.
+    pub montre: f32,
 }
 
 impl Reglages {
@@ -58,7 +63,7 @@ impl Reglages {
         Reglages {
             adversaires: n(0), essais: n(1), mains: n(2), finalistes: n(3), malins: n(4), prevoit: n(5) == 1, logique: n(6) == 1,
             marge: n(7) as f32 / 100.0, polit: n(8) == 1, fort: n(9), loin: n(10), manches: n(11), pense: n(12), idees: n(13) != 0,
-            large: n(14), ensemble: n(15),
+            large: n(14), ensemble: n(15), sait: n(16) == 1, montre: n(17) as f32 / 100.0,
         }
     }
 }
@@ -394,7 +399,7 @@ impl<'a> Recherche<'a> {
     /// Si son deck est caché, elle complète au hasard ce qu'il a déjà montré.
     pub fn imaginer_une(&self, base: &Partie, camp: usize, n: usize, h: &mut Hasard) -> Adverse {
         let (autre, styles) = (1 - camp, self.cerveau.adversaires());
-        let regles = self.r.deck_cache.then(|| imaginer_deck(self.r, &base.vus[autre], autre, h));
+        let regles = (self.r.deck_cache && !self.reglages.sait).then(|| imaginer_deck(self.r, &base.vus[autre], autre, h));
         let r = regles.as_ref().unwrap_or(self.r);
         let mut m = base.clone();
         m.remplir(autre, h);
@@ -485,7 +490,9 @@ impl<'a> Recherche<'a> {
             m.joueurs[1 - camp] = *adversaire;
             let (gagnant, reste) = m.combat(r, *premier);
             m.finir_manche(gagnant);
-            let suite = if m.finie() { m.note(camp) } else { self.cerveau.apres_combat(&m, r, camp) };
+            let suite = if m.finie() { m.note(camp) } else {
+                self.cerveau.apres_combat(&m, r, camp) - self.reglages.montre * m.joueurs[camp].equipe.nombre as f32
+            };
             let marge = if gagnant == camp as i8 { reste } else { -reste };
             plan.notes.push(suite + (0.03 + self.reglages.marge) * marge);
             self.combats += 1;

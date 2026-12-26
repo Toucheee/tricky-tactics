@@ -34,16 +34,16 @@
     "healthy": "The unit has at least half its health.",
     "isolated": "No ally stands on any of the surrounding tiles.",
     "defense": "The unit takes that much less damage from each hit.",
-    "shield": "Des PV en plus, perdus en premier.",
+    "shield": "Extra HP, lost first.",
     "unstoppable": "The unit can't be stunned, pushed, rooted, taunted or teleported, and clears any of these it already has.",
     "taunt": "The unit has to attack whoever taunted it, until the Taunt ends or the taunter is defeated.",
-    "root": "Ne bouge plus, mais attaque encore.",
+    "root": "The unit can't move, but still attacks.",
     "disarm": "The unit's gear does nothing while it lasts.",
-    "stun": "Ne bouge plus et n'attaque plus.",
+    "stun": "The unit can't move or attack.",
     "slow": "The unit moves and attacks slower.",
     "hex": "When the Hex runs out, the unit is defeated.",
-    "invisible": "Ne peut pas être visé.",
-    "anti_heal": "Ne reçoit plus de soins.",
+    "invisible": "The unit can't be targeted.",
+    "anti_heal": "The unit can't be healed.",
     "speed": "The unit moves and attacks faster.",
     "burn": "The unit takes damage every second while it burns."
   },
@@ -137,7 +137,7 @@
       "t3_nom": "Mad Hatter",
       "t3": "GO! Gain +50% Attack Speed and +1 attack DMG for 4s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Le chapeau part tout droit devant l'unité, dans sa colonne (ligne pointillée à l'écran).",
+      "notes": "The hat flies straight ahead, in the unit's column (dotted line on screen).",
       "intervalle_deplacement": 0.7
     },
     "Haymaker": {
@@ -158,7 +158,7 @@
       "t3_nom": "Thick Hay",
       "t3": "While Healthy get Unstoppable and +33% Speed.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Traverse aussi l'eau et les obstacles. Pousse d'une case l'unité qui se trouve sur sa case d'arrivée. Si c'est de l'eau ou un obstacle, il rebondit sur la case d'après. Posé sur des ronces, il ne roule pas.",
+      "notes": "Also rolls over water and obstacles. Pushes the unit standing on its landing tile by one tile. If that tile is water or an obstacle, it bounces to the next one. Placed on brambles, it doesn't roll.",
       "intervalle_deplacement": 0.7
     },
     "Farmer": {
@@ -263,7 +263,7 @@
       "t3_nom": "Curse Unleashed",
       "t3": "REVENGE! Deal 13 DMG to the attacker and Stun it for 1s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone du Taunt dessinée à l'écran : 3 cases de large sur 3 de profondeur, devant l'unité.",
+      "notes": "Taunt area: 3 tiles wide and 3 tiles deep, in front of the unit.",
       "intervalle_deplacement": 0.75
     },
     "Herbalist": {
@@ -284,7 +284,7 @@
       "t3_nom": "Alternative Medicine",
       "t3": "SPECIAL! Clear all Negative Effects.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "T2 : soin en croix, la cible et les 4 cases qui la touchent.",
+      "notes": "T2: heals in a cross, the target and the 4 tiles touching it.",
       "intervalle_deplacement": 0.7
     },
     "Leafblower": {
@@ -305,7 +305,7 @@
       "t3_nom": "Poison Ivy",
       "t3": "SPECIAL! Applies Anti-Heal for 5s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Les 2 feuilles visent 2 ennemis différents.",
+      "notes": "The 2 leaves aim at 2 different enemies.",
       "intervalle_deplacement": 0.7
     },
     "Mossy Elk": {
@@ -391,7 +391,7 @@
       "t3_nom": "Tangle",
       "t3": "REVENGE! Roots enemies for 6s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone d'explosion dessinée à l'écran : toutes les cases à une distance de 2 ou moins (losange).",
+      "notes": "Explosion area: every tile within a distance of 2 (a diamond).",
       "intervalle_deplacement": 0.7
     },
     "Juggernut": {
@@ -477,7 +477,7 @@
       "t3_nom": "Early Frog Gets The Worm",
       "t3": "GO! Gain 14 Mana over 4s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Squelette : 10 PV, 1 s par attaque, 2 dégâts.",
+      "notes": "Skeleton: 10 HP, attacks every 1s, 2 DMG.",
       "intervalle_deplacement": 0.75
     },
     "Beekeeper": {
@@ -498,7 +498,7 @@
       "t3_nom": "Never Spoils",
       "t3": "Attacks give Honey Fields +1s.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone de miel dessinée à l'écran : carré de 3 × 3 autour de l'unité.",
+      "notes": "Honey area: a 3 × 3 square around the unit.",
       "intervalle_deplacement": 0.7
     },
     "Hexcaster": {
@@ -561,7 +561,7 @@
       "t3_nom": "Friends Forever",
       "t3": "GO! Roots the allies to the left and right for 5s and gives them 10 Shield.",
       "source": "vidéo du 22/12/2026, affiché dans le Tactics Hub",
-      "notes": "Zone des racines dessinée à l'écran : une seule case, à 4 cases devant l'unité.",
+      "notes": "Root area: a single tile, 4 tiles in front of the unit.",
       "intervalle_deplacement": 0.7
     }
   },
@@ -574,7 +574,7 @@
     "shadow_veil": "WOUNDED! Get Invisibility for 2s.",
     "shell_sprout": "GO! Get 2 Shield, then 1 Shield every 1s while shielded. (Max. 28 Shield)",
     "spicy_pepper": "Increase Holder's attack DMG proportionally to missing health.",
-    "strawman": "CRUSH! Summon a Strawman in the enemy's place. (Max. 4 per round)\nStrawman : 16 PV, 1 s par attaque, 2 dégâts.",
+    "strawman": "CRUSH! Summon a Strawman in the enemy's place. (Max. 4 per round)\nStrawman: 16 HP, attacks every 1s, 2 DMG.",
     "sun_dagger": "Get +120% Speed, but Burn for 2 DMG/s and receive 60% less Healing for the whole battle.",
     "turtle_charm": "GO! Get +100% Defense. Lose 35% Defense with every attack."
   }

@@ -16,16 +16,16 @@
     <h1>{{ titre }}</h1>
     {% if ia_prete %}<p><a href="{{ url_for('donnees_ia') }}#unite/{{ titre|urlencode }}">Ses statistiques : où la poser, avec qui, quel Gear</a></p>{% endif %}
     <ul class="stats">
-      <li>{{ m.icone("i-pv") }}<b>{{ fiche.vie|fr }}{% if fiche.amelioration_vie %} <span class="bonus">+{{ fiche.amelioration_vie|fr }}</span>{% endif %}</b> PV</li>
-      <li>{{ m.icone("i-degats") }}<b>{{ fiche.degats|fr }}</b> dégâts</li>
-      <li>{{ m.icone("i-attaque") }}<b>{{ fiche.intervalle_attaque|fr }} s</b> par attaque</li>
-      <li>{{ m.icone("i-degats") }}<b>{{ dps|fr }}</b> dégâts/s</li>
-      <li>{{ m.icone("i-portee") }}<b>{{ fiche.portee|fr }}</b> portée</li>
-      <li>{{ m.icone("i-marche") }}<b>{{ fiche.intervalle_deplacement|fr }} s</b> par case</li>
+      <li>{{ m.icone("i-pv") }}<b>{{ fiche.vie|fr }}{% if fiche.amelioration_vie %} <span class="bonus">+{{ fiche.amelioration_vie|fr }}</span>{% endif %}</b> HP</li>
+      <li>{{ m.icone("i-degats") }}<b>{{ fiche.degats|fr }}</b> damage</li>
+      <li>{{ m.icone("i-attaque") }}<b>{{ fiche.intervalle_attaque|fr }}s</b> per attack</li>
+      <li>{{ m.icone("i-degats") }}<b>{{ dps|fr }}</b> DPS</li>
+      <li>{{ m.icone("i-portee") }}<b>{{ fiche.portee|fr }}</b> range</li>
+      <li>{{ m.icone("i-marche") }}<b>{{ fiche.intervalle_deplacement|fr }}s</b> per tile</li>
       {% if fiche.mana_max != 0 %}<li>{{ m.icone("i-mana") }}<b>{{ fiche.mana_depart|fr }}/{{ fiche.mana_max|fr }}</b> mana</li>{% endif %}
     </ul>
-    <p class="aide">{% if fiche.amelioration_vie %}+{{ fiche.amelioration_vie|fr }} PV à chaque amélioration.{% else %}PV gagnés par amélioration : pas encore relevé.{% endif %}</p>
-    {% for cle, suffixe, etiquette in [("passif", "-base", "Passif"), ("passif2", "-passif2", "Passif 2"), ("t1", "-t1", "T1"), ("t2", "-t2", "T2"), ("t3", "-t3", "T3")] if fiche[cle] or cle != "passif2" %}
+    <p class="aide">{% if fiche.amelioration_vie %}+{{ fiche.amelioration_vie|fr }} HP with each upgrade.{% else %}HP gained per upgrade: not known yet.{% endif %}</p>
+    {% for cle, suffixe, etiquette in [("passif", "-base", "Passive"), ("passif2", "-passif2", "Passive 2"), ("t1", "-t1", "T1"), ("t2", "-t2", "T2"), ("t3", "-t3", "T3")] if fiche[cle] or cle != "passif2" %}
     {% set icone = image("effets", titre, suffixe) %}
     <div class="capacite">
       {% if icone %}<img src="{{ icone }}" alt="">{% elif cle != "passif2" %}<span class="sans-image"></span>{% endif %}
@@ -37,9 +37,9 @@
 
   <div class="cote">
     {% if dessin %}
-    <h2>Portée : {{ fiche.portee|fr }}</h2>
-    {{ m.grille(dessin, "Cases à portée de l'unité") }}
-    <p class="aide">U = l'unité, en bleu = à portée</p>
+    <h2>Range: {{ fiche.portee|fr }}</h2>
+    {{ m.grille(dessin, "Tiles within range") }}
+    <p class="aide">U = the unit, blue = within range</p>
     {% endif %}
     {% if doutes and not version_web %}
     <h2>Doutes</h2>

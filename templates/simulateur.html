@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}Simulateur{% endblock %}
+{% block titre %}{{ "Fight" if version_web else "Simulateur" }}{% endblock %}
 {% block tete %}{% if version_web %}<script>if (window.parent === window || location.search !== "?match") location.replace({{ url_for("simulateur")|tojson }});</script>{% endif %}{% endblock %}
 {% block contenu %}
 <div id="simu">
@@ -37,11 +37,11 @@
     </div>
     <p class="camp toi"><b>Toi</b> <span id="total-0"></span></p>
     <div class="barre" id="lecture">
-      <button type="button" id="lancer" disabled>Chargement...</button>
+      <button type="button" id="lancer" disabled>Loading...</button>
       <button type="button" id="retour" class="bouton-ico" title="Revenir au placement" aria-label="Revenir au placement" disabled><svg class="ico" aria-hidden="true"><use href="#b-stop"/></svg></button>
-      <input type="range" id="temps" min="0" max="1" value="0" step="10" aria-label="Moment du combat" disabled>
-      <select id="vitesse" aria-label="Vitesse">
-        <option value="0.25">x0,25</option><option value="0.5">x0,5</option><option value="1" selected>x1</option>
+      <input type="range" id="temps" min="0" max="1" value="0" step="10" aria-label="Time in the fight" disabled>
+      <select id="vitesse" aria-label="Speed">
+        <option value="0.25">x0.25</option><option value="0.5">x0.5</option><option value="1" selected>x1</option>
         <option value="2">x2</option><option value="4">x4</option>
       </select>
     </div>

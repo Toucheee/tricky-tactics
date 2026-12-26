@@ -4,12 +4,10 @@
 const suggestions = {
   // Ce que dit le texte du coup. null : une relance, un Gear... rien à suggérer.
   lire(texte) {
-    let r = /^(?:Poser|Déplacer) (.+) en (\d[a-e]|[a-e]\d)$/.exec(texte);
-    if (r) return { genre: "case", nom: r[1], case: r[2] };
-    r = /^Améliorer (.+) en T([123])$/.exec(texte);
-    return r && { genre: "tier", nom: r[1], tier: Number(r[2]) };
+    const c = coups.lire(texte);
+    return c.case ? { ...c, genre: "case" } : c.genre === "tier" ? c : null;
   },
-  // Une case se propose en dessous de « Meilleur », une amélioration en dessous de « Correct ». Jamais pour « Scolaire » et « Tricky ».
+  // Une case se propose en dessous de « Best », une amélioration en dessous de « Good ». Jamais pour « Textbook » et « Tricky ».
   possible(texte, note) {
     const c = suggestions.lire(texte), ordre = Object.keys(PASTILLES);
     return Boolean(c && note) && !A_PART.includes(note) && ordre.indexOf(note) > ordre.indexOf(c.genre === "case" ? "meilleur" : "correct");
@@ -19,9 +17,9 @@ const suggestions = {
   // En quelques mots, pour l'afficher à côté du coup.
   resume(s) {
     if (!s) return "";
-    const suite = (l, mot) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} ${mot} ${l[l.length - 1]}`), noms = (l) => suite(l.map((t) => "T" + t), "et");
-    if (suggestions.cases(s).length) return `Plutôt en ${suite(suggestions.cases(s).map((c) => c.case), "ou")}`;
-    return [s.prendre?.length ? `Prendre ${noms(s.prendre)}` : "", s.eviter?.length ? `Ne pas prendre ${noms(s.eviter)}` : ""].filter(Boolean).join(", ");
+    const suite = (l, mot) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} ${mot} ${l[l.length - 1]}`), noms = (l) => suite(l.map((t) => "T" + t), "and");
+    if (suggestions.cases(s).length) return `Rather on ${suite(suggestions.cases(s).map((c) => c.case), "or")}`;
+    return [s.prendre?.length ? `Pick ${noms(s.prendre)}` : "", s.eviter?.length ? `Don't pick ${noms(s.eviter)}` : ""].filter(Boolean).join(", ");
   },
 
   // Sa moitié du plateau, avec son équipe du combat. On ne peut choisir qu'une case où une unité peut aller.
@@ -41,7 +39,7 @@ const suggestions = {
       if (u) b.append(image(PAGE.images[u.nom], u.nom));
       b.append(creer("small", {}, nom));
       b.className = ((x + y) % 2 ? "foncee" : "") + (y === 3 ? " milieu" : "") + (nom === coup.case ? " jouee" : "");
-      b.setAttribute("aria-label", b.title + (nom === coup.case ? ", la case de Kregg" : ""));
+      b.setAttribute("aria-label", b.title + (nom === coup.case ? ", Kregg's tile" : ""));
       b.setAttribute("aria-pressed", String(choisies.some((c) => c.case === nom)));
       boite.append(b);
     }));
@@ -51,7 +49,7 @@ const suggestions = {
   // Deux lignes de T1, T2, T3. Une amélioration ne peut pas être dans les deux.
   tiers(creer, { PAGE, image }, coup, actuelle, choisir) {
     const s = { prendre: [...(actuelle?.prendre || [])], eviter: [...(actuelle?.eviter || [])] }, boite = creer("div", { className: "choix-tiers" });
-    const dessiner = () => boite.replaceChildren(...[["prendre", "Il fallait prendre"], ["eviter", "Il ne fallait pas prendre"]].map(([cle, titre]) => creer("div", { className: cle }, creer("span", {}, titre), ...[1, 2, 3].map((t) => {
+    const dessiner = () => boite.replaceChildren(...[["prendre", "Should have picked"], ["eviter", "Shouldn't have picked"]].map(([cle, titre]) => creer("div", { className: cle }, creer("span", {}, titre), ...[1, 2, 3].map((t) => {
       const oui = s[cle].includes(t), b = creer("button", { type: "button", title: PAGE.textes[coup.nom]?.[t - 1] || "", onclick: () => {
         const autre = cle === "prendre" ? "eviter" : "prendre";
         s[cle] = oui ? s[cle].filter((v) => v !== t) : [...s[cle], t].sort();
@@ -71,9 +69,9 @@ const suggestions = {
   // Le bloc à ouvrir sous le coup. garder : reçoit la suggestion (rien = effacée). fermer : range le bloc.
   boite(creer, contexte, manche, texte, actuelle, garder, fermer) {
     const coup = suggestions.lire(texte), surPlateau = coup.genre === "case";
-    return creer("div", { className: "suggestion" }, creer("b", {}, surPlateau ? `Où aurais-tu mis ${coup.nom} ? Une ou plusieurs cases` : `Quelle amélioration pour ${coup.nom} ?`),
+    return creer("div", { className: "suggestion" }, creer("b", {}, surPlateau ? `Where would you have put ${coup.nom}? One or more tiles` : `Which upgrade for ${coup.nom}?`),
       surPlateau ? suggestions.plateau(creer, contexte, manche, coup, actuelle, garder) : suggestions.tiers(creer, contexte, coup, actuelle, garder),
       creer("div", { className: "barre" }, creer("button", { type: "button", onclick: fermer }, "OK"),
-        ...(actuelle ? [creer("button", { type: "button", onclick: () => { garder(); fermer(); } }, "Effacer")] : [])));
+        ...(actuelle ? [creer("button", { type: "button", onclick: () => { garder(); fermer(); } }, "Clear")] : [])));
   },
 };

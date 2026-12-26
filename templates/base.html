@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ 'en' if version_web else 'fr' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,8 +19,8 @@
   <a href="{{ partie.adresse }}" {% if partie.ici %}class="ici"{% endif %}>{{ partie.nom }}</a>
   {% endfor %}
   <div id="recherche" role="search">
-    <button type="button" aria-label="Chercher" title="Chercher"><svg class="ico" aria-hidden="true"><use href="#b-loupe"/></svg></button>
-    <input type="search" placeholder="Chercher…" aria-label="Chercher une unité, un Gear, une carte ou une page" title="Touche /" autocomplete="off">
+    <button type="button" aria-label="Search" title="Search"><svg class="ico" aria-hidden="true"><use href="#b-loupe"/></svg></button>
+    <input type="search" placeholder="Search…" aria-label="Search a unit, a Gear, a map or a page" title="Press /" autocomplete="off">
     <ul hidden></ul>
   </div>
   {% if not version_web %}<a id="alerte" href="{{ url_for('doutes') }}" title="Doutes à vérifier"
@@ -35,8 +35,7 @@
 {% endfor %}
 <div id="page">
   {% block contenu %}{% endblock %}
-  <p id="bas" class="aide">Projet de fan non officiel, sans lien avec l'équipe du jeu.
-    Images : Tricky Tactics, <a href="https://trickytactics.com/fan-kit/">fan kit officiel</a>.</p>
+  <p id="bas" class="aide">Unofficial fan project, not affiliated with the Tricky Tactics team.</p>
 </div>
 <div id="bulle" role="tooltip" hidden><b></b><p></p></div>
 <script type="application/json" id="mots-cles">{{ bulles|tojson }}</script>

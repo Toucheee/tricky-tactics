@@ -39,6 +39,8 @@ pub struct Cerveau {
     pub reseaux: Reseaux,
     /// D'autres joueurs, pour imaginer l'adversaire. Leur « note » ne sert pas.
     pub autres: Vec<Cerveau>,
+    /// D'autres juges : son avis après un combat est la moyenne du sien et des leurs.
+    pub juges: Vec<Cerveau>,
 }
 
 #[derive(Clone)]
@@ -52,7 +54,7 @@ impl Cerveau {
     /// nombres : le fichier cerveau.bin (poids puis biais de chaque couche, choix, note, puis juge).
     pub fn lire(nombres: &[f32]) -> Option<Cerveau> {
         if nombres.first() == Some(&tous::MARQUE) {
-            return General::lire(nombres).map(|g| Cerveau { reseaux: Reseaux::General(Box::new(g)), autres: Vec::new() });
+            return General::lire(nombres).map(|g| Cerveau { reseaux: Reseaux::General(Box::new(g)), autres: Vec::new(), juges: Vec::new() });
         }
         let taille = |c: usize, s: usize| (VUE + 1) * c + (c + 1) * c + (c + 1) * s;
         let base = |c: usize| taille(c, ACTIONS) + taille(c, 1);
@@ -82,11 +84,11 @@ impl Cerveau {
             note: [couche(VUE, cache), couche(cache, cache), couche(cache, 1)],
             juge: avec_juge.then(|| [couche(VUE, cache), couche(cache, cache), couche(cache, 1)]),
         };
-        let mut c = Cerveau { reseaux: Reseaux::Specialiste(Box::new(s.clone())), autres: Vec::new() };
+        let mut c = Cerveau { reseaux: Reseaux::Specialiste(Box::new(s.clone())), autres: Vec::new(), juges: Vec::new() };
         for _ in 0..autres {
             let choix = [couche(VUE, cache), couche(cache, cache), couche(cache, ACTIONS)];
             let s = Specialiste { choix, note: s.note.clone(), juge: None };
-            c.autres.push(Cerveau { reseaux: Reseaux::Specialiste(Box::new(s)), autres: Vec::new() });
+            c.autres.push(Cerveau { reseaux: Reseaux::Specialiste(Box::new(s)), autres: Vec::new(), juges: Vec::new() });
         }
         Some(c)
     }
@@ -128,6 +130,11 @@ impl Cerveau {
 
     /// Pareil, juste après un combat, quand les nouvelles cartes ne sont pas encore tirées.
     pub fn apres_combat(&self, p: &Partie, r: &Regles, camp: usize) -> f32 {
+        let autres: f32 = self.juges.iter().map(|j| j.apres_combat(p, r, camp)).sum();
+        (self.son_avis(p, r, camp) + autres) / (1 + self.juges.len()) as f32
+    }
+
+    fn son_avis(&self, p: &Partie, r: &Regles, camp: usize) -> f32 {
         match &self.reseaux {
             Reseaux::Specialiste(s) => Self::passer(s.juge.as_ref().unwrap_or(&s.note), &p.voir(r, camp))[0].clamp(-1.0, 1.0),
             Reseaux::General(g) => g.juge.as_ref().unwrap_or(&g.note).valeur(&tous::voir(p, r, camp)),

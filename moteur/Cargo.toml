@@ -20,6 +20,10 @@ name = "punir"
 path = "src/punir.rs"
 
 [[bin]]
+name = "examen"
+path = "src/examen.rs"
+
+[[bin]]
 name = "scenes"
 path = "src/scenes.rs"
 

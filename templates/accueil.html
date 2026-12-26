@@ -1,27 +1,41 @@
 {% extends "base.html" %}
-{% block titre %}Affronte Kregg{% endblock %}
+{% block titre %}Play Kregg{% endblock %}
 {% block tete %}<link rel="stylesheet" href="{{ url_for('static', filename='ia.css') }}">{% endblock %}
 {% block contenu %}
 <div class="accueil">
-  <section class="bienvenue">
-    <h1>Affronte Kregg, puis juge ses coups</h1>
-    <p>Kregg est une IA qui joue à Tricky Tactics. Ton avis sert à repérer ses erreurs et ses bonnes idées.</p>
-    <p class="barre"><a class="gros-bouton" href="{{ url_for('jouer_contre_ia') }}">Jouer contre Kregg</a>
-      <a class="second-bouton" href="{{ url_for('mes_matchs') }}">Mes matchs</a></p>
+  <header class="bienvenue">
+    <h1>Play Kregg, then rate his moves</h1>
+    <p>Kregg is an AI that plays Tricky Tactics. Your ratings show him what to fix and what to keep.</p>
+  </header>
+  <section class="etape-accueil" id="etape-deck">
+    <h2><i>1</i>Play a match</h2>
+    <p>Build a deck: six units and two Gears. Drag them in, or just click.</p>
+    <div id="createur"></div>
   </section>
-  <ol class="etapes-accueil">
-    <li><h2>Joue un match</h2><p>Avec ton deck, sur la carte que tu veux.</p></li>
-    <li><h2>Note ses coups</h2><p>Après chaque combat, donne une pastille aux coups de Kregg. Tu peux aussi dire pourquoi.</p></li>
-    <li><h2>Envoie ton avis</h2><p>Dans « Mes matchs », télécharge ton fichier et envoie-le à la personne qui t'a donné ce lien.</p></li>
-  </ol>
-  <section id="les-pastilles"><h2>Les pastilles</h2></section>
+  <section class="etape-accueil" id="etape-exemple" hidden>
+    <h2><i>2</i>Rate his moves</h2>
+    <p>After each fight, you rate what Kregg did. Try it on this example round.</p>
+    <div class="exemple">
+      <div id="scene"><div class="cadre-arene"><table class="cases-sol" aria-hidden="true"></table></div></div>
+      <div>
+        <ul class="consignes">
+          <li><b>Pick a move</b> below. The arena shows what Kregg did.</li>
+          <li><b>Slide the button</b>: left if it was bad, right if it was good. Anywhere in between is fine.</li>
+        </ul>
+        <div id="coups-exemple"></div>
+        <p id="avancee" class="aide" role="status"></p>
+      </div>
+    </div>
+  </section>
+  <section class="etape-accueil" id="etape-jouer" hidden>
+    <h2><i>3</i>Your turn</h2>
+    <p><a class="gros-bouton" id="jouer" href="{{ url_for('jouer_contre_ia') }}#start">Play Kregg with this deck</a></p>
+    <p class="aide">When you're done, open “My matches”, download your ratings and send the file to the person who gave you this link.</p>
+  </section>
 </div>
-<script src="{{ url_for('static', filename='remarques.js') }}"></script>
-<script>
-  // La même liste que pendant un match (voir remarques.js), sans avoir à la déplier.
-  const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
-  const legende = creer("div", { className: "legende-pastilles" });
-  legende.append(remarques.legende(creer).querySelector("ul"));
-  document.getElementById("les-pastilles").append(legende);
-</script>
+<script type="application/json" id="donnees">{{ page|tojson }}</script>
+<script type="application/json" id="exemple">{{ exemple|tojson }}</script>
+{% for nom in ("cases", "modele-decks", "coups", "suggestions", "remarques", "deck", "accueil") %}
+<script src="{{ url_for('static', filename=nom ~ '.js') }}"></script>
+{% endfor %}
 {% endblock %}

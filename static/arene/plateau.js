@@ -1,7 +1,8 @@
-// Un plateau de jeu complet dans un cadre : l'arène en 3D au fond, les cases à cliquer couchées au sol, et par-dessus
+// Un plateau de jeu complet dans un cadre : l'arène au fond (en 3D, ou vue d'en haut en 2D), les cases à cliquer couchées au sol, et par-dessus
 // une toile plate pour les barres de vie, les icônes, les nombres et les flèches.
 // Toutes les pages s'en servent : le simulateur, « Jouer contre Kregg », les manches perdues et les matchs commentés.
-import { creerArene, projeter, viser, poserAuSol } from "./arene.js";
+import * as troisD from "./arene.js";
+import * as deuxD from "./plat.js";
 
 const POLICE = '"Lilita One", Verdana, sans-serif';
 export const JAUNE = "#ffd04a", VERT = "#3dff8a";
@@ -9,15 +10,55 @@ export const JAUNE = "#ffd04a", VERT = "#3dff8a";
 const MARQUES = { portee: "#4f9dff", provoque: "#e0405a", racines: "#58b83a", bombe: "#ff8a28", miel: "#ffb21e", bouclier: "#e9f3ff", passage: "#26313d", arrivee: "#2f7ee0" };
 export const marquesDe = (zones) => zones.flatMap((z) => z.cases.map(([x, y]) => ({ x, y, couleur: MARQUES[z.genre] || MARQUES.portee, alpha: z.genre === "portee" ? 0.5 : 0.8, vide: z.genre === "passage" })));
 
+// ---- 2D ou 3D : un seul choix pour tout le site, gardé dans le navigateur. Le film, dans son cadre à lui, le suit aussi.
+const plateaux = new Set();
+let secours = false;                         // vrai quand l'appareil ne sait pas faire de 3D
+function lireVue() { try { return localStorage.getItem("vue") === "2d" ? "2d" : "3d"; } catch { return "3d"; } }
+let choisie = lireVue();
+export const vueChoisie = () => (secours ? "2d" : choisie);
+export function changerVue(vue) {
+  choisie = vue;
+  try { localStorage.setItem("vue", vue); } catch { /* tant pis : jusqu'à la fermeture de la page */ }
+  suivreVue();
+}
+function suivreVue() { for (const f of plateaux) f(); }
+window.addEventListener("storage", (e) => { if (e.key === "vue") { choisie = lireVue(); suivreVue(); } });
+// Les deux petits boutons « 2D » et « 3D » à poser sur un plateau.
+export function boutonsVue() {
+  const boite = document.createElement("div"), boutons = ["2d", "3d"].map((vue) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = vue.toUpperCase(); b.onclick = () => changerVue(vue);
+    boite.append(b);
+    return [vue, b];
+  });
+  boite.className = "choix-vue"; boite.setAttribute("role", "group"); boite.setAttribute("aria-label", "Board view");
+  const suivre = () => { for (const [vue, b] of boutons) { b.setAttribute("aria-pressed", String(vue === vueChoisie())); b.disabled = secours && vue === "3d"; b.title = b.disabled ? "This device can't show the 3D arena" : `${vue.toUpperCase()} view`; } };
+  plateaux.add(suivre); suivre();
+  return boite;
+}
+
 // cadre : l'élément qui contient la grille. grille : le tableau de 5 x 8 cases de 100 pixels.
-// gear(cle), symbole(nom, n), effet(nom) : les adresses des images. redessiner : appelé quand une image arrive ou que la taille change.
-export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null, redessiner }) {
-  const sol = document.createElement("canvas"), dessus = document.createElement("canvas");
-  sol.className = "sol3d"; dessus.className = "dessus";
-  sol.setAttribute("aria-hidden", "true"); dessus.setAttribute("aria-hidden", "true");
-  const arene = creerArene(sol, { enChargement: () => redessiner() }), ctx = dessus.getContext("2d");
-  cadre.insertBefore(sol, grille); grille.after(dessus);
-  const P = { arene, ctx, L: 0, H: 0, fin: { TROPHEE, RUBAN }, calme: matchMedia("(prefers-reduced-motion: reduce)").matches };
+// gear(cle), symbole(nom, n), effet(nom), visage(nom) : les adresses des images (visage : l'unité, pour la vue en 2D). redessiner : appelé quand une image arrive ou que la taille change.
+export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null, visage = () => null, redessiner }) {
+  const dessus = document.createElement("canvas"), ctx = dessus.getContext("2d"), sols = {};
+  dessus.className = "dessus"; dessus.setAttribute("aria-hidden", "true");
+  grille.after(dessus);
+  let V = troisD;                              // les calculs de la vue affichée : où tombe une case sur l'écran
+  // Fabrique la vue demandée la première fois, et cache l'autre. Sans 3D sur cet appareil : la 2D.
+  function montrerVue() {
+    const vue = vueChoisie();
+    if (!sols[vue]) {
+      const sol = document.createElement("canvas");
+      sol.className = "sol3d"; sol.setAttribute("aria-hidden", "true");
+      try { sols[vue] = { sol, arene: (vue === "2d" ? deuxD.creerPlat : troisD.creerArene)(sol, { visage, enChargement: () => redessiner() }) }; }
+      catch (erreur) { if (vue === "2d") throw erreur; console.warn(erreur); secours = true; suivreVue(); return montrerVue(); }
+      cadre.insertBefore(sol, grille);
+    }
+    for (const v in sols) sols[v].sol.hidden = v !== vue;
+    V = vue === "2d" ? deuxD : troisD;
+    P.arene = sols[vue].arene; P.plat = vue === "2d";
+  }
+  const P = { arene: null, plat: false, ctx, L: 0, H: 0, fin: { TROPHEE, RUBAN }, calme: matchMedia("(prefers-reduced-motion: reduce)").matches };
 
   function taille() {
     const L = cadre.clientWidth, H = cadre.clientHeight, r = Math.min(2, window.devicePixelRatio || 1);
@@ -25,8 +66,8 @@ export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null,
     Object.assign(P, { L, H });
     dessus.width = Math.round(L * r); dessus.height = Math.round(H * r);
     ctx.setTransform(r, 0, 0, r, 0, 0);
-    arene.taille(L, H, r);
-    grille.style.transform = poserAuSol(100, L, H);
+    P.arene.taille(L, H, r);
+    grille.style.transform = V.poserAuSol(100, L, H);
     redessiner();
   }
 
@@ -37,10 +78,10 @@ export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null,
     return images[src].complete && images[src].naturalWidth ? images[src] : null;
   };
   // Un point de l'arène sur la toile. x, y : en cases (le milieu de la première case est 0,5 ; 0,5), h : la hauteur.
-  const ecran = P.ecran = (x, y, h = 0) => { const [a, b] = projeter(x, y, h); return [a * P.L, b * P.H]; };
+  const ecran = P.ecran = (x, y, h = 0) => { const [a, b] = V.projeter(x, y, h); return [a * P.L, b * P.H]; };
   const largeur = P.largeur = (x, y) => ecran(x + 0.5, y)[0] - ecran(x - 0.5, y)[0];      // d'une case, à cet endroit
   // Le point du plateau sous la souris, en cases, ou null si elle est ailleurs.
-  P.sous = (cx, cy) => { const r = cadre.getBoundingClientRect(); return cx > r.left && cx < r.right && cy > r.top && cy < r.bottom ? viser((cx - r.left) / r.width, (cy - r.top) / r.height) : null; };
+  P.sous = (cx, cy) => { const r = cadre.getBoundingClientRect(); return cx > r.left && cx < r.right && cy > r.top && cy < r.bottom ? V.viser((cx - r.left) / r.width, (cy - r.top) / r.height) : null; };
 
   P.ecrire = (texte, x, y, px, couleur) => {
     ctx.font = `${px}px ${POLICE}`;
@@ -58,7 +99,7 @@ export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null,
   // a : l'unité. lieu : sa place, rendue par arene.dessiner. t : l'instant du combat, ou null. icones : les symboles T1, T2, T3 à ses pieds.
   P.barre = (a, lieu, { t = null, rouge = Boolean(a.camp), icones = true, effets = {} } = {}) => {
     const [cx, bas] = ecran(lieu.x, lieu.y, 0), C = largeur(lieu.x, lieu.y), cy = bas - (bas - ecran(lieu.x, lieu.y, lieu.h)[1]) * 0.8;
-    const l = C * 0.74, h = Math.max(5, C * 0.135), bx = cx - l / 2 + C * 0.03, by = cy - C * 0.93, plein = Math.max(a.pv_max, a.pv + a.bouclier);
+    const l = C * 0.74, h = Math.max(5, C * 0.135), bx = cx - l / 2 + C * 0.03, by = cy - C * (P.plat ? 0.6 : 0.93), plein = Math.max(a.pv_max, a.pv + a.bouclier);
     ctx.globalAlpha = (a.pale ? 0.6 : 1) * (t !== null && a.effets.invisible > t ? 0.55 : 1);
     if (a.mana_max) {
       ctx.fillStyle = "#12333c"; ctx.beginPath(); ctx.roundRect(bx - 1, by + h * 0.7, l + 2, h * 0.95, h * 0.3); ctx.fill();
@@ -107,7 +148,7 @@ export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null,
   P.placement = ({ terrain, unites, marques = [], plats = [], icones = true }, maintenant) => {
     for (const a of unites) { a.gearImage = a.gear ? gear(a.gear) : null; a.effets ??= {}; }
     ctx.clearRect(0, 0, P.L, P.H);
-    const lieux = arene.dessiner({ terrain, unites, marques }, 0, maintenant);
+    const lieux = P.arene.dessiner({ terrain, unites, marques }, 0, maintenant);
     [...unites].sort((a, b) => a.y - b.y).forEach((a) => P.barre(a, lieux.get(a.cle), { icones }));
     plats.forEach((f) => f());
   };
@@ -125,6 +166,8 @@ export function creerPlateau(cadre, grille, { gear, symbole, effet = () => null,
     });
   };
 
+  montrerVue();
+  plateaux.add(() => { if (cadre.isConnected) { montrerVue(); taille(); } });
   new ResizeObserver(taille).observe(cadre);
   if (document.fonts) document.fonts.load(`20px ${POLICE}`).then(() => redessiner());
   P.taille = taille;

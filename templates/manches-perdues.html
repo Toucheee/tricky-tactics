@@ -10,29 +10,29 @@
 </div>
 <p id="vide" hidden>Aucune manche perdue sur cet appareil. <a href="{{ url_for('jouer_contre_ia') }}">Joue contre Kregg</a>, ou ouvre un fichier de matchs téléchargé.</p>
 <div id="partie" hidden>
-  <section aria-label="Plateau">
+  <section aria-label="Board">
     <div class="bandeau rouge"><b>Kregg</b><span id="coeurs-adverse" class="coeurs"></span><span id="info-adverse"></span></div>
     <div id="scene">
-      <div class="cadre-arene"><table id="vu" class="cases-sol" aria-label="Plateau"><tbody></tbody></table></div>
-      <iframe id="film" title="Le combat" hidden></iframe>
+      <div class="cadre-arene"><table id="vu" class="cases-sol" aria-label="Board"><tbody></tbody></table></div>
+      <iframe id="film" title="The fight" hidden></iframe>
     </div>
-    <div class="bandeau"><b>Toi</b><span id="coeurs-toi" class="coeurs"></span><span class="energie" id="energie-toi" title="Ton énergie"></span><span id="info-toi"></span></div>
+    <div class="bandeau"><b>You</b><span id="coeurs-toi" class="coeurs"></span><span class="energie" id="energie-toi" title="Your energy"></span><span id="info-toi"></span></div>
     <div id="legende-portees" class="legende-portees"></div>
   </section>
-  <section id="commandes" aria-label="Tes choix">
-    <ol id="manches" aria-label="Manches"></ol>
-    <p id="message" role="status">Chargement...</p>
+  <section id="commandes" aria-label="Your choices">
+    <ol id="manches" aria-label="Rounds"></ol>
+    <p id="message" role="status">Loading...</p>
     <div id="achats" hidden>
       <div id="choix-manche">
-        <h2>Tes cartes</h2>
+        <h2>Your cards</h2>
         <div id="main" class="main-ia"></div>
         <div id="ameliorer"></div>
-        <h2>Tes Gears</h2>
+        <h2>Your Gears</h2>
         <div id="tes-gears" class="barre"></div>
       </div>
-      <div id="troupes" aria-label="Tes troupes"></div>
+      <div id="troupes" aria-label="Your troops"></div>
       <div class="barre fin-manche">
-        <button type="button" id="pret" title="Combat !" aria-label="Combat !"><svg class="ico" aria-hidden="true"><use href="#b-combat"/></svg></button>
+        <button type="button" id="pret" title="Ready: fight!" aria-label="Ready: fight!"><svg class="ico" aria-hidden="true"><use href="#b-combat"/></svg></button>
         <button type="button" id="relancer"></button>
       </div>
     </div>
@@ -43,7 +43,7 @@
 </div>
 </div>
 <script type="application/json" id="donnees">{{ page|tojson }}</script>
-{% for nom in ("cases", "portees", "suggestions", "remarques", "tiers", "avant-match", "jugement", "manches-perdues", "jouer") %}
+{% for nom in ("cases", "portees", "coups", "suggestions", "remarques", "tiers", "avant-match", "jugement", "ensemble", "manches-perdues", "jouer") %}
 <script src="{{ url_for('static', filename=nom ~ '.js') }}"></script>
 {% endfor %}
 {% endblock %}

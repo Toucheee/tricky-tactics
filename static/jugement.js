@@ -56,7 +56,7 @@ const jugement = {
       const coups = await regles("notes_des_coups", { reponse: await kregg("juger_coups", { situation: await regles("a_noter_coup_par_coup", { question }), reglages: PAGE.reflexion.coups }) });
       note.coups = coups.map((c) => {
         const p = jugement.pastille(c), perte = c.gain > 0.02 && c.gain > 2 * c.hasard ? Math.round(c.gain * 1000) / 1000 : 0, idee = jugement.ecarts(c.avant, c.mieux, PAGE).join(", ");
-        return { texte: c.texte, note: p, perte, mieux: !perte ? "" : c.relance ? "Relancer encore" : c.genre === 4 ? `Garder ces cartes. ${idee}` : idee };
+        return { texte: c.texte, note: p, perte, mieux: !perte ? "" : c.relance ? "Reroll again" : c.genre === 4 ? `Keep these cards. ${idee}` : idee };
       });
       return manche.jugement = note;
     }
@@ -66,15 +66,15 @@ const jugement = {
 
   // Ce qui change entre ton équipe et la sienne, en phrases.
   ecarts(tienne, sienne, PAGE) {
-    const l = [], de = (equipe, u) => equipe.find((v) => v.nom === u.nom), tiers = (u) => u.tiers.map((t) => "T" + t).join(" et ") || "aucune amélioration", gear = (u) => PAGE.gears[u.gear].nom;
+    const l = [], de = (equipe, u) => equipe.find((v) => v.nom === u.nom), tiers = (u) => u.tiers.map((t) => "T" + t).join(" and ") || "no upgrade", gear = (u) => PAGE.gears[u.gear].nom;
     for (const u of sienne) {
       const a = de(tienne, u);
-      if (!a) { l.push(`Poser ${u.nom}${u.tiers.length ? ` avec ${tiers(u)}` : ""} en ${nomCase(u.x, u.y)}${u.gear ? `, avec ${gear(u)}` : ""}`); continue; }
-      if (a.x !== u.x || a.y !== u.y) l.push(`${u.nom} en ${nomCase(u.x, u.y)} au lieu de ${nomCase(a.x, a.y)}`);
-      if (tiers(a) !== tiers(u)) l.push(!a.tiers.length ? `${u.nom} avec ${tiers(u)}` : !u.tiers.length ? `${u.nom} sans ${tiers(a)}` : `${u.nom} : ${tiers(u)} au lieu de ${tiers(a)}`);
-      if (a.gear !== u.gear && (u.gear || !sienne.some((v) => v.gear === a.gear))) l.push(u.gear ? `${gear(u)} sur ${u.nom}` : `Pas de Gear sur ${u.nom}`);
+      if (!a) { l.push(`Play ${u.nom}${u.tiers.length ? ` with ${tiers(u)}` : ""} on ${nomCase(u.x, u.y)}${u.gear ? `, with ${gear(u)}` : ""}`); continue; }
+      if (a.x !== u.x || a.y !== u.y) l.push(`${u.nom} on ${nomCase(u.x, u.y)} instead of ${nomCase(a.x, a.y)}`);
+      if (tiers(a) !== tiers(u)) l.push(!a.tiers.length ? `${u.nom} with ${tiers(u)}` : !u.tiers.length ? `${u.nom} without ${tiers(a)}` : `${u.nom}: ${tiers(u)} instead of ${tiers(a)}`);
+      if (a.gear !== u.gear && (u.gear || !sienne.some((v) => v.gear === a.gear))) l.push(u.gear ? `${gear(u)} on ${u.nom}` : `No Gear on ${u.nom}`);
     }
-    for (const a of tienne) if (!de(sienne, a)) l.push(`Ne pas acheter ${a.nom}`);
+    for (const a of tienne) if (!de(sienne, a)) l.push(`Don't buy ${a.nom}`);
     return l;
   },
 
@@ -87,11 +87,11 @@ const jugement = {
   },
   // Le bloc à afficher. voir : montre le combat avec l'équipe conseillée (facultatif).
   montrer(creer, j, voir) {
-    const p = (v) => Math.round(v * 100) + " %", gros = j.perte > 0.02, texte = ["brillant", "excellent"].includes(j.note) ? "Kregg n'a rien trouvé d'aussi bon." : !gros ? "Kregg n'a pas trouvé nettement mieux."
-      : `Tu laisses passer ${p(j.perte)} de chances de gagner le match. ` + (j.placement >= j.perte - 0.02 ? "Tes achats étaient bons : c'est le placement." : j.placement > 0.02 ? `Le placement compte pour ${p(j.placement)}, le reste vient des achats.` : "Le placement allait : ce sont les achats.");
+    const p = (v) => Math.round(v * 100) + "%", gros = j.perte > 0.02, texte = ["brillant", "excellent"].includes(j.note) ? "Kregg found nothing as good." : !gros ? "Kregg found nothing clearly better."
+      : `You give up a ${p(j.perte)} chance to win the match. ` + (j.placement >= j.perte - 0.02 ? "Your purchases were good: it's the placement." : j.placement > 0.02 ? `Placement accounts for ${p(j.placement)}, the rest comes from the purchases.` : "The placement was fine: it's the purchases.");
     return creer("div", { className: "jugement" }, creer("p", {}, jugement.rond(creer, j.note), creer("b", {}, PASTILLES[j.note][1]), creer("span", {}, texte)),
       ...(gros ? [creer("ul", {}, ...j.conseils.map((t) => creer("li", {}, t)))] : []), ...(gros && voir ? [voir(j.equipe)] : []),
-      creer("h4", {}, "Tes coups"), j.coups ? creer("ol", { className: "tes-coups" }, ...j.coups.map((c) => creer("li", {}, jugement.rond(creer, c.note), creer("span", {}, c.texte), creer("small", {}, PASTILLES[c.note][1]),
-        ...(c.mieux ? [creer("em", {}, `Mieux : ${c.mieux} (+${p(c.perte)})`)] : [])))) : creer("p", { className: "aide" }, "Kregg note chacun de tes coups..."));
+      creer("h4", {}, "Your moves"), j.coups ? creer("ol", { className: "tes-coups" }, ...j.coups.map((c) => creer("li", {}, jugement.rond(creer, c.note), creer("span", {}, coups.dire(c.texte)), creer("small", {}, PASTILLES[c.note][1]),
+        ...(c.mieux ? [creer("em", {}, `Better: ${c.mieux} (+${p(c.perte)})`)] : [])))) : creer("p", { className: "aide" }, "Kregg is rating each of your moves..."));
   },
 };

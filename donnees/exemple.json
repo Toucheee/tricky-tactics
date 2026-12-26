@@ -1,0 +1,210 @@
+{
+ "carte": "Marsh",
+ "toi": {
+  "unites": [
+   "Archer",
+   "Leafblower",
+   "Bucketeer",
+   "Farmer",
+   "Lobber",
+   "Hunter"
+  ],
+  "gears": [
+   "sun_dagger",
+   "frog_charm"
+  ],
+  "tiers": {
+   "Archer": [
+    1,
+    2,
+    3
+   ],
+   "Leafblower": [
+    1,
+    2,
+    3
+   ],
+   "Bucketeer": [
+    1,
+    2,
+    3
+   ],
+   "Farmer": [
+    1,
+    2,
+    3
+   ],
+   "Lobber": [
+    1,
+    2,
+    3
+   ],
+   "Hunter": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ "kregg": {
+  "unites": [
+   "Farmer",
+   "Frog Witch",
+   "Lobber",
+   "Slinger",
+   "Seedling",
+   "Hunter"
+  ],
+  "gears": [
+   "piranha",
+   "shell_sprout"
+  ],
+  "tiers": {
+   "Farmer": [
+    1,
+    2,
+    3
+   ],
+   "Frog Witch": [
+    1,
+    2,
+    3
+   ],
+   "Lobber": [
+    1,
+    2,
+    3
+   ],
+   "Slinger": [
+    1,
+    2,
+    3
+   ],
+   "Seedling": [
+    1,
+    2,
+    3
+   ],
+   "Hunter": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ "manches": [
+  {
+   "equipes": [
+    {
+     "nom": "Archer",
+     "camp": 0,
+     "x": 2,
+     "y": 7,
+     "tiers": [
+      1
+     ],
+     "gear": null
+    },
+    {
+     "nom": "Leafblower",
+     "camp": 0,
+     "x": 1,
+     "y": 7,
+     "tiers": [],
+     "gear": null
+    },
+    {
+     "nom": "Farmer",
+     "camp": 1,
+     "x": 1,
+     "y": 1,
+     "tiers": [],
+     "gear": null
+    },
+    {
+     "nom": "Frog Witch",
+     "camp": 1,
+     "x": 3,
+     "y": 0,
+     "tiers": [],
+     "gear": "shell_sprout"
+    }
+   ],
+   "gagnant": 1,
+   "coups_kregg": [
+    "Déplacer Farmer en 3b",
+    "Mettre Shell Sprout sur Frog Witch",
+    "Prêt"
+   ]
+  },
+  {
+   "equipes": [
+    {
+     "nom": "Archer",
+     "camp": 0,
+     "x": 2,
+     "y": 7,
+     "tiers": [
+      1
+     ],
+     "gear": null
+    },
+    {
+     "nom": "Leafblower",
+     "camp": 0,
+     "x": 1,
+     "y": 7,
+     "tiers": [
+      1
+     ],
+     "gear": null
+    },
+    {
+     "nom": "Hunter",
+     "camp": 0,
+     "x": 4,
+     "y": 6,
+     "tiers": [],
+     "gear": null
+    },
+    {
+     "nom": "Farmer",
+     "camp": 1,
+     "x": 1,
+     "y": 1,
+     "tiers": [
+      2,
+      3
+     ],
+     "gear": null
+    },
+    {
+     "nom": "Frog Witch",
+     "camp": 1,
+     "x": 3,
+     "y": 0,
+     "tiers": [],
+     "gear": "shell_sprout"
+    },
+    {
+     "nom": "Hunter",
+     "camp": 1,
+     "x": 2,
+     "y": 0,
+     "tiers": [],
+     "gear": "piranha"
+    }
+   ],
+   "gagnant": 1,
+   "coups_kregg": [
+    "Relancer les cartes",
+    "Poser Hunter en 4c",
+    "Améliorer Farmer en T2",
+    "Mettre Piranha sur Hunter",
+    "Relancer les cartes",
+    "Améliorer Farmer en T3",
+    "Prêt"
+   ]
+  }
+ ]
+}

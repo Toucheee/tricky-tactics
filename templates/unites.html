@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block titre %}Unités{% endblock %}
+{% block titre %}Units{% endblock %}
 {% block contenu %}
-<h1>Unités</h1>
+<h1>Units</h1>
 {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
 
 <div id="collection">
@@ -15,15 +15,15 @@
   {% endfor %}
 </div>
 
-<h2>Comparer</h2>
-<p class="aide">Stats de base. En vert : les PV gagnés à chaque amélioration. Marche : le temps pour avancer d'une case. Clique sur un titre pour trier.</p>
+<h2>Compare</h2>
+<p class="aide">Base stats. In green: the HP gained with each upgrade. Walk: the time to cross one tile. Click a title to sort.</p>
 <div class="defile">
 <table class="liste" id="unites">
   <tr>
     {% for cle, titre in colonnes.items() %}
-    <th><button type="button" class="tri explique" title="{{ aides[cle] }}. Clique pour trier.">{{ titre }}</button></th>
+    <th><button type="button" class="tri explique" title="{{ aides[cle] }}. Click to sort.">{{ titre }}</button></th>
     {% endfor %}
-    <th class="explique" title="Ce qu’elle fait sans amélioration">Passif</th>{% for t in (1, 2, 3) %}<th class="explique" title="L’amélioration T{{ t }}. Deux au maximum par unité">T{{ t }}</th>{% endfor %}
+    <th class="explique" title="What it does without any upgrade">Passive</th>{% for t in (1, 2, 3) %}<th class="explique" title="The T{{ t }} upgrade. Two at most per unit">T{{ t }}</th>{% endfor %}
   </tr>
   {% for u in unites %}
   <tr>
@@ -38,7 +38,7 @@
     <td class="n" data-v="{{ u.mana_max }}">{% if u.mana_max == 0 %}-{% elif u.mana_max is none %}?{% else %}{{ u.mana_depart|fr }}/{{ u.mana_max|fr }}{% endif %}</td>
     {% for cle, suffixe in [("passif", "-base"), ("t1", "-t1"), ("t2", "-t2"), ("t3", "-t3")] %}
     {% set icone = image("effets", u.nom, suffixe) %}
-    <td class="effet {{ cle }}"><div>{% if icone %}<img src="{{ icone }}" alt="" title="{{ u[cle ~ '_nom'] or '' }} : {{ u[cle]|fr }}" loading="lazy">{% endif %}<span>{{ u[cle]|effet }}{% if cle == "passif" and u.passif2 %} {{ u.passif2|effet }}{% endif %}</span></div></td>
+    <td class="effet {{ cle }}"><div>{% if icone %}<img src="{{ icone }}" alt="" title="{{ u[cle ~ '_nom'] or '' }}: {{ u[cle]|fr }}" loading="lazy">{% endif %}<span>{{ u[cle]|effet }}{% if cle == "passif" and u.passif2 %} {{ u.passif2|effet }}{% endif %}</span></div></td>
     {% endfor %}
   </tr>
   {% endfor %}
