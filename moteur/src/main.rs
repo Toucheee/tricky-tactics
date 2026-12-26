@@ -39,14 +39,7 @@ fn participant(texte: &str) -> Participant {
     for f in autres.split('+').filter(|f| !f.is_empty()) {
         cerveau.autres.push(Cerveau::lire(&nombres(f)).expect("cerveau illisible"));
     }
-    let reglages = morceaux.get(1).map(|t| {
-        let n: Vec<usize> = t.split(',').map(|v| v.parse().unwrap()).collect();
-        Reglages { adversaires: n[0], essais: n[1], mains: n[2], finalistes: *n.get(3).unwrap_or(&0), malins: *n.get(4).unwrap_or(&0), prevoit: n.get(5) == Some(&1),
-                   logique: n.get(6) == Some(&1), marge: *n.get(7).unwrap_or(&0) as f32 / 100.0, polit: n.get(8) == Some(&1),
-                   fort: *n.get(9).unwrap_or(&0), loin: *n.get(10).unwrap_or(&0),
-                   manches: *n.get(11).unwrap_or(&0), pense: *n.get(12).unwrap_or(&0),
-                   idees: *n.get(13).unwrap_or(&0) != 0 }
-    });
+    let reglages = morceaux.get(1).map(|t| Reglages::lire(t));
     Participant { cerveau, reglages, varie, relit }
 }
 
@@ -102,6 +95,9 @@ fn main() {
     let gaches = Mutex::new([[0usize; 4]; 2]);
     let fils = std::env::var("FILS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let (suivant, debut) = (AtomicUsize::new(0), Instant::now());
+    // SECONDES : après ce temps, il ne commence plus de match (ceux en cours se terminent).
+    let limite: f32 = std::env::var("SECONDES").ok().and_then(|v| v.parse().ok()).unwrap_or(f32::MAX);
+    let finis = AtomicUsize::new(0);
     let total = Mutex::new((0.0f32, 0usize, 0usize, 0usize));     // points de A, combats simulés, manches, leçons
     // Pour A : combats perdus, dont sauvés par la relecture, combats gagnés, dont gâchés par elle.
     let relus = Mutex::new([0usize; 4]);
@@ -115,7 +111,7 @@ fn main() {
         for _ in 0..fils {
             s.spawn(|| loop {
                 let n = suivant.fetch_add(1, Ordering::Relaxed);
-                if n >= matchs {
+                if n >= matchs || debut.elapsed().as_secs_f32() > limite {
                     return;
                 }
                 let mut h = Hasard(graine.wrapping_mul(1_000_003).wrapping_add(n as u64).wrapping_mul(0x9E37_79B9));
@@ -268,6 +264,7 @@ fn main() {
                     }
                     c[3] += combats_a as f64;
                 }
+                finis.fetch_add(1, Ordering::Relaxed);
                 let mut t = total.lock().unwrap();
                 t.0 += (p.note(camp_a) + 1.0) / 2.0;
                 t.1 += combats;
@@ -276,7 +273,7 @@ fn main() {
             });
         }
     });
-    let t = total.lock().unwrap();
+    let (t, matchs) = (total.lock().unwrap(), finis.load(Ordering::Relaxed).max(1));
     let secondes = debut.elapsed().as_secs_f32();
     if let Some(p) = &places {
         eprintln!("{:?}", p.lock().unwrap());

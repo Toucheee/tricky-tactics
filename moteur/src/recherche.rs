@@ -42,6 +42,25 @@ pub struct Reglages {
     /// Il essaie aussi, à partir de son meilleur plan, les idées du joueur : garder un Gear, une unité ou de l'énergie pour
     /// surprendre plus tard, et mettre une unité devant un Garden Gnome adverse. À utiliser avec « loin », qui voit la suite.
     pub idees: bool,
+    /// Avant de garder ses meilleurs achats, il essaie d'autres cases pour autant d'achats différents : un bon achat mal posé
+    /// au premier essai n'est plus oublié (Garden Gnome devant un Haymaker, Root Wizard à côté du Woodcarver...).
+    pub large: usize,
+    /// Combien de Kregg réfléchissent ensemble, chacun face à ses propres équipes imaginées (0 ou 1 = un seul). Dans le navigateur,
+    /// chacun a son cœur du processeur : l'attente ne change pas.
+    pub ensemble: usize,
+}
+
+impl Reglages {
+    /// Lit « 20,160,4,6,... » : les réglages dans l'ordre, les derniers sont facultatifs.
+    pub fn lire(texte: &str) -> Reglages {
+        let l: Vec<usize> = texte.split(',').map(|v| v.parse().unwrap()).collect();
+        let n = |i: usize| l.get(i).copied().unwrap_or(0);
+        Reglages {
+            adversaires: n(0), essais: n(1), mains: n(2), finalistes: n(3), malins: n(4), prevoit: n(5) == 1, logique: n(6) == 1,
+            marge: n(7) as f32 / 100.0, polit: n(8) == 1, fort: n(9), loin: n(10), manches: n(11), pense: n(12), idees: n(13) != 0,
+            large: n(14), ensemble: n(15),
+        }
+    }
 }
 
 /// Garden Gnome, dans la liste des unités (NOMS dans combat.rs).
@@ -636,6 +655,36 @@ impl<'a> Recherche<'a> {
         }).collect()
     }
 
+    /// D'autres cases pour les unités de la manche : en face de chaque ennemi déjà posé (son GO! part tout droit), à côté de chaque
+    /// allié, et quelques-unes au hasard.
+    fn autres_places(&self, base: &Partie, camp: usize, joueur: &Joueur, h: &mut Hasard) -> Vec<Joueur> {
+        let mut m = base.clone();
+        m.joueurs[camp] = *joueur;
+        let (libres, e) = (m.libres(camp), &joueur.equipe);
+        let mut l = Vec::new();
+        for i in (0..e.nombre).filter(|&i| e.pieces[i].neuve) {
+            let mut cases = 0u32;
+            for ennemi in base.joueurs[1 - camp].equipe.liste() {
+                // Une case de cette colonne, tirée au sort. Les camps se font face.
+                cases |= au_sort(libres & (0b00001_00001_00001_00001 << (4 - ennemi.case % 5)), h).map_or(0, |c| 1 << c);
+            }
+            for a in e.liste().iter().filter(|a| a.nom != e.pieces[i].nom) {
+                let cote = if a.case % 5 > 0 { 1 << (a.case - 1) } else { 0 } | if a.case % 5 < 4 { 1 << (a.case + 1) } else { 0 };
+                cases |= au_sort(libres & cote, h).map_or(0, |c| 1 << c);
+            }
+            for _ in 0..2 {
+                cases |= au_sort(libres, h).map_or(0, |c| 1 << c);
+            }
+            while let Some(c) = au_sort(cases, h) {
+                cases &= !(1 << c);
+                let mut j = *joueur;
+                j.equipe.pieces[i].case = c;
+                l.push(j);
+            }
+        }
+        l
+    }
+
     /// La meilleure façon trouvée de jouer les cartes en main.
     pub fn chercher(&mut self, base: &Partie, camp: usize, adversaires: &[Adverse], essais: usize, h: &mut Hasard) -> Plan {
         let total = adversaires.len();
@@ -661,6 +710,33 @@ impl<'a> Recherche<'a> {
         }
         let trier = |l: &mut Vec<Plan>| l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
         trier(&mut plans);
+        // Les essais déjà faits : refaire le même donnerait la même note.
+        let mut deja: Vec<Joueur> = plans.iter().map(|p| p.joueur).collect();
+        if self.reglages.large > 0 {
+            let mut achats: Vec<Plan> = Vec::new();
+            for p in &plans {
+                if achats.len() < self.reglages.large && !achats.iter().any(|v| memes_achats(&v.joueur, &p.joueur)) {
+                    achats.push(p.clone());
+                }
+            }
+            for p in achats {
+                let mut ici = p;
+                for joueur in self.autres_places(base, camp, &ici.joueur, h) {
+                    if deja.contains(&joueur) {
+                        continue;
+                    }
+                    deja.push(joueur);
+                    let mut essai = plan(joueur);
+                    self.noter(base, camp, &mut essai, adversaires, court);
+                    if essai.moyenne() > ici.moyenne() {
+                        ici = essai;
+                    }
+                }
+                plans.push(ici);
+            }
+            trier(&mut plans);
+            plans.dedup_by(|a, b| a.joueur == b.joueur);
+        }
         self.vus.clear();
         for p in &plans {
             if !self.vus.iter().any(|v| memes_achats(&v.joueur, &p.joueur)) {
@@ -723,9 +799,10 @@ impl<'a> Recherche<'a> {
                     _ => bouger(&mut m, camp, h),
                 }
             }
-            if m.joueurs[camp] == plans[k].joueur {
+            if m.joueurs[camp] == plans[k].joueur || deja.contains(&m.joueurs[camp]) {
                 continue;
             }
+            deja.push(m.joueurs[camp]);
             let mut essai = plan(m.joueurs[camp]);
             self.noter(base, camp, &mut essai, adversaires, court);
             let avant: f32 = plans[k].notes[..court].iter().sum();
@@ -1018,6 +1095,9 @@ impl<'a> Recherche<'a> {
 
     /// Toute la manche. Joue vraiment dans p, et rend les étapes.
     pub fn tour(&mut self, p: &mut Partie, camp: usize, h: &mut Hasard) -> Vec<Etape> {
+        if self.reglages.ensemble > 1 {
+            return self.tour_ensemble(p, camp, h);
+        }
         let mut etapes = Vec::new();
         let depart = sans_secret(p, self.r, camp);
         let adversaires = self.imaginer(&depart, camp, h);
@@ -1140,6 +1220,224 @@ impl<'a> Recherche<'a> {
             p.joueurs[camp] = choix;
             if !relance {
                 self.combats += self.chez_lui.take();
+                return etapes;
+            }
+            p.relancer(camp, h);
+        }
+    }
+}
+
+/// Les équipes qu'un Kregg imagine pour toute la manche.
+pub struct Imaginees {
+    adversaires: Vec<Adverse>,
+    neufs: Vec<Adverse>,
+}
+
+/// Ce qu'un Kregg propose aux autres : ses meilleurs plans, et ce que gagnerait une relance (avant, puis après ses achats).
+pub struct Proposition {
+    pub plans: Vec<Joueur>,
+    pub relancer: f32,
+    pub acheter_puis_relancer: f32,
+}
+
+/// Ils relancent si, en moyenne, ils espèrent au moins ça de plus (la note va de -1 à 1).
+const RELANCER_SI: f32 = 0.005;
+/// Plans proposés par chacun.
+const PROPOSES: usize = 3;
+/// Avec « loin » : les plans départagés en jouant la suite, et les idées du joueur ajoutées au plus.
+const DEPARTAGES: usize = 5;
+const IDEES: usize = 8;
+/// Combien de fois ils relisent ensemble les cases du plan choisi.
+const RELECTURES: usize = 2;
+
+/// Un Kregg parmi d'autres, dans le navigateur : ce qu'il garde en mémoire pendant la manche (voir « ensemble » dans lib.rs).
+pub struct Equipier {
+    pub p: Partie,
+    pub en_face: Imaginees,
+    pub reglages: Reglages,
+    /// Le même hasard chez tous, pour qu'une relance leur donne les mêmes cartes ; et le sien.
+    pub commun: Hasard,
+    pub hasard: Hasard,
+    pub combats: usize,
+}
+impl Equipier {
+    pub fn base(&self, r: &Regles, camp: usize) -> Partie {
+        Partie { deplacements: [0; 2], quittees: [[0; 6]; 2], ..sans_secret(&self.p, r, camp) }
+    }
+}
+
+/// Tous notent chaque plan. Rend les plans du meilleur au moins bon.
+fn voter(eux: &mut [(Recherche, Imaginees)], base: &Partie, camp: usize, plans: &[Joueur]) -> Vec<(Joueur, f32)> {
+    let (mut notes, combien) = (plans.iter().map(|j| (*j, 0.0)).collect::<Vec<(Joueur, f32)>>(), eux.len() as f32);
+    for (c, l) in eux {
+        for (n, v) in notes.iter_mut().zip(c.noter_plans(base, camp, l, plans)) {
+            n.1 += v / combien;
+        }
+    }
+    notes.sort_by(|a, b| b.1.total_cmp(&a.1));
+    notes
+}
+
+/// Plusieurs Kregg réfléchissent ensemble. Chacun cherche face à ses propres équipes imaginées, puis tous notent les plans de tous :
+/// un plan qui a eu de la chance chez l'un est démasqué par les autres.
+impl Recherche<'_> {
+    pub fn preparer(&mut self, depart: &Partie, camp: usize, h: &mut Hasard) -> Imaginees {
+        let l = Imaginees { adversaires: self.imaginer(depart, camp, h), neufs: self.imaginer(depart, camp, h) };
+        if self.reglages.malins > 1 {
+            self.combats += (l.adversaires.len() + l.neufs.len()) * self.reglages.malins * 8;
+        }
+        self.combats += self.chez_lui.take();
+        l
+    }
+
+    /// Un Kregg cherche seul ses meilleurs plans pour cette main.
+    pub fn proposer(&mut self, base: &Partie, camp: usize, en_face: &Imaginees, h: &mut Hasard) -> Proposition {
+        self.chercher(base, camp, &en_face.adversaires, self.reglages.essais, h);
+        let mut l = std::mem::take(&mut self.solides);
+        l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+        l.dedup_by(|a, b| a.joueur == b.joueur);
+        l.truncate(self.reglages.finalistes.max(1));
+        for p in &mut l {
+            let mut essai = Plan { joueur: p.joueur, notes: Vec::with_capacity(en_face.neufs.len()) };
+            self.noter(base, camp, &mut essai, &en_face.neufs, en_face.neufs.len());
+            p.notes.extend(essai.notes);
+        }
+        l.sort_by(|a, b| b.moyenne().total_cmp(&a.moyenne()));
+        let mut sortie = Proposition { plans: l.iter().take(PROPOSES).map(|p| p.joueur).collect(), relancer: -9.0, acheter_puis_relancer: -9.0 };
+        let meilleur = &l[0];
+        // Et sa meilleure idée avec d'autres achats, pour la comparer.
+        sortie.plans.extend(self.vus.iter().find(|v| !memes_achats(&v.joueur, &meilleur.joueur)).map(|v| v.joueur));
+        if base.joueurs[camp].relances > 0 && self.reglages.mains > 0 {
+            let quelques = &en_face.adversaires[..(en_face.adversaires.len() / 2).max(2).min(en_face.adversaires.len())];
+            let ici = meilleur.notes[..quelques.len()].iter().sum::<f32>() / quelques.len() as f32;
+            let mut sans = Plan { joueur: meilleur.joueur, notes: Vec::new() };
+            sans.joueur.relances -= 1;
+            self.noter(base, camp, &mut sans, quelques, quelques.len());
+            let prix = (ici - sans.moyenne()).max(0.0);
+            for (apres, j) in [(false, base.joueurs[camp]), (true, meilleur.joueur)] {
+                if j.energie < 2 || (apres && j.energie == base.joueurs[camp].energie) {
+                    continue;
+                }
+                let mains: Vec<f32> = (0..self.reglages.mains).map(|_| {
+                    let mut m = base.clone();
+                    m.joueurs[camp] = j;
+                    m.relancer(camp, h);
+                    self.chercher(&m, camp, quelques, self.reglages.essais / 5, h).moyenne()
+                }).collect();
+                let n = mains.len() as f32;
+                let mut espoir = mains.iter().sum::<f32>() / n;
+                for _ in 1..j.relances {
+                    espoir = mains.iter().map(|&v| v.max(espoir - prix)).sum::<f32>() / n;
+                }
+                *(if apres { &mut sortie.acheter_puis_relancer } else { &mut sortie.relancer }) = espoir - ici;
+            }
+        }
+        sortie
+    }
+
+    /// La note de chaque plan, face aux équipes de ce Kregg.
+    pub fn noter_plans(&mut self, base: &Partie, camp: usize, en_face: &Imaginees, plans: &[Joueur]) -> Vec<f32> {
+        plans.iter().map(|&joueur| {
+            let (mut a, mut b) = (Plan { joueur, notes: Vec::new() }, Plan { joueur, notes: Vec::new() });
+            self.noter(base, camp, &mut a, &en_face.adversaires, en_face.adversaires.len());
+            self.noter(base, camp, &mut b, &en_face.neufs, en_face.neufs.len());
+            (a.moyenne() + b.moyenne()) / 2.0
+        }).collect()
+    }
+
+    /// Les idées du joueur, à partir de ce plan : garder un Gear, dépenser moins, se mettre devant un Garden Gnome.
+    pub fn proposer_idees(&self, base: &Partie, camp: usize, joueur: &Joueur, h: &mut Hasard) -> Vec<Joueur> {
+        let mut l = if self.reglages.idees { self.idees(base, camp, joueur, h) } else { Vec::new() };
+        l.truncate(IDEES);
+        l
+    }
+
+    /// Ce que chaque plan vaut plus tard : ce Kregg joue la suite, avec le même hasard pour tous les plans.
+    pub fn noter_la_suite(&mut self, base: &Partie, camp: usize, en_face: &Imaginees, plans: &[Joueur], h: &mut Hasard) -> Vec<f32> {
+        let graine = h.suivant();
+        plans.iter().map(|j| self.voir_plus_loin(base, camp, j, &en_face.neufs, graine)).collect()
+    }
+
+    /// Une meilleure case pour cette unité de la manche, d'après ce Kregg.
+    pub fn replacer(&mut self, base: &Partie, camp: usize, en_face: &Imaginees, joueur: &Joueur, place: usize) -> Option<Joueur> {
+        let tri = &en_face.neufs[..(en_face.neufs.len() / 2).max(1)];
+        self.mieux_case(base, camp, joueur, place, tri, &en_face.adversaires, 0.0).map(|(j, _)| j)
+    }
+
+    /// Le tour en entier, à plusieurs. Dans le navigateur, jouer.js fait la même chose avec un Kregg par cœur.
+    fn tour_ensemble(&mut self, p: &mut Partie, camp: usize, h: &mut Hasard) -> Vec<Etape> {
+        let mut etapes = Vec::new();
+        let depart = sans_secret(p, self.r, camp);
+        let mut eux: Vec<(Recherche, Imaginees)> = (0..self.reglages.ensemble).map(|_| {
+            let mut c = Recherche::new(self.r, self.cerveau, self.reglages);
+            let l = c.preparer(&depart, camp, h);
+            (c, l)
+        }).collect();
+        loop {
+            let base = Partie { deplacements: [0; 2], quittees: [[0; 6]; 2], ..sans_secret(p, self.r, camp) };
+            let avis: Vec<Proposition> = eux.iter_mut().map(|(c, l)| c.proposer(&base, camp, l, h)).collect();
+            let mut plans: Vec<Joueur> = Vec::new();
+            for j in avis.iter().flat_map(|a| &a.plans) {
+                if !plans.contains(j) {
+                    plans.push(*j);
+                }
+            }
+            let mut notes = voter(&mut eux, &base, camp, &plans);
+            if self.reglages.loin > 0 {
+                // Les meilleurs, et les idées du joueur, départagés en jouant aussi la suite.
+                let mut l: Vec<Joueur> = notes.iter().take(DEPARTAGES).map(|n| n.0).collect();
+                l.extend(eux[0].0.proposer_idees(&base, camp, &notes[0].0, h).into_iter().filter(|j| !plans.contains(j)));
+                let mut fins = voter(&mut eux, &base, camp, &l);
+                let l: Vec<Joueur> = fins.iter().map(|f| f.0).collect();
+                let combien = eux.len() as f32;
+                let mut suite = vec![0.0; l.len()];
+                for (c, imaginees) in &mut eux {
+                    for (s, v) in suite.iter_mut().zip(c.noter_la_suite(&base, camp, imaginees, &l, h)) {
+                        *s += v / combien;
+                    }
+                }
+                let mut ordre: Vec<usize> = (0..l.len()).collect();
+                ordre.sort_by(|&a, &b| (fins[b].1 + suite[b]).total_cmp(&(fins[a].1 + suite[a])));
+                fins = ordre.iter().map(|&i| fins[i]).collect();
+                fins.extend(notes.into_iter().filter(|n| !l.contains(&n.0)));
+                notes = fins;
+            }
+            let (mut choix, mut valeur) = notes[0];
+            let moyenne = |f: &dyn Fn(&Proposition) -> f32| avis.iter().map(f).sum::<f32>() / avis.len() as f32;
+            let (avant, apres) = (moyenne(&|a| a.relancer), moyenne(&|a| a.acheter_puis_relancer));
+            let relance = avant.max(apres) > RELANCER_SI;
+            if relance {
+                choix = if avant >= apres { base.joueurs[camp] } else { choix };
+                valeur += avant.max(apres);
+            } else {
+                for _ in 0..RELECTURES {
+                    let mut l = vec![choix];
+                    let places: Vec<usize> = (0..choix.equipe.nombre).filter(|&i| choix.equipe.pieces[i].neuve).collect();
+                    for (n, (c, imaginees)) in eux.iter_mut().enumerate() {
+                        if let Some(j) = places.get(n % places.len().max(1)).and_then(|&i| c.replacer(&base, camp, imaginees, &choix, i)) {
+                            if !l.contains(&j) {
+                                l.push(j);
+                            }
+                        }
+                    }
+                    let mieux = voter(&mut eux, &base, camp, &l)[0];
+                    if mieux.0 == choix {
+                        break;
+                    }
+                    (choix, valeur) = mieux;
+                }
+            }
+            // Pour montrer ce qu'ils ont comparé : le choix, puis les meilleurs plans avec d'autres achats.
+            let mut compares = vec![if relance { notes[0] } else { (choix, valeur) }];
+            for (j, v) in notes {
+                if compares.len() < 4 && !compares.iter().any(|(c, _)| memes_achats(c, &j)) {
+                    compares.push((j, v));
+                }
+            }
+            etapes.push(Etape { avant: base.clone(), apres: choix, relance, valeur, compares });
+            p.joueurs[camp] = choix;
+            if !relance {
+                self.combats += eux.iter().map(|(c, _)| c.combats).sum::<usize>();
                 return etapes;
             }
             p.relancer(camp, h);

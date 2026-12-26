@@ -19,7 +19,7 @@
     };
     return (genre, contenu = {}) => new Promise((ok, non) => { attentes[++numero] = { ok, non }; ouvrier.postMessage({ genre, numero, ...contenu }); });
   }
-  const demander = ouvrir("moteur-match.js"), demanderKregg = ouvrir("cerveau-match.js");
+  const demander = ouvrir("moteur-match.js"), demanderKregg = kreggs(ouvrir);
 
   let pensee = null;       // ce que Kregg prépare pour cette manche
   // Dans son bandeau : un rond qui tourne tant qu'il réfléchit, puis une coche. vide : rien.
@@ -33,10 +33,13 @@
   function penser(situation) {
     const moi = pensee = {}, fini = () => { if (pensee === moi) tourDeKregg("fini"); };
     tourDeKregg("reflechit");
-    // D'abord une réponse rapide. Si l'appareil est assez puissant, il reprend ensuite plus longtemps.
+    // D'abord une réponse rapide. Si l'appareil est assez puissant, il reprend ensuite plus longtemps, puis encore tant que tu fais tes achats.
+    const utile = () => pensee === moi && !moi.joue;
+    const plus = (genre) => demanderKregg("reflechir", { situation, reglages: PAGE.reflexion[genre], utile }).then((r) => { if (r && utile()) moi.plan = r; });
+    const rapide = () => moi.plan.duree < PAGE.reflexion.limite && utile();
     moi.vite = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.vite });
-    moi.vite.then((r) => { moi.plan = r; if (r.duree < PAGE.reflexion.limite && pensee === moi) return moi.longue = demanderKregg("reflechir", { situation, reglages: PAGE.reflexion.longue }).then((l) => { moi.plan = l; }); })
-      .then(fini).catch((erreur) => { if (pensee === moi) tourDeKregg(); console.error(erreur); });
+    moi.vite.then((r) => { moi.plan = r; if (rapide()) return moi.longue = plus("longue"); })
+      .then(() => { fini(); if (demanderKregg.combien > 1 && rapide()) return plus("encore"); }).catch((erreur) => { if (pensee === moi) tourDeKregg(); console.error(erreur); });
     return moi;
   }
   const attendre = (secondes) => new Promise((ok) => setTimeout(ok, secondes * 1000));
@@ -368,6 +371,7 @@
     try {
       await pensee.vite;
       await Promise.race([pensee.longue, attendre(PAGE.reflexion.patience)]);
+      pensee.joue = true;
       r = await demander("combattre", { plan: pensee.plan });
     }
     catch (erreur) { message("Le calcul a échoué. Recharge la page.", true); console.error(erreur); return; }

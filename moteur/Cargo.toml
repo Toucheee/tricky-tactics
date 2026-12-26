@@ -15,6 +15,14 @@ path = "src/main.rs"
 name = "essais"
 path = "src/essais.rs"
 
+[[bin]]
+name = "punir"
+path = "src/punir.rs"
+
+[[bin]]
+name = "scenes"
+path = "src/scenes.rs"
+
 [profile.release]
 opt-level = 3
 lto = true

@@ -95,11 +95,18 @@ const ORDRES = {
   },
   // plus : finalistes, adversaires malins, prévoit, logique, marge, dernier regard, adversaire qui réfléchit, puis les manches d'avance (voir « regler » dans moteur/src/lib.rs).
   reflechir({ situation, reglages: [adversaires, essais, mains, ...plus] }) {
-    rust.regler(ia, ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => plus[i] || 0));
+    rust.regler(ia, ...Array.from({ length: 13 }, (_, i) => plus[i] || 0));
     const debut = performance.now(), graine = Math.floor(Math.random() * 2 ** 31);
     const n = rust.reflechir(ia, ranger(Int32Array, situation), situation.length, adversaires, essais, mains, graine, sortie, PLACE);
     if (n > PLACE) throw new Error("réponse trop longue");
     return { reponse: [...new Int32Array(rust.memory.buffer, sortie, n)], duree: (performance.now() - debut) / 1000 };
+  },
+  // Un ordre quand plusieurs Kregg réfléchissent ensemble (voir ensemble.js, et « ensemble » dans moteur/src/lib.rs).
+  ensemble({ ordre, nombres, plus }) {
+    if (ordre === 0) rust.regler(ia, ...Array.from({ length: 13 }, (_, i) => plus[i] || 0));
+    const n = rust.ensemble(ia, ordre, ranger(Int32Array, nombres), nombres.length, sortie, PLACE);
+    if (n > PLACE) throw new Error("réponse trop longue");
+    return [...new Int32Array(rust.memory.buffer, sortie, n)];
   },
 };
 

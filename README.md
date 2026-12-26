@@ -132,6 +132,8 @@ Ce qu'on peut faire :
 | `ia/examen.py` | Son examen : rejouer les manches de tes vrais matchs |
 | `ia/partie.py`, `static/moteur-match.js` | Les règles du match contre lui, dans le navigateur |
 | `static/cerveau-match.js`, `static/ia/moteur.wasm`, `static/ia/cerveau.bin` | Kregg qui réfléchit, dans le navigateur |
+| `static/ensemble.js` | Plusieurs Kregg réfléchissent ensemble, un par cœur du processeur, et choisissent à la moyenne de leurs notes |
+| `moteur/src/punir.rs`, `moteur/src/scenes.rs` | Deux mesures : combien il perd si l'adversaire connaît son plan, et s'il trouve un combo donné (Woodcarver + Root Wizard, Gnome contre Haymaker) |
 | `static/avant-match.js`, `static/jouer.js`, `static/modele-decks.js` | L'écran d'avant-match, le match, et le choix des decks |
 | `ia/tests_ia.py`, `ia/comparer_match.py`, `moteur/comparer.py` | Ses vérifications, et Rust comparé à Python |
 
@@ -176,7 +178,20 @@ cherche l'unité qui sert le moins, et essaie toutes les cases avant de finir.
 | Réponse rapide | 55 % (± 3) | 960 |
 | Réponse longue | 60 % (± 7) | 240 |
 
-Il perd aussi moins de matchs qu'il croyait gagnés (23 % contre 36 %), et moins d'unités sont mal placées (1 % contre 9 %).
+Depuis le 26/12/2026, un Kregg par cœur du processeur réfléchit (six au plus), chacun face à ses propres équipes imaginées, puis tous
+notent les plans de tous. Dans sa longue réflexion, trois adversaires imaginés sur quatre réfléchissent aussi, et les meilleurs plans sont
+départagés en jouant la manche suivante. Le moteur simule aussi les combats presque deux fois plus vite, avec les mêmes résultats.
+
+| La réflexion du 26/12 contre celle du 24/12, 12 fils | Matchs gagnés | Matchs mesurés |
+|---|---|---|
+| Longue contre longue (la vraie comparaison : même attente) | 60 % (± 6) | 310 |
+| Longue contre rapide | 68 % (± 8) | 151 |
+| Rapide contre rapide | 61 % (± 5) | 397 |
+
+Essayé le même jour sans gain : des adversaires qui cherchent à contrer son plan, bloquer les améliorations qui ne servent pas, les deux
+camps imaginés qui se répondent plusieurs fois (51 %), et six Kregg avec seulement plus de calcul (54 % ± 7, longue contre longue).
+
+Le 24/12, il perdait aussi moins de matchs qu'il croyait gagnés (23 % contre 36 %), et moins d'unités sont mal placées (1 % contre 9 %).
 Son juge a aussi réappris sur les matchs de la nuit : 53 % (± 2) contre l'ancien juge, sur 2 880 matchs.
 Pour savoir ce qu'il lui reste à apprendre, `REJEU=40` dans l'arène rejoue 40 fois la suite d'une même situation : ses avis
 s'écartent encore d'environ 16 points des vraies chances.

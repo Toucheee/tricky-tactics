@@ -20,7 +20,7 @@ import combat
 import exporter
 import moteur
 import stockage
-from app import app, bulles, colorer_effet, image, lire_entrainement, lire_ia, menu, recherche
+from app import REFLEXION, app, bulles, colorer_effet, image, lire_entrainement, lire_ia, menu, recherche
 from match import Match
 from champs import CHAMPS_TRICKSTER, SECTIONS, TERRAINS, TRICKSTERS
 from plateau import COLONNES, LIGNES, a_portee, dessiner_portee
@@ -1924,7 +1924,8 @@ class TestPartieContreIA(unittest.TestCase):
                 tirage["carte"] = stockage.lire_json("cartes.json", {})[("Delta", "Beaver Hideout")[graine]]
             self.depart.update(tirage)
             ia.nouveau_match(tirage["carte"], tirage["decks"])
-            ia.regler(*((4, 3, 1, 1, 0, 1) if graine % 2 else ()))   # une fois sur deux, avec toute sa logique
+            # Vite, puis avec toute sa logique, puis à trois Kregg ensemble.
+            ia.regler(*((), (4, 3, 1, 1, 0, 1), (4, 1, 1, 1, 0, 0, 6, 0, 0, 0, 0, 4, 3))[graine % 3])
             a, b = ia.choisir_depart(graine)
             self.assertLessEqual(sum(self.depart["couts"][tirage["decks"][1]["unites"][i]] for i in (a, b)), 7)
             etat = json.loads(partie.nouvelle(json.dumps({**self.depart, "graine": graine})))
@@ -2122,6 +2123,49 @@ class TestPartieContreIA(unittest.TestCase):
         self.assertAlmostEqual(farmer["attaque"], 1 / 2.2)                 # Sun Dagger : +120 % de vitesse
         self.assertEqual((lobber["pv"], lobber["gagnes"], lobber["portee"]), (14, 6, 99))
         self.assertEqual(len(etat["fiches_adverses"]), len(etat["adverses"]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node n'est pas installé")
+    def test_plusieurs_kreggs_dans_la_page(self):
+        """static/ensemble.js, avec trois programmes comme dans la page : son plan suit les vraies règles, et une réponse devenue inutile s'arrête."""
+        code = """const fs = require("fs"), vm = require("vm"), d = JSON.parse(fs.readFileSync(0, "utf8")), lire = (nom) => fs.readFileSync(d.static + nom, "utf8");
+            function ouvrir(fichier) {
+              const attentes = {}, page = vm.createContext({ performance, WebAssembly, fetch: async (a) => ({ ok: true, arrayBuffer: async () => Uint8Array.from(fs.readFileSync(a)).buffer }),
+                postMessage: (r) => attentes[r.numero][r.erreur ? 1 : 0](r.erreur ? new Error(r.erreur) : r.resultat) });
+              let numero = 0;
+              vm.runInContext(lire(fichier), page);
+              return (genre, contenu = {}) => new Promise((ok, non) => { attentes[++numero] = [ok, non]; page.onmessage({ data: { genre, numero, ...structuredClone(contenu) } }); });
+            }
+            const page = vm.createContext({ window: {}, performance, navigator: { hardwareConcurrency: 6 } });
+            vm.runInContext(lire("ensemble.js"), page);
+            (async () => {
+              const k = page.window.kreggs(ouvrir);
+              await k("charger", { cerveau: d.static + "ia/cerveau.bin", moteur: d.static + "ia/moteur.wasm", regles: d.regles });
+              await k("prendre", { ...d.match, camp: 1 });
+              const r = [];
+              for (const situation of d.situations) r.push((await k("reflechir", { situation, reglages: d.reglages })).reponse);
+              console.log(JSON.stringify({ combien: k.combien, inutile: await k("reflechir", { situation: d.situations[0], reglages: d.reglages, utile: () => false }), reponses: r }));
+            })().catch((e) => { console.error(e); process.exit(1); });"""
+        partie, reflexion = self.partie, self.partie.reflexion
+        toi, lui = self.depart["decks"]
+        numeros = lambda deck: [moteur.NOMS.index(nom) for nom in deck["unites"]] + [moteur.GEARS.index(g) for g in deck["gears"]]
+        regles = moteur.regles(self.depart["stats"], self.depart["couts"], self.depart["carte"], toi) + [self.depart["couts"][nom] for nom in moteur.NOMS[:24]]
+        positions = []
+        for graine in range(4):
+            partie.nouvelle(json.dumps({**self.depart, "graine": graine}))
+            partie.m.joueurs[1].energie = 7                           # assez pour avoir le choix
+            positions.append((partie.m.copie(), json.loads(partie.situation())))
+        demande = {"static": str(Path(__file__).parent / "static") + "/", "regles": regles, "situations": [s for _, s in positions], "reglages": [6, 40] + REFLEXION["longue"][2:],
+                   "match": {"carte": "".join("".join(ligne) for ligne in self.depart["carte"]), "toi": numeros(toi), "kregg": numeros(lui), "bloques": [0] * 6}}
+        r = json.loads(subprocess.run(["node", "-e", code], input=json.dumps(demande), capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual((r["combien"], r["inutile"]), (3, None))
+        for (m, _), reponse in zip(positions, r["reponses"]):
+            etapes = reflexion.lire_etapes(reponse, lui)
+            self.assertGreater(len(etapes[-1]["compares"]), 1)
+            for etape in etapes:
+                if m.joueurs[1].relances > etape["avant"]["relances"]:      # après une relance
+                    m.joueurs[1].relances -= 1
+                    m.joueurs[1].main = list(etape["avant"]["main"])
+                self.verifier_plan(m, 1, etape)
 
     @unittest.skipUnless(moteur.pret, "moteur Rust pas fabriqué")
     def test_kregg_ne_connait_pas_ton_deck(self):

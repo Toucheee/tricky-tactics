@@ -228,8 +228,11 @@ def simulateur():
 
 # Combien Kregg réfléchit dans /jouer : équipes adverses imaginées, plans essayés, relances imaginées. Puis sa logique :
 # plans revérifiés à la fin, équipes comparées pour garder la plus forte, prévoit ses relances, cherche l'unité inutile,
-# marge en plus, et essaie toutes les cases à la fin (voir « regler » dans moteur/src/lib.rs).
-REFLEXION = {"vite": [20, 160, 4, 6, 3, 1, 1, 0, 1], "longue": [40, 320, 5, 6, 3, 1, 1, 0, 1],
+# marge en plus, et essaie toutes les cases à la fin. Puis : essais de l'adversaire imaginé quand il réfléchit aussi, fois où il joue
+# la suite, manches de plus, plans essayés dans ces manches, idées du joueur, achats différents dont il essaie d'autres cases
+# (voir « regler » dans moteur/src/lib.rs). Un Kregg par cœur du processeur réfléchit ainsi, et ils choisissent ensemble (static/ensemble.js).
+REFLEXION = {"vite": [20, 160, 4, 6, 3, 1, 1, 0, 1, 0, 0, 0, 0, 0, 8], "longue": [20, 160, 4, 6, 1, 1, 1, 0, 1, 16, 2, 1, 0, 1, 8],
+             "encore": [40, 320, 5, 6, 1, 1, 1, 0, 1, 16, 2, 1, 0, 1, 8],     # tant que tu fais tes achats
              "juger": [32, 240, 200],     # pour noter tes manches : équipes imaginées, plans essayés, équipes neuves
              "coups": [32, 40, 10, 300],     # pour noter chaque coup : équipes imaginées, plans essayés après une relance, mains imaginées, équipes neuves
              "limite": 6, "patience": 5}     # secondes : au-delà, pas de longue réflexion ; et l'attente au plus après « Combat ! »

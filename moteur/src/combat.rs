@@ -23,7 +23,7 @@ const JAMAIS: i64 = 1_000_000_000;
 const CASES_PAR_COUP: i64 = 2;
 const GENE: f64 = 0.25;
 const GENE_IMMOBILE: f64 = 0.8125; // exact en binaire : les égalités sont les mêmes en Python
-const DETOUR: i64 = 17; // GENE + GENE_IMMOBILE, en seizièmes de pas
+const DETOUR: u16 = 17; // GENE + GENE_IMMOBILE, en seizièmes de pas
 const GENE_BLOQUEE: f64 = 30.0;
 const RETOUR: f64 = 4.0;
 const VU_APRES: i64 = 175;
@@ -183,9 +183,24 @@ fn masque(voulue: impl Fn(Case) -> bool) -> u64 {
 fn losange(centre: Case, rayon: i32) -> u64 {
     masque(|c| ecart(c, centre) <= rayon)
 }
+#[inline]
 fn carre(centre: Case) -> u64 {
-    masque(|c| autour(c, centre) <= 1)
+    if dedans(centre) { CARRES[num(centre)] } else { masque(|c| autour(c, centre) <= 1) }
 }
+/// Les cases de chaque carré, calculées une fois pour toutes.
+const CARRES: [u64; CASES] = {
+    let mut l = [0; CASES];
+    let mut n = 0;
+    while n < CASES * CASES {
+        let (a, b) = (n / CASES, n % CASES);
+        let (dx, dy) = ((a / 8) as i32 - (b / 8) as i32, (a % 8) as i32 - (b % 8) as i32);
+        if dx * dx <= 1 && dy * dy <= 1 {
+            l[a] |= 1 << b;
+        }
+        n += 1;
+    }
+    l
+};
 /// Les numéros des cases d'un masque, dans l'ordre (colonne puis ligne).
 fn dans(mut m: u64) -> impl Iterator<Item = usize> {
     std::iter::from_fn(move || {
@@ -221,6 +236,80 @@ fn bloque_vue(l: u8) -> bool {
 fn au_pas(instant: f64) -> i64 {
     ((instant + 0.5) as i64).div_euclid(PAS) * PAS
 }
+
+/// Une petite liste d'unités, sans réserver de mémoire : on en fait des centaines par combat. 40 cases, donc 40 unités en vie au plus.
+#[derive(Clone, Copy)]
+struct Liste {
+    n: usize,
+    v: [usize; CASES],
+}
+impl Liste {
+    fn trier(voulues: impl Iterator<Item = usize>) -> Liste {
+        let mut l = Liste { n: 0, v: [0; CASES] };
+        voulues.for_each(|u| l.push(u));
+        l
+    }
+    #[inline]
+    fn push(&mut self, u: usize) {
+        self.v[self.n] = u;
+        self.n += 1;
+    }
+    fn retain(&mut self, garder: impl Fn(&usize) -> bool) {
+        let mut n = 0;
+        for i in 0..self.n {
+            if garder(&self.v[i]) {
+                self.v[n] = self.v[i];
+                n += 1;
+            }
+        }
+        self.n = n;
+    }
+}
+impl std::ops::Deref for Liste {
+    type Target = [usize];
+    #[inline]
+    fn deref(&self) -> &[usize] {
+        &self.v[..self.n]
+    }
+}
+impl std::ops::DerefMut for Liste {
+    fn deref_mut(&mut self) -> &mut [usize] {
+        &mut self.v[..self.n]
+    }
+}
+impl IntoIterator for Liste {
+    type Item = usize;
+    type IntoIter = std::iter::Take<std::array::IntoIter<usize, CASES>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.v.into_iter().take(self.n)
+    }
+}
+
+/// Pas de chemin (et rien ne peut coûter plus cher).
+const LOIN: u16 = u16::MAX;
+/// Une colonne de huit cases : le processeur les calcule d'un coup.
+type Colonne = [u16; 8];
+#[inline]
+fn en_colonnes(v: &[u16; CASES]) -> [Colonne; 5] {
+    std::array::from_fn(|x| std::array::from_fn(|y| v[x * 8 + y]))
+}
+/// Le moins cher des quatre voisins, pour les huit cases de la colonne x.
+#[inline]
+fn voisins(g: &[Colonne; 5], x: usize) -> Colonne {
+    let c = &g[x];
+    let haut = [LOIN, c[0], c[1], c[2], c[3], c[4], c[5], c[6]];
+    let bas = [c[1], c[2], c[3], c[4], c[5], c[6], c[7], LOIN];
+    let mut v: Colonne = std::array::from_fn(|y| haut[y].min(bas[y]));
+    if x > 0 {
+        v = std::array::from_fn(|y| v[y].min(g[x - 1][y]));
+    }
+    if x < 4 {
+        v = std::array::from_fn(|y| v[y].min(g[x + 1][y]));
+    }
+    v
+}
+/// Les colonnes, de la plus proche de x à la plus loin : le chemin s'étend dans cet ordre.
+const ORDRE: [[usize; 5]; 5] = [[0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [2, 1, 3, 0, 4], [3, 4, 2, 1, 0], [4, 3, 2, 1, 0]];
 
 /// Les chiffres d'une unité, tels qu'affichés dans le jeu.
 #[derive(Clone, Copy, Default)]
@@ -468,7 +557,6 @@ impl Ord for Rendezvous {
     }
 }
 
-const ABSENT: f64 = f64::INFINITY;
 const PERSONNE: u8 = 255;
 
 pub struct Combat<'a> {
@@ -481,6 +569,10 @@ pub struct Combat<'a> {
     temps_ecoule: bool,
     pub unites: Vec<Unite>,
     cases: [u8; CASES],
+    /// Les cases prises, celles à casser, et l'eau : un bit par case.
+    occupees: u64,
+    casses: u64,
+    eau: u64,
     departs: [i64; CASES],
     quittees: [i64; CASES],
     pas: [f64; CASES], // durée du pas de celui qui a quitté la case en sautant
@@ -499,7 +591,7 @@ impl<'a> Combat<'a> {
     pub fn new(fiches: &'a [Fiche], equipes: &[Pion], carte: &[u8], cote: i32, premier: u8) -> Self {
         let mut c = Combat {
             fiches, cote, premier, t: 0, agenda: BinaryHeap::with_capacity(64), ordre: 0,
-            temps_ecoule: false, unites: Vec::with_capacity(16), cases: [PERSONNE; CASES],
+            temps_ecoule: false, unites: Vec::with_capacity(16), cases: [PERSONNE; CASES], occupees: 0, casses: 0, eau: 0,
             departs: [0; CASES], quittees: [0; CASES], pas: [0.0; CASES], zones: Vec::new(), fleches: Vec::new(),
             trous: [PERSONNE; CASES], terrain: [b'.'; CASES], pv_terrain: [0; CASES], vue_libre: true,
             vues: [const { Cell::new(0) }; CASES],
@@ -515,6 +607,8 @@ impl<'a> Combat<'a> {
                     b'J' | b'X' => 8,
                     _ => 0,
                 };
+                c.casses |= ((c.pv_terrain[n] != 0) as u64) << n;
+                c.eau |= ((l == b'E') as u64) << n;
             }
         }
         c.vue_libre = !c.terrain.iter().any(|&l| bloque_vue(l));
@@ -527,8 +621,19 @@ impl<'a> Combat<'a> {
     // --- Outils
 
     fn poser(&mut self, u: Unite) {
-        self.cases[num(u.pos())] = self.unites.len() as u8;
+        self.occuper(num(u.pos()), self.unites.len());
         self.unites.push(u);
+    }
+
+    #[inline]
+    fn occuper(&mut self, n: usize, u: usize) {
+        self.cases[n] = u as u8;
+        self.occupees |= 1 << n;
+    }
+    #[inline]
+    fn liberer(&mut self, n: usize) {
+        self.cases[n] = PERSONNE;
+        self.occupees &= !(1 << n);
     }
 
     fn prevoir(&mut self, delai: f64, suite: Suite) {
@@ -554,12 +659,12 @@ impl<'a> Combat<'a> {
         if dedans(c) { self.terrain[num(c)] } else { b'.' }
     }
 
-    fn allies(&self, u: usize) -> Vec<usize> {
+    fn allies(&self, u: usize) -> Liste {
         let camp = self.unites[u].camp;
-        (0..self.unites.len()).filter(|&a| self.unites[a].vivant && self.unites[a].camp == camp).collect()
+        Liste::trier((0..self.unites.len()).filter(|&a| self.unites[a].vivant && self.unites[a].camp == camp))
     }
 
-    fn autres_allies(&self, u: usize) -> Vec<usize> {
+    fn autres_allies(&self, u: usize) -> Liste {
         let mut l = self.allies(u);
         l.retain(|&a| a != u);
         l
@@ -569,37 +674,28 @@ impl<'a> Combat<'a> {
         self.unites[e].fin_poussee <= self.t && !self.a_effet(e, INVISIBLE)
     }
 
-    fn ennemis(&self, u: usize, invisibles: bool) -> Vec<usize> {
+    fn ennemis(&self, u: usize, invisibles: bool) -> Liste {
         let camp = self.unites[u].camp;
-        (0..self.unites.len())
-            .filter(|&e| {
-                let v = &self.unites[e];
-                v.vivant && v.camp != camp && (invisibles || self.visable(e))
-            })
-            .collect()
+        Liste::trier((0..self.unites.len()).filter(|&e| {
+            let v = &self.unites[e];
+            v.vivant && v.camp != camp && (invisibles || self.visable(e))
+        }))
     }
 
-    fn par_distance(&self, u: usize, mut liste: Vec<usize>, marche: bool) -> Vec<usize> {
+    fn par_distance(&self, u: usize, mut liste: Liste, marche: bool) -> Liste {
         if liste.len() < 2 {
             return liste;
         }
         let moi = &self.unites[u];
         let centre = marche && moi.portee == 1;
-        let chemins = if centre { Some((self.longueurs(u, 1, 0), self.longueurs(u, 16, DETOUR))) } else { None };
+        let chemins = if centre { Some(self.longueurs(u, false)) } else { None };
         let (pos, devant, droite) = (moi.pos(), moi.devant(), self.droite(u));
-        let ordre = |&e: &usize| {
+        let ordre = |e: usize| {
             let c = self.vue(e);
             let vol = vol_d_oiseau(c, pos);
             let mut pas = distance(pos, c);
-            let mut detour = 1600; // à nombre de pas égal, le chemin libre d'abord (filmé)
-            if let Some((chemins, libres)) = &chemins {
-                pas += 100;
-                for n in dans(carre(c)) {
-                    if n != num(c) {
-                        pas = pas.min(chemins[n]);
-                        detour = detour.min(libres[n]);
-                    }
-                }
+            if let Some(chemins) = &chemins {
+                pas = Self::autour_de(chemins, c, pas + 100);
             }
             // Filmé 5 fois sur 5 : tant qu'elle peut l'atteindre, une unité de mêlée garde l'ennemi vers qui
             // elle marchait, même si un autre est devenu plus proche.
@@ -608,13 +704,33 @@ impl<'a> Combat<'a> {
                 change,
                 if moi.portee == 1 { pas } else { vol },
                 // Filmé : à égalité, un tireur garde l'ennemi vers qui il marchait.
-                if centre { (detour, loin_du_centre(c)) } else { ((moi.portee > 1 && moi.suivi != Some(e)) as i64, 0) },
+                if centre { (0, loin_du_centre(c)) } else { ((moi.portee > 1 && moi.suivi != Some(e)) as i64, 0) },
                 vol,
                 -devant * c.1,
                 -droite * c.0,
             )
         };
-        liste.sort_by_cached_key(ordre);
+        // Un tri par insertion : la liste est courte, et chaque note n'est calculée qu'une fois.
+        let mut notes = [ordre(liste[0]); CASES];
+        for i in 1..liste.len() {
+            notes[i] = ordre(liste[i]);
+        }
+        // À nombre de pas égal, le chemin libre d'abord (filmé).
+        if centre && (1..liste.len()).any(|i| notes[..i].iter().any(|n| (n.0, n.1) == (notes[i].0, notes[i].1))) {
+            let libres = self.longueurs(u, true);
+            for i in 0..liste.len() {
+                notes[i].2.0 = Self::autour_de(&libres, self.vue(liste[i]), 1600);
+            }
+        }
+        for i in 1..liste.len() {
+            let (e, note) = (liste[i], notes[i]);
+            let mut k = i;
+            while k > 0 && note < notes[k - 1] {
+                (liste[k], notes[k]) = (liste[k - 1], notes[k - 1]);
+                k -= 1;
+            }
+            (liste[k], notes[k]) = (e, note);
+        }
         liste
     }
 
@@ -1020,7 +1136,7 @@ impl<'a> Combat<'a> {
         self.unites[u].jeton += 1;
         let (nom, camp, pos, t3) = (self.unites[u].nom, self.unites[u].camp, self.unites[u].pos(), self.unites[u].a(3));
         if self.occupant(pos) == Some(u) {
-            self.cases[num(pos)] = PERSONNE;
+            self.liberer(num(pos));
         }
         // Filmé : tuée par le coup qui la projette, elle ne garde plus sa case de départ.
         if let (Some(depart), true) = (self.unites[u].depart, self.unites[u].fin_poussee > self.t) {
@@ -1124,7 +1240,7 @@ impl<'a> Combat<'a> {
     fn deplacer_vers(&mut self, u: usize, c: Case, saut: bool, duree: f64) {
         let ancienne = self.unites[u].pos();
         let n = num(ancienne);
-        self.cases[n] = PERSONNE;
+        self.liberer(n);
         self.departs[n] = self.t;
         self.quittees[n] = self.t + duree as i64;
         self.pas[n] = 0.0;
@@ -1134,13 +1250,13 @@ impl<'a> Combat<'a> {
         v.arrivee = self.t + duree as i64;
         v.vu = if saut { self.t + VU_APRES.min(duree as i64 / 2) } else { 0 };
         (v.x, v.y) = c;
-        self.cases[num(c)] = u as u8;
+        self.occuper(num(c), u);
     }
 
     fn roulades(&mut self) {
         let mut rouleurs = self.dans_l_ordre();
         rouleurs.retain(|&u| self.unites[u].nom == HAYMAKER && !self.a_effet(u, ENRACINE) && self.gear(u) != FROG_CHARM);
-        for &u in &rouleurs {
+        for u in rouleurs {
             for e in 0..self.unites.len() {
                 let (a, b) = (&self.unites[u], &self.unites[e]);
                 let mut devant = ((b.y - a.y) * a.devant()) as f64;
@@ -1155,14 +1271,14 @@ impl<'a> Combat<'a> {
                 }
             }
         }
-        for &u in &rouleurs {
+        for u in rouleurs {
             let v = &self.unites[u];
             let (depart, devant) = (v.pos(), v.devant());
             let mut longueur = 0;
             while longueur < 3 && dedans((depart.0, depart.1 + (longueur + 1) * devant)) {
                 longueur += 1;
             }
-            self.cases[num(depart)] = PERSONNE;
+            self.liberer(num(depart));
             self.unites[u].roulade = Some((self.t, depart.1, longueur));
             self.unites[u].y = depart.1 + longueur * devant;
             self.prevoir((300 * longueur) as f64, Suite::Arriver(u, num(depart), longueur as usize));
@@ -1183,7 +1299,7 @@ impl<'a> Combat<'a> {
             }
         }
         (self.unites[u].x, self.unites[u].y) = arret;
-        self.cases[num(arret)] = u as u8;
+        self.occuper(num(arret), u);
     }
 
     /// Elle saute avec son Frog Charm : les GO! qui mettent du temps à partir (chapeau, roulade, Acorn Bomb) ne la touchent pas.
@@ -1230,7 +1346,7 @@ impl<'a> Combat<'a> {
                     break c;
                 }
                 (self.unites[u].x, self.unites[u].y) = c;
-                self.cases[num(c)] = u as u8;
+                self.occuper(num(c), u);
                 self.deplacer_vers(u, libre, true, REBOND_FOIN as f64);
                 self.unites[u].fin_poussee = self.t + REBOND_FOIN;
                 self.unites[u].jeton += 1;
@@ -1248,7 +1364,7 @@ impl<'a> Combat<'a> {
             reste -= 1;
         };
         (self.unites[u].x, self.unites[u].y) = c;
-        self.cases[num(c)] = u as u8;
+        self.occuper(num(c), u);
     }
 
     fn praticable(&self, c: Case) -> bool {
@@ -1300,7 +1416,7 @@ impl<'a> Combat<'a> {
     fn bombe(&mut self, u: usize, cases: [i8; 5]) {
         let mut touches = self.ennemis(u, true);
         touches.retain(|&e| cases.contains(&(num(self.unites[e].pos()) as i8)) && !self.en_l_air(e));
-        for &e in &touches {
+        for e in touches {
             self.blesser(e, 6.0, Some(u), false);
         }
         for c in cases {
@@ -1379,6 +1495,7 @@ impl<'a> Combat<'a> {
             return;
         }
         self.pv_terrain[n] = 0;
+        self.casses &= !(1 << n);
         let lettre = self.terrain[n];
         self.terrain[n] = b'.';
         self.vue_libre = !self.terrain.iter().any(|&l| bloque_vue(l));
@@ -1435,7 +1552,7 @@ impl<'a> Combat<'a> {
     /// Les cases d'où cette unité toucherait la case b. Pareil que « touche_case » pour chaque case, en plus rapide.
     fn d_ou_toucher(&self, u: usize, b: Case) -> u64 {
         let u = &self.unites[u];
-        let proches = masque(|c| a_portee(c, b, u.portee));
+        let proches = if u.portee == 1 { carre(b) & !(1 << num(b)) } else { masque(|c| a_portee(c, b, u.portee)) };
         if u.portee == 1 || u.nom == LOBBER || self.vue_libre {
             return proches;
         }
@@ -1463,7 +1580,7 @@ impl<'a> Combat<'a> {
     }
 
     /// L'ennemi le plus loin. À égalité, l'ordre habituel.
-    fn plus_loin(&self, u: usize, ennemis: Vec<usize>) -> Option<usize> {
+    fn plus_loin(&self, u: usize, ennemis: Liste) -> Option<usize> {
         let pos = self.unites[u].pos();
         let loin = |e: usize| (ecart(pos, self.unites[e].pos()), vol_d_oiseau(pos, self.unites[e].pos()));
         let mut meilleur: Option<usize> = None;
@@ -1489,15 +1606,17 @@ impl<'a> Combat<'a> {
         if let Some(q) = self.provocateur(u) {
             return if self.peut_toucher(u, moi.pos(), q) { Some(q) } else { None };
         }
+        // Tant qu'elle peut toucher sa cible, elle la garde.
+        if let Some(c) = moi.cible {
+            let v = &self.unites[c];
+            if v.vivant && v.camp != moi.camp && self.visable(c) && self.peut_toucher(u, moi.pos(), c) {
+                return Some(c);
+            }
+        }
         let mut proches = self.ennemis(u, false);
         proches.retain(|&e| self.peut_toucher(u, moi.pos(), e));
         if proches.is_empty() {
             return None;
-        }
-        if let Some(c) = moi.cible {
-            if proches.contains(&c) {
-                return Some(c);
-            }
         }
         if moi.nom == LOBBER {
             return self.plus_loin(u, proches);
@@ -1555,111 +1674,116 @@ impl<'a> Combat<'a> {
         }
     }
 
-    /// Les cases voisines où l'on peut marcher (l'eau barre la route), sous forme de bits.
-    #[inline]
-    fn voisines(&self, n: usize) -> impl Iterator<Item = usize> + '_ {
-        let (x, y) = case(n);
-        [(x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1)]
-            .into_iter()
-            .filter(|&c| dedans(c))
-            .map(num)
-            .filter(|&v| self.terrain[v] != b'E')
+    /// Ce que coûte chaque case à cette unité, en seizièmes de pas : son prix, puis la gêne.
+    fn poids(&self, u: usize, degats: i64) -> [u16; CASES] {
+        let mut poids = [16; CASES];
+        for n in dans(self.casses) {
+            poids[n] = 16 * self.cout(n, degats) as u16;
+        }
+        // Une case vide, et libérée depuis longtemps, ne gêne personne.
+        let mut genantes = self.occupees | self.unites[u].retour.map_or(0, |c| 1 << num(c));
+        for (n, &q) in self.quittees.iter().enumerate() {
+            genantes |= ((q > self.t) as u64) << n;
+        }
+        for n in dans(genantes) {
+            poids[n] += (16.0 * self.gene(u, n)) as u16;
+        }
+        poids
     }
 
-    /// poids : ce que coûte chaque case à cette unité (son prix, puis la gêne). Rempli au fur et à mesure, pour servir à tous les buts.
-    fn distances(&self, arrivees: u64, u: usize, degats: i64, poids: &mut [f64; CASES]) -> [f64; CASES] {
+    /// Ce qu'il reste à payer depuis chaque case jusqu'à la plus proche des arrivées, autour de b. Les cases plus loin que l'unité restent à LOIN.
+    fn distances(&self, arrivees: u64, u: usize, poids: &[u16; CASES], b: Case) -> [u16; CASES] {
         let but = num(self.unites[u].pos());
-        let mut couts = [ABSENT; CASES];
-        let mut essais = [ABSENT; CASES];
-        let mut ouvertes = arrivees;
-        for n in dans(arrivees) {
-            essais[n] = 0.0;
-        }
-        while ouvertes != 0 {
-            // La case la moins chère. À égalité, le plus petit numéro.
-            let mut n = 0;
-            let mut total = ABSENT;
-            for c in dans(ouvertes) {
-                if essais[c] < total {
-                    (n, total) = (c, essais[c]);
-                }
-            }
-            ouvertes &= !(1 << n);
-            couts[n] = total;
-            if n == but {
-                break;
-            }
-            if poids[n] == ABSENT {
-                poids[n] = self.cout(n, degats) as f64 + self.gene(u, n);
-            }
-            total += poids[n];
-            for c in self.voisines(n) {
-                if couts[c] == ABSENT && total < essais[c] {
-                    essais[c] = total;
-                    ouvertes |= 1 << c;
+        let prix = en_colonnes(poids);
+        let mut mur = [[0; 8]; 5];
+        dans(self.eau).for_each(|n| mur[n / 8][n % 8] = LOIN);
+        let mut couts: [Colonne; 5] = std::array::from_fn(|x| std::array::from_fn(|y| if arrivees >> (x * 8 + y) & 1 == 1 { 0 } else { LOIN }));
+        // Le coût d'une case, plus son poids : ce que paie la voisine.
+        let mut sortir: [Colonne; 5] = std::array::from_fn(|x| std::array::from_fn(|y| couts[x][y].saturating_add(prix[x][y])));
+        let mut change = arrivees != 0;
+        while change {
+            change = false;
+            for x in ORDRE[b.0 as usize] {
+                let (v, m, c, p) = (voisins(&sortir, x), &mur[x], couts[x], &prix[x]);
+                let nouveau: Colonne = std::array::from_fn(|y| c[y].min(v[y] | m[y]));
+                if nouveau != c {
+                    change = true;
+                    couts[x] = nouveau;
+                    sortir[x] = std::array::from_fn(|y| nouveau[y].saturating_add(p[y]));
                 }
             }
         }
-        couts
+        let limite = couts[but / 8][but % 8];
+        std::array::from_fn(|n| {
+            let c = couts[n / 8][n % 8];
+            if c > limite || (c == limite && n > but) { LOIN } else { c }
+        })
     }
 
     fn force(&self, u: usize) -> i64 {
         arrondi(self.puissance(u)).max(1)
     }
 
-    /// Le nombre de pas jusqu'à chaque case, fois « unite ». « detour » : ce que coûte en plus une case occupée.
-    fn longueurs(&self, u: usize, unite: i64, detour: i64) -> [i64; CASES] {
+    /// Le nombre de pas jusqu'à chaque case. libres : en seizièmes de pas, avec ce que coûtent les cases occupées.
+    fn longueurs(&self, u: usize, libres: bool) -> [Colonne; 5] {
         let degats = self.force(u);
-        let mut pas = [i64::MAX; CASES];
-        let depart = num(self.unites[u].pos());
-        pas[depart] = 0;
-        let mut ouvertes = 1u64 << depart;
-        while ouvertes != 0 {
-            let mut n = 0;
-            let mut total = i64::MAX;
-            for c in dans(ouvertes) {
-                if pas[c] < total {
-                    (n, total) = (c, pas[c]);
-                }
-            }
-            ouvertes &= !(1 << n);
-            for c in self.voisines(n) {
-                let prise = if self.cases[c] == PERSONNE { 0 } else { detour };
-                let prix = total + unite * self.cout(c, degats) + prise;
-                if prix < pas[c] {
-                    pas[c] = prix;
-                    ouvertes |= 1 << c;
+        let mut prix = [if libres { 16u16 } else { 1 }; CASES];
+        for n in dans(self.casses) {
+            prix[n] *= self.cout(n, degats) as u16;
+        }
+        if libres {
+            dans(self.occupees).for_each(|n| prix[n] += DETOUR);
+        }
+        dans(self.eau).for_each(|n| prix[n] = LOIN);
+        let prix = en_colonnes(&prix);
+        let depart = self.unites[u].pos();
+        let mut total = [[LOIN; 8]; 5];
+        total[depart.0 as usize][depart.1 as usize] = 0;
+        let mut change = true;
+        while change {
+            change = false;
+            for x in ORDRE[depart.0 as usize] {
+                let (v, c, p) = (voisins(&total, x), total[x], &prix[x]);
+                let nouveau: Colonne = std::array::from_fn(|y| c[y].min(v[y].saturating_add(p[y])));
+                if nouveau != c {
+                    change = true;
+                    total[x] = nouveau;
                 }
             }
         }
-        pas
+        total
+    }
+
+    /// Le plus petit total parmi les cases autour de c.
+    fn autour_de(total: &[Colonne; 5], c: Case, depart: i64) -> i64 {
+        dans(carre(c) & !(1 << num(c))).fold(depart, |m, n| m.min(total[n / 8][n % 8] as i64))
     }
 
     fn prochain_pas(&mut self, u: usize) -> Option<usize> {
         let buts = self.par_distance(u, self.ennemis(u, false), true);
         self.unites[u].suivi = buts.first().copied();
-        let buts = self.provocateur(u).map(|q| vec![q]).unwrap_or(buts);
+        let buts = self.provocateur(u).map(|q| Liste::trier([q].into_iter())).unwrap_or(buts);
         let moi = &self.unites[u];
         let degats = self.force(u);
         let ici = num(moi.pos());
         // Si tout est pris autour du premier ennemi, on essaie les suivants, puis on revient au premier.
-        let eau = (0..CASES).filter(|&n| self.terrain[n] == b'E').fold(0u64, |m, n| m | 1 << n);
-        let mut poids = [ABSENT; CASES];
-        let mut calculs = Vec::with_capacity(buts.len());
+        let poids = self.poids(u, degats);
+        const GARDES: usize = 7; // au-delà (très rare), on refait le calcul
+        let mut calculs = [[LOIN; CASES]; GARDES + 1];
         let tours = (0..buts.len()).map(|i| (i, false)).chain((0..buts.len()).map(|i| (i, true)));
         for (i, bouche) in tours {
             let b = self.vue(buts[i]);
-            if !bouche {
-                calculs.push(self.distances(self.d_ou_toucher(u, b) & !eau & !(1 << num(b)), u, degats, &mut poids));
+            if !bouche || i >= GARDES {
+                calculs[i.min(GARDES)] = self.distances(self.d_ou_toucher(u, b) & !self.eau & !(1 << num(b)), u, &poids, b);
             }
-            let couts = calculs[i];
-            if couts[ici] == ABSENT || (couts[ici] >= GENE_BLOQUEE && moi.patience != 0 && !bouche) {
+            let couts = &calculs[i.min(GARDES)];
+            if couts[ici] == LOIN || (couts[ici] >= (16.0 * GENE_BLOQUEE) as u16 && moi.patience != 0 && !bouche) {
                 continue;
             }
-            let choix = self.meilleure_voisine(u, ici, &couts, degats, b);
+            let choix = self.meilleure_voisine(u, ici, couts, &poids, b);
             if let Some(c) = choix {
                 if self.pv_terrain[c] == 0 {
-                    if let Some(s) = self.meilleure_voisine(u, c, &couts, degats, b) {
+                    if let Some(s) = self.meilleure_voisine(u, c, couts, &poids, b) {
                         if self.pv_terrain[s] != 0 && autour(moi.pos(), case(s)) == 1 {
                             return Some(s);
                         }
@@ -1686,17 +1810,17 @@ impl<'a> Combat<'a> {
             || (self.pas[n] > 0.0 && self.departs[n] < self.t && self.pas[n] <= self.duree_du_pas(u))
     }
 
-    fn meilleure_voisine(&self, u: usize, depuis: usize, couts: &[f64; CASES], degats: i64, b: Case) -> Option<usize> {
+    fn meilleure_voisine(&self, u: usize, depuis: usize, couts: &[u16; CASES], poids: &[u16; CASES], b: Case) -> Option<usize> {
         let (x, y) = case(depuis);
         let droite = self.droite(u);
         let mut meilleure = None;
         for (sx, sy) in [(0, -1), (-1, 0), (1, 0), (0, 1)] {
             let c = (x + sx, y + sy);
-            if !dedans(c) || couts[num(c)] == ABSENT {
+            if !dedans(c) || couts[num(c)] == LOIN {
                 continue;
             }
             let n = num(c);
-            let total = couts[n] + self.cout(n, degats) as f64 + self.gene(u, n);
+            let total = couts[n].saturating_add(poids[n]);
             if total == couts[depuis] && self.libre(u, n) {
                 let bon_sens = if sx != 0 { sx == (b.0 - x).signum() } else { sy == (b.1 - y).signum() };
                 let note = (self.pv_terrain[n] != 0, loin_du_centre(c), !bon_sens, sx != droite, n);
@@ -2161,10 +2285,8 @@ impl<'a> Combat<'a> {
         let (t1, t2, t3) = (self.unites[u].a(1), self.unites[u].a(2), self.unites[u].a(3));
         let mut vraies = self.autres_allies(u);
         vraies.retain(|&a| self.unites[a].nom < SKELETON);
-        let mut aides = self.par_distance(u, vraies, false);
-        aides.truncate(if t1 { 2 } else { 1 });
-        aides.insert(0, u);
-        for a in aides {
+        let aides = self.par_distance(u, vraies, false);
+        for a in std::iter::once(u).chain(aides.into_iter().take(if t1 { 2 } else { 1 })) {
             self.effet(a, VITESSE, if t2 { 0.5 } else { 0.35 }, 4000.0);
             if t3 && a != u {
                 self.gagner_mana(a, 1);
@@ -2213,7 +2335,7 @@ impl<'a> Combat<'a> {
     }
 
     fn potion(&mut self, u: usize, blesse: usize) {
-        let mut cibles = vec![blesse];
+        let mut cibles = Liste::trier([blesse].into_iter());
         if self.unites[u].a(2) {
             let centre = self.unites[blesse].pos();
             cibles = self.allies(u);
@@ -2334,7 +2456,7 @@ impl<'a> Combat<'a> {
         }
     }
 
-    fn choisir_case(&self, u: usize, vus: Vec<usize>) -> Option<(usize, Case)> {
+    fn choisir_case(&self, u: usize, vus: Liste) -> Option<(usize, Case)> {
         let ennemis = self.par_distance(u, vus, false);
         let (devant, droite) = (self.unites[u].devant(), self.droite(u));
         for &e in ennemis.iter().rev() {
@@ -2506,8 +2628,8 @@ impl<'a> Combat<'a> {
         self.roulades();
     }
 
-    fn dans_l_ordre(&self) -> Vec<usize> {
-        let mut l: Vec<usize> = (0..self.unites.len()).filter(|&u| self.unites[u].vivant).collect();
+    fn dans_l_ordre(&self) -> Liste {
+        let mut l = Liste::trier((0..self.unites.len()).filter(|&u| self.unites[u].vivant));
         l.sort_by_key(|&u| (loin_du_centre(self.unites[u].pos()), self.unites[u].camp != self.premier, u));
         l
     }

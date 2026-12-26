@@ -21,7 +21,7 @@
     };
     return (genre, contenu = {}) => new Promise((ok, non) => { attentes[++numero] = { ok, non }; ouvrier.postMessage({ genre, numero, ...contenu }); });
   }
-  const demanderKregg = ouvrir("cerveau-match.js");
+  const demanderKregg = kreggs(ouvrir);
   const kreggPret = demanderKregg("charger", { cerveau: adresse(PAGE.cerveau), moteur: adresse(PAGE.moteur), regles: PAGE.regles });
   let demander = null, reglesPretes = null;            // les règles en Python : chargées seulement si tu demandes un conseil
   function chargerRegles() {

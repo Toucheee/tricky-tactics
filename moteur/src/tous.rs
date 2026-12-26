@@ -113,13 +113,31 @@ impl Couche {
             *s += p * v;
         }
     }
-    /// Ajoute x (placé à partir de l'entrée « debut ») à y.
+    /// Ajoute x (placé à partir de l'entrée « debut ») à y. Quatre entrées à la fois, dans le même ordre : le résultat est le même, en
+    /// relisant y quatre fois moins souvent.
     fn cumuler(&self, x: &[f32], debut: usize, y: &mut [f32]) {
         debug_assert!(debut + x.len() <= self.entrees);
+        let n = self.sorties;
+        let y = &mut y[..n];
+        let ligne = |e: usize| &self.poids[(debut + e) * n..][..n];
+        let (mut quatre, mut combien) = ([0usize; 4], 0);
         for (e, &v) in x.iter().enumerate() {
-            if v != 0.0 {
-                self.ajouter(y, debut + e, v);
+            if v == 0.0 {
+                continue;
             }
+            quatre[combien] = e;
+            combien += 1;
+            if combien == 4 {
+                combien = 0;
+                let [a, b, c, d] = quatre.map(ligne);
+                let [va, vb, vc, vd] = quatre.map(|e| x[e]);
+                for i in 0..n {
+                    y[i] = y[i] + a[i] * va + b[i] * vb + c[i] * vc + d[i] * vd;
+                }
+            }
+        }
+        for &e in &quatre[..combien] {
+            self.ajouter(y, debut + e, x[e]);
         }
     }
 }

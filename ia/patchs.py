@@ -16,7 +16,7 @@ from pathlib import Path
 ICI = Path(__file__).parent
 DOSSIER = ICI / "resultats" / "patchs"
 SORTIE = ICI.parent / "static" / "ia" / "donnees"
-SITE = "20,160,4,6,3,1,1,0,1"         # la façon de réfléchir du site (REFLEXION, « vite », dans app.py)
+SITE = "20,160,4,6,3,1,1,0,1"         # la façon de réfléchir du 24/12, la référence de ces mesures
 # Le Kregg du site à la fin de chaque étape : le jour, le commit de son cerveau, sa façon de réfléchir.
 # (Le soir du 23, seules les améliorations pas débloquées ont changé : ces matchs-là ne le voient pas.)
 JOURS = [("2026-12-23", "première nuit", "c1277ad", "32,160,5"),

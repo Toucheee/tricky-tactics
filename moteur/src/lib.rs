@@ -178,6 +178,73 @@ pub unsafe extern "C" fn generer_apres(
     n as i32
 }
 
+/// Plusieurs Kregg réfléchissent ensemble, un par cœur du processeur (voir recherche::tour_ensemble et static/ensemble.js).
+/// ordre : 0 = commencer une manche (nombres : adversaires, essais, mains, graine commune, sa graine, puis « situation ») ;
+/// 1 = proposer (rien) ; 2 = noter (nombre de plans, puis les plans) ; 3 = replacer (numéro de l'unité, puis le plan) ;
+/// 4 = relancer les cartes (le joueur après ses achats) ; 5 = noter la suite du match (comme 2) ; 6 = les idées du joueur (le plan). Écrit : 0 et 4, le joueur au départ ; 1, le nombre de combats essayés, ce que
+/// gagnerait une relance avant puis après les achats (en millionièmes), puis les plans ; 2, les notes en millionièmes ; 3, le plan ou rien.
+///
+/// # Safety
+/// ia vient de « preparer », et les tableaux ont la taille annoncée.
+#[no_mangle]
+pub unsafe extern "C" fn ensemble(ia: *mut Ia, ordre: i32, nombres: *const i32, longueur: i32, sortie: *mut i32, place: i32) -> i32 {
+    let ia = &mut *ia;
+    let camp = ia.camp;
+    let mut s = std::slice::from_raw_parts(nombres, longueur as usize).iter().copied();
+    let mut lire = || s.next().unwrap_or(0);
+    let mut l = Vec::new();
+    if ordre == 0 {
+        let reglages = recherche::Reglages { adversaires: lire() as usize, essais: lire() as usize, mains: lire() as usize, ..ia.plus };
+        let melanger = |graine: i32| {
+            let mut h = jeu::Hasard(graine as u64);
+            h.0 = h.suivant();
+            h
+        };
+        let (commun, mut hasard) = (melanger(lire()), melanger(lire()));
+        let p = lire_situation(ia, &mut lire, &mut hasard);
+        let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, reglages);
+        let en_face = c.preparer(&recherche::sans_secret(&p, &ia.regles, camp), camp, &mut hasard);
+        let combats = c.combats;
+        ia.equipier = Some(recherche::Equipier { p, en_face, reglages, commun, hasard, combats });
+    }
+    let Some(e) = ia.equipier.as_mut() else { return 0 };
+    let million = |v: f32| (v * 1e6) as i32;
+    if ordre == 4 {
+        e.p.joueurs[camp] = lire_joueur(&mut lire, &e.p.joueurs[camp]);
+        e.p.relancer(camp, &mut e.commun);
+    }
+    let base = e.base(&ia.regles, camp);
+    let mut c = recherche::Recherche::new(&ia.regles, &ia.cerveau, e.reglages);
+    match ordre {
+        1 => {
+            let avis = c.proposer(&base, camp, &e.en_face, &mut e.hasard);
+            l.extend([(e.combats + c.combats) as i32, million(avis.relancer), million(avis.acheter_puis_relancer), avis.plans.len() as i32]);
+            avis.plans.iter().for_each(|j| ecrire_joueur(&mut l, j));
+        }
+        2 | 5 => {
+            let plans: Vec<jeu::Joueur> = (0..lire()).map(|_| lire_joueur(&mut lire, &base.joueurs[camp])).collect();
+            let notes = if ordre == 2 { c.noter_plans(&base, camp, &e.en_face, &plans) } else { c.noter_la_suite(&base, camp, &e.en_face, &plans, &mut e.hasard) };
+            l.extend(notes.into_iter().map(million));
+        }
+        6 => {
+            let joueur = lire_joueur(&mut lire, &base.joueurs[camp]);
+            c.proposer_idees(&base, camp, &joueur, &mut e.hasard).iter().for_each(|j| ecrire_joueur(&mut l, j));
+        }
+        3 => {
+            let place = lire() as usize;
+            let joueur = lire_joueur(&mut lire, &base.joueurs[camp]);
+            if let Some(j) = c.replacer(&base, camp, &e.en_face, &joueur, place) {
+                ecrire_joueur(&mut l, &j);
+            }
+        }
+        _ => ecrire_joueur(&mut l, &base.joueurs[camp]),
+    }
+    e.combats += c.combats;
+    let n = l.len().min(place as usize);
+    std::slice::from_raw_parts_mut(sortie, n).copy_from_slice(&l[..n]);
+    l.len() as i32
+}
+
 /// Ce que Kregg décide quand il prend son temps (voir entrainement::conseils). Rend le nombre de leçons.
 /// reglages : équipes adverses, plans essayés, mains imaginées, équipes pour relire ses places, puis sur 100
 /// manches, combien se jouent en réfléchissant (les autres en relisant les places), finalistes, malins, prévoit, logique, polit.
@@ -249,7 +316,7 @@ pub extern "C" fn reserver(octets: usize) -> *mut u8 {
 pub unsafe extern "C" fn preparer(regles: *const f64, taille: i32, cerveau: *const f32, nombre: i32) -> *mut Ia {
     let regles = lire_regles(std::slice::from_raw_parts(regles, taille as usize));
     match reseau::Cerveau::lire(std::slice::from_raw_parts(cerveau, nombre as usize)) {
-        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0, bloques: [0; 6], plus: Default::default() })),
+        Some(cerveau) => Box::into_raw(Box::new(Ia { regles, cerveau, camp: 0, bloques: [0; 6], plus: Default::default(), equipier: None })),
         None => std::ptr::null_mut(),
     }
 }
@@ -263,17 +330,21 @@ pub struct Ia {
     bloques: [u8; 6],
     /// Les réglages facultatifs de « reflechir » (voir « regler »).
     plus: recherche::Reglages,
+    /// Quand plusieurs Kregg réfléchissent ensemble : ce que celui-ci garde pendant la manche.
+    equipier: Option<recherche::Equipier>,
 }
 
-/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases, adversaire qui réfléchit, manches suivantes : essais, combien de manches, plans essayés dedans, et idées du joueur (garder, bloquer un Gnome).
+/// Les réglages facultatifs de « reflechir » : finalistes, adversaires malins, prévoit, logique, marge en plus (en centièmes), dernier regard sur les cases, adversaire qui réfléchit, manches suivantes : essais, combien de manches, plans essayés dedans, et idées du joueur (garder, bloquer un Gnome),
+/// achats différents dont il essaie d'autres cases et combien de Kregg réfléchissent ensemble.
 ///
 /// # Safety
 /// ia vient de « preparer ».
 #[no_mangle]
-pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32, fort: i32, loin: i32, manches: i32, pense: i32, idees: i32) {
+pub unsafe extern "C" fn regler(ia: *mut Ia, finalistes: i32, malins: i32, prevoit: i32, logique: i32, marge: i32, polit: i32, fort: i32, loin: i32, manches: i32, pense: i32, idees: i32, large: i32, ensemble: i32) {
     (*ia).plus = recherche::Reglages {
         finalistes: finalistes as usize, malins: malins as usize, prevoit: prevoit != 0, logique: logique != 0,
-        marge: marge as f32 / 100.0, polit: polit != 0, fort: fort as usize, loin: loin as usize, manches: manches as usize, pense: pense as usize, idees: idees != 0, ..Default::default()
+        marge: marge as f32 / 100.0, polit: polit != 0, fort: fort as usize, loin: loin as usize, manches: manches as usize, pense: pense as usize, idees: idees != 0,
+        large: large as usize, ensemble: ensemble as usize, ..Default::default()
     };
 }
 
