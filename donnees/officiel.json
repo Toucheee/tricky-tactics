@@ -15,6 +15,17 @@
     "shell_sprout": [7.46, 0.8], "frog_charm": [6.56, 7.27], "piranha": [5.69, 0.84], "sun_dagger": [3.65, 5.86],
     "turtle_charm": [1.89, 7.84], "magical_hourglass": [1.47, -0.5], "acorn_bomb": [0.55, 3.59]
   },
+  "decks": {
+    "titre": "Top 5 decks",
+    "source": "Affiche envoyée le 27/12/2026. « note » : le « Tricky Rating » de l'affiche, sans explication. Les deux premières unités sont celles du départ. L'unité dessinée au trait est Root Wizard : la seule sans image officielle, et le bon coût (3).",
+    "liste": [
+      {"note": 63.3, "unites": ["Leafblower", "Juggernut", "Archer", "Assassin", "Frog Witch", "Beekeeper"], "gears": ["strawman", "turtle_charm"]},
+      {"note": 60.1, "unites": ["Dart Thrower", "Beekeeper", "Garden Gnome", "Seedling", "Juggernut", "Frog Witch"], "gears": ["frog_charm", "sun_dagger"]},
+      {"note": 56.9, "unites": ["Dart Thrower", "Seedling", "Farmer", "Forest Spirit", "Assassin", "Root Wizard"], "gears": ["strawman", "frog_charm"]},
+      {"note": 56.3, "unites": ["Seedling", "Frog Witch", "Garden Gnome", "Dart Thrower", "Beekeeper", "Root Wizard"], "gears": ["shell_sprout", "sun_dagger"]},
+      {"note": 55.8, "unites": ["Archer", "Juggernut", "Garden Gnome", "Haymaker", "Woodcarver", "Scarecrow"], "gears": ["spicy_pepper", "shadow_veil"]}
+    ]
+  },
   "avant": {
     "dates": "8 au 15 décembre 2026",
     "unites": {

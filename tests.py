@@ -1830,6 +1830,16 @@ class TestDonneesKregg(unittest.TestCase):
         self.assertIn("D.officiel.dates", texte)
         self.assertIn("Kregg s'en sert pour imaginer un deck", texte)
 
+    def test_les_decks_du_moment(self):
+        """Cinq decks permis : six unités et deux Gears qui existent, et un départ à 7 d'énergie au plus."""
+        general, fiches = self.lire("general"), stockage.charger()["tricksters"]
+        liste = stockage.lire_json("officiel.json", {})["decks"]["liste"]
+        self.assertEqual(len(liste), 5)
+        for deck in liste:
+            self.assertEqual(len(set(deck["unites"]) & set(general["noms"])), 6)
+            self.assertEqual(len(set(deck["gears"]) & set(general["gears"])), 2)
+            self.assertLessEqual(sum(fiches[nom]["cout"] for nom in deck["unites"][:2]), 7)
+
     def test_chaque_titre_de_colonne_s_explique(self):
         dossier = Path(__file__).parent
         for nom in ("unites", "simulateur"):
