@@ -5,9 +5,13 @@
   const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
   const simple = (texte) => texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");      // sans accents
 
+  // Le mot « ancien », sur le site en ligne : la version complète, qui n'existe que sur le PC (lancer.bat doit être ouvert).
+  const ANCIEN = ["Only on your PC, with lancer.bat open", "Old site", null, [["Open", "http://127.0.0.1:5050/"]]];
+
   function trouver(texte) {
     const t = simple(texte.trim());
     if (!t) return [];
+    if (t === "ancien" && document.body.classList.contains("publique")) return [ANCIEN];
     // D'abord les noms qui commencent par le texte, puis les mots, puis le reste.
     const rang = (nom) => { const n = simple(nom); return n.startsWith(t) ? 0 : n.includes(" " + t) ? 1 : n.includes(t) ? 2 : 3; };
     return choses.map((c) => [rang(c[1]), c]).filter(([r]) => r < 3).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, c]) => c);
