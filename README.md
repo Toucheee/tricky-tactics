@@ -10,13 +10,17 @@ Projet personnel non officiel, sans lien avec les développeurs du jeu.
 **Sur le PC** : double-clic sur `lancer.bat`. Le site s'ouvre sur http://127.0.0.1:5050.
 Fermer la fenêtre noire l'arrête.
 
-C'est la version complète : simulateur, données, laboratoire, exercices, pensées de Kregg... Elle n'existe que sur ce PC,
-donc sans mot de passe.
+C'est la version complète : simulateur, données, laboratoire, exercices, pensées de Kregg... Seulement ici : corriger les
+données, répondre aux doutes et voir l'entraînement en direct.
 
-**Sur le web** : https://toucheee.github.io/tricky-tactics/, la version des testeurs. En anglais. L'accueil (composer un
-deck, puis apprendre à noter sur une manche d'exemple), « Jouer contre Kregg », « Mes matchs » (noter ses coups, télécharger son avis) et le Wiki. GitHub la refait tout seul à chaque envoi sur la branche
-`main`, si les tests passent (onglet **Actions**). Les fichiers mis en ligne sont listés dans `exporter.py`, le style plus doux
-est dans `static/public.css`.
+**Sur le web**, deux versions :
+
+- https://toucheee.github.io/tricky-tactics/ : la version complète, en lecture seule (à l'accueil depuis le 02/01/2027).
+- https://toucheee.github.io/tricky-tactics/testeurs : la version des testeurs, en anglais. Composer un deck, apprendre à noter
+  sur une manche d'exemple, « Jouer contre Kregg », « Mes matchs » (noter ses coups, télécharger son avis) et le Wiki.
+
+GitHub refait les deux à chaque envoi sur la branche `main`, si les tests passent (onglet **Actions**). Les fichiers de la
+version des testeurs sont listés dans `exporter.py`, son style plus doux est dans `static/public.css`.
 
 **Lire l'avis d'un testeur** : sur le PC, « Mes matchs », bouton « Ouvrir un fichier ». Ses matchs portent son pseudo et ne
 comptent pas dans tes scores.
@@ -74,7 +78,7 @@ Dans la base de données de Kregg, ses cases sont notées de son côté : a1 = d
 | `static/exercices.js`, `static/cases.js` | La page « Exercices » : apprendre le nom des cases |
 | `static/manches-perdues.js` | L'exercice qui te fait refaire les manches perdues contre Kregg, avec les mêmes cartes |
 | `interactions-a-filmer.md` | Les combats rares que le simulateur devine encore, à filmer dans le Tactics Hub |
-| `exporter.py` | Fabrique la version des testeurs dans `site/` |
+| `exporter.py` | Fabrique le site en ligne dans `site/` : la version complète et celle des testeurs |
 | `.github/workflows/site.yml` | Publie la version web à chaque envoi |
 | `tests.py` | Vérifications automatiques : `python tests.py` |
 

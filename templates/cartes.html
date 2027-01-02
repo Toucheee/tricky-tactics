@@ -14,5 +14,5 @@
   <div id="{{ nom|replace(" ", "-") }}"><h3>{% if ia_prete %}<a href="{{ url_for('donnees_ia') }}#cartes/{{ nom|urlencode }}" title="Où Kregg pose ses unités, et qui y gagne">{{ nom }}</a>{% else %}{{ nom }}{% endif %}</h3>{{ m.grille(lignes, "Map " ~ nom, terrains) }}</div>
   {% endfor %}
 </div>
-{% if not version_web %}<p class="aide">Pour corriger une carte : modifie les lettres dans donnees/cartes.json.</p>{% endif %}
+{% if not lecture_seule %}<p class="aide">Pour corriger une carte : modifie les lettres dans donnees/cartes.json.</p>{% endif %}
 {% endblock %}

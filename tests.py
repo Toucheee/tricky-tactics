@@ -165,17 +165,29 @@ class TestVersionWeb(unittest.TestCase):
         with tempfile.TemporaryDirectory() as dossier:
             sortie = Path(dossier) / "site"
             exporter.exporter(sortie)
+            testeurs = sortie / "testeurs"
             pages = list(sortie.rglob("*.html"))
-            self.assertGreater(len(pages), 30)
+            self.assertGreater(len(pages), 60)
             for page in pages:
                 html = page.read_text(encoding="utf-8")
                 self.assertNotIn("<form", html, page.name)  # lecture seule
-                # Chaque lien interne doit mener à un fichier qui existe.
+                # Chaque lien interne doit mener à un fichier qui existe, dans la même version du site.
+                version, prefixe = (testeurs, exporter.TESTEURS) if testeurs in page.parents else (sortie, exporter.PREFIXE)
                 for lien in re.findall(r'(?:href|src)="(/[^"#]*)', html):
-                    self.assertTrue(lien.startswith(exporter.PREFIXE + "/"), lien)
-                    self.assertTrue(exporter.fichier_pour(lien.split("?")[0], sortie).is_file(), lien)
-            self.verifier_public(sortie)
-        self.assertFalse(app.config["VERSION_WEB"])
+                    self.assertTrue(lien.startswith(prefixe + "/"), lien)
+                    self.assertTrue(exporter.fichier_pour(lien.split("?")[0], version, prefixe).is_file(), lien)
+            self.verifier_public(testeurs)
+            self.verifier_complet(sortie)
+        self.assertFalse(app.config["VERSION_WEB"] or app.config["LECTURE_SEULE"])
+
+    def verifier_complet(self, sortie):
+        """À l'accueil du site : la version complète, avec le simulateur, mais sans rien qui n'existe que sur le PC."""
+        self.assertTrue({"index", "404", "unites", "cartes", "doutes", "exercices", "donnees", "ia", "jouer", "mes-matchs", "manches-perdues"} <= {f.stem for f in sortie.glob("*.html")})
+        accueil = (sortie / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="simu"', accueil)
+        self.assertNotIn('class="publique"', accueil)
+        for page in sortie.glob("*.html"):
+            self.assertNotIn("/ia/direct", page.read_text(encoding="utf-8"), page.name)
 
     def verifier_public(self, sortie):
         """La version des testeurs ne contient que le Wiki, « Jouer contre Kregg » et « Mes matchs »."""

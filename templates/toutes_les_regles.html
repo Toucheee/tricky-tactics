@@ -31,12 +31,16 @@
       <li>{{ minimum }} unités complètes ({{ bilan.complets|length }} pour l'instant).</li>
     </ul>
     {% endif %}
+    {% if lecture_seule %}
+    <p>Version du jeu : <b>{{ donnees.version_jeu|fr }}</b></p>
+    {% else %}
     <form class="ligne" method="post" action="{{ url_for('version') }}">
       <label for="version_jeu">Version du jeu :</label>
       <input id="version_jeu" name="version_jeu" value="{{ donnees.version_jeu or '' }}" size="10" autocomplete="off">
       <button>Enregistrer</button>
     </form>
     <p class="aide">Changer la version garde une copie des anciennes stats dans donnees/archives.</p>
+    {% endif %}
   </div>
   {% endif %}
 </div>

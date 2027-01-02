@@ -45,7 +45,7 @@
 </table>
 </div>
 
-{% if not version_web %}
+{% if not lecture_seule %}
 <form class="ligne" method="post" action="{{ url_for('ajouter_trickster') }}">
   <label for="nom_unite">Ajouter une unité :</label>
   <input id="nom_unite" name="nom" maxlength="40" required autocomplete="off">

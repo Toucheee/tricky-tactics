@@ -21,8 +21,10 @@ from plateau import dessiner_portee
 
 app = Flask(__name__)
 
-# True pendant la fabrication de la version publique (voir exporter.py), celle des testeurs :
-# seulement le Wiki, « Jouer contre Kregg » et « Mes matchs ». Tout le reste n'existe que sur le PC.
+# exporter.py fabrique deux versions du site en ligne :
+# - LECTURE_SEULE : la version complète, comme sur le PC, mais sans les formulaires (rien ne peut être enregistré en ligne) ;
+# - VERSION_WEB : celle des testeurs, avec seulement le Wiki, « Jouer contre Kregg » et « Mes matchs ».
+app.config["LECTURE_SEULE"] = False
 app.config["VERSION_WEB"] = False
 
 # Les colonnes du tableau des unités : clé dans les données -> titre affiché.
@@ -61,7 +63,7 @@ def fichiers_arene():
 def variables_communes():
     """Disponible dans toutes les pages."""
     return {"menu": menu(), "recherche": recherche(), "doutes_ouverts": stockage.nombre_doutes_ouverts(),
-            "version_web": app.config["VERSION_WEB"], "image": image,
+            "version_web": app.config["VERSION_WEB"], "lecture_seule": app.config["VERSION_WEB"] or app.config["LECTURE_SEULE"], "image": image,
             "ia_prete": lire_ia() is not None and not app.config["VERSION_WEB"],      # les liens vers les statistiques
             "bulles": bulles(), "arene": fichiers_arene()}
 
@@ -83,8 +85,8 @@ def menu():
         parties += [("Données", [("Résumé", stats, "accueil"), ("Unités et Gears", stats, "unites"), ("Decks", stats, "decks"),
                                  ("Cartes", stats, "cartes"), ("Laboratoire", stats, "labo")]),
                     ("Kregg", [("Jouer contre lui", url_for("jouer_contre_ia"), None), ("Mes matchs", url_for("mes_matchs"), None),
-                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Patchs", kregg, "patchs"), ("Ses progrès", kregg, "progres"),
-                               ("Entraînement", url_for("direct"), None)])]
+                               ("Matchs commentés", kregg, "matchs"), ("Ses pensées", kregg, "pensees"), ("Patchs", kregg, "patchs"), ("Ses progrès", kregg, "progres")]
+                              + ([] if app.config["LECTURE_SEULE"] else [("Entraînement", url_for("direct"), None)]))]
         exercices.insert(0, ("Tes manches perdues", url_for("manches_perdues"), None))
     parties.append(("Exercices", exercices))
     return ranger(parties)

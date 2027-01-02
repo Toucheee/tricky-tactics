@@ -5,8 +5,8 @@
   const creer = (balise, options = {}, ...contenu) => { const e = Object.assign(document.createElement(balise), options); e.append(...contenu); return e; };
   const simple = (texte) => texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");      // sans accents
 
-  // Le mot « ancien », sur le site en ligne : la version complète, qui n'existe que sur le PC (lancer.bat doit être ouvert).
-  const ANCIEN = ["Only on your PC, with lancer.bat open", "Old site", null, [["Open", "http://127.0.0.1:5050/"]]];
+  // Le mot « ancien », dans la version des testeurs : la version complète, à l'accueil du site (voir exporter.py).
+  const ANCIEN = ["In French", "Old site", null, [["Open", "/tricky-tactics/"]]];
 
   function trouver(texte) {
     const t = simple(texte.trim());

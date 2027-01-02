@@ -13,7 +13,7 @@
   {% endfor %}
 </div>
 {% endif %}
-{% if version_web %}
+{% if lecture_seule %}
 {% if titre != "Gears" %}{{ m.lecture(groupes, valeurs) }}{% endif %}
 {% else %}
 <details {% if erreurs or titre != "Gears" %}open{% endif %}>
